@@ -303,4 +303,36 @@ public class CalculFiscalRepository : ICalculFiscalRepository
     {
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    // ============================================================
+    // RÉCUPÉRER LA VALEUR FISCALE OFFICIELLE D'UN BIEN
+    // ============================================================
+
+    public async Task<ValeurFiscaleBien?> ObtenirValeurFiscaleOfficielleAsync(
+        Guid bienImmobilierId,
+        Guid societeId,
+        int anneeFiscale,
+        CancellationToken cancellationToken)
+    {
+        var valeurs = await _context.ValeursFiscalesBiens
+            .AsNoTracking()
+            .Where(v =>
+                !v.EstSupprime &&
+                v.BienImmobilierId == bienImmobilierId &&
+                v.AnneeFiscale == anneeFiscale &&
+                v.TypeValeur == TypeValeurFiscale.Officielle &&
+                !v.BienImmobilier.EstSupprime &&
+                v.BienImmobilier.SocieteId == societeId)
+            .Take(2)
+            .ToListAsync(cancellationToken);
+
+        if (valeurs.Count > 1)
+        {
+            throw new InvalidOperationException(
+                $"Plusieurs valeurs fiscales officielles existent pour le bien " +
+                $"et l'année {anneeFiscale}. Veuillez régulariser ces données.");
+        }
+
+        return valeurs.SingleOrDefault();
+    }
 }

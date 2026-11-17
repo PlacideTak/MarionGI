@@ -18,20 +18,24 @@ public class DeclarationsFiscalesController : ControllerBase
 {
     private readonly MarionDbContext _context;
     private readonly ICalculFiscalService _calculFiscalService;
+    private readonly IDossierFiscalService _dossierFiscalService;
+    private readonly IDeclarationFiscaleVerificationService _verificationService;
 
     public DeclarationsFiscalesController(
         MarionDbContext context,
-        ICalculFiscalService calculFiscalService)
+        ICalculFiscalService calculFiscalService,
+        IDossierFiscalService dossierFiscalService,
+        IDeclarationFiscaleVerificationService verificationService)
     {
         _context = context;
         _calculFiscalService = calculFiscalService;
+        _dossierFiscalService = dossierFiscalService;
+        _verificationService = verificationService;
     }
 
     // ============================================================
-    // POST : api/DeclarationsFiscales/{id}/calculer
-    // Calcul des données fiscales
+    // CALCUL FISCAL
     // ============================================================
-
 
     [HttpPost("{id:guid}/calculer")]
     [Authorize(Policy = "DeclarationsFiscales.Update")]
@@ -40,47 +44,207 @@ public class DeclarationsFiscalesController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id == Guid.Empty)
-        {
-            return BadRequest(new
-            {
-                Message = "L'identifiant de la déclaration est invalide."
-            });
-        }
+            return BadRequest(new { Message = "L'identifiant de la déclaration est invalide." });
 
-        var societeId =
-            await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
 
         if (societeId == null)
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
+
+        var declaration = await _context.DeclarationsFiscales
+            .AsNoTracking()
+            .FirstOrDefaultAsync(d =>
+                d.Id == id &&
+                !d.EstSupprime &&
+                d.SocieteId == societeId,
+                cancellationToken);
+
+        if (declaration == null)
+            return NotFound(new { Message = "Déclaration fiscale introuvable." });
+
+        if (!EstModifiable(declaration.StatutVerification))
         {
-            return Unauthorized(new
+            return Conflict(new
             {
-                Message = "Impossible de déterminer le propriétaire connecté."
+                Message = "Le calcul ne peut pas être effectué sur une déclaration soumise, en cours de vérification ou déjà validée."
             });
         }
 
         try
         {
-            var resultat =
-                await _calculFiscalService.CalculerDeclarationAsync(
-                    id,
-                    societeId.Value,
-                    cancellationToken);
+            var resultat = await _calculFiscalService.CalculerDeclarationAsync(
+                id,
+                societeId,
+                cancellationToken);
 
             return Ok(resultat);
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new
-            {
-                Message = ex.Message
-            });
+            return BadRequest(new { Message = ex.Message });
         }
     }
 
+    private async Task<Guid> GetSocieteIdUtilisateurConnecteAsync(
+      CancellationToken cancellationToken)
+    {
+        var utilisateurIdClaim =
+            User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrWhiteSpace(utilisateurIdClaim))
+        {
+            throw new UnauthorizedAccessException(
+                "Impossible d'identifier l'utilisateur connecté.");
+        }
+
+        if (!Guid.TryParse(utilisateurIdClaim, out var utilisateurId))
+        {
+            throw new UnauthorizedAccessException(
+                "L'identifiant de l'utilisateur connecté est invalide.");
+        }
+
+        var societeId = await _context.Utilisateurs
+            .AsNoTracking()
+            .Where(u => u.Id == utilisateurId)
+            .Select(u => (Guid?)u.SocieteId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!societeId.HasValue || societeId.Value == Guid.Empty)
+        {
+            throw new UnauthorizedAccessException(
+                "Aucune société n'est associée à cet utilisateur.");
+        }
+
+        return societeId.Value;
+    }
+    // ============================================================
+    // SOUMETTRE À LA VÉRIFICATION
+    // POST : api/DeclarationsFiscales/{id}/soumettre-verification
+    // ============================================================
+
+    [HttpPost("{id:guid}/soumettre-verification")]
+    [Authorize(Policy = "DeclarationsFiscales.Verification")]
+    public async Task<IActionResult> SoumettreVerification(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+
+        if (societeId == null)
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
+
+        return await ExecuterOperationVerificationAsync(
+            () => _verificationService.SoumettreAsync(
+                id, societeId, cancellationToken));
+    }
 
     // ============================================================
-    // GET : api/DeclarationsFiscales
-    // Liste des déclarations de la société connectée
+    // COMMENCER LA VÉRIFICATION
+    // POST : api/DeclarationsFiscales/{id}/commencer-verification
+    // ============================================================
+
+    [HttpPost("{id:guid}/commencer-verification")]
+    [Authorize(Policy = "DeclarationsFiscales.Verification")]
+    public async Task<IActionResult> CommencerVerification(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+
+        if (societeId == null)
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
+
+        return await ExecuterOperationVerificationAsync(
+            () => _verificationService.CommencerVerificationAsync(
+                id, societeId, cancellationToken));
+    }
+
+    // ============================================================
+    // DEMANDER UN COMPLÉMENT
+    // POST : api/DeclarationsFiscales/{id}/demander-complement
+    // ============================================================
+
+    [HttpPost("{id:guid}/demander-complement")]
+    [Authorize(Policy = "DeclarationsFiscales.Verification")]
+    public async Task<IActionResult> DemanderComplement(
+        Guid id,
+        [FromBody] MotifVerificationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request == null || string.IsNullOrWhiteSpace(request.Motif))
+            return BadRequest(new { Message = "Le motif de la demande de complément est obligatoire." });
+
+        if (request.Motif.Trim().Length > 2000)
+            return BadRequest(new { Message = "Le motif ne doit pas dépasser 2 000 caractères." });
+
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+
+        if (societeId == null)
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
+
+        return await ExecuterOperationVerificationAsync(
+            () => _verificationService.DemanderComplementAsync(
+                id,
+                societeId,
+                request.Motif.Trim(),
+                cancellationToken));
+    }
+
+    // ============================================================
+    // VALIDER
+    // POST : api/DeclarationsFiscales/{id}/valider
+    // ============================================================
+
+    [HttpPost("{id:guid}/valider")]
+    [Authorize(Policy = "DeclarationsFiscales.Verification")]
+    public async Task<IActionResult> ValiderDeclaration(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+
+        if (societeId == null)
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
+
+        return await ExecuterOperationVerificationAsync(
+            () => _verificationService.ValiderAsync(
+                id, societeId, cancellationToken));
+    }
+
+    // ============================================================
+    // REJETER
+    // POST : api/DeclarationsFiscales/{id}/rejeter
+    // ============================================================
+
+    [HttpPost("{id:guid}/rejeter")]
+    [Authorize(Policy = "DeclarationsFiscales.Verification")]
+    public async Task<IActionResult> RejeterDeclaration(
+        Guid id,
+        [FromBody] MotifVerificationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request == null || string.IsNullOrWhiteSpace(request.Motif))
+            return BadRequest(new { Message = "Le motif du rejet est obligatoire." });
+
+        if (request.Motif.Trim().Length > 2000)
+            return BadRequest(new { Message = "Le motif ne doit pas dépasser 2 000 caractères." });
+
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+
+        if (societeId == null)
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
+
+        return await ExecuterOperationVerificationAsync(
+            () => _verificationService.RejeterAsync(
+                id,
+                societeId,
+                request.Motif.Trim(),
+                cancellationToken));
+    }
+
+    // ============================================================
+    // GET : LISTE DES DÉCLARATIONS
     // ============================================================
 
     [HttpGet]
@@ -88,22 +252,14 @@ public class DeclarationsFiscalesController : ControllerBase
     public async Task<IActionResult> GetDeclarationsFiscales(
         CancellationToken cancellationToken)
     {
-        var societeId =
-            await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
 
         if (societeId == null)
-        {
-            return Unauthorized(new
-            {
-                Message = "Impossible de déterminer le propriétaire connecté."
-            });
-        }
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
 
         var declarations = await _context.DeclarationsFiscales
             .AsNoTracking()
-            .Where(d =>
-                !d.EstSupprime &&
-                d.SocieteId == societeId.Value)
+            .Where(d => !d.EstSupprime && d.SocieteId == societeId)
             .OrderByDescending(d => d.AnneeFiscale)
             .ThenByDescending(d => d.DateCreation)
             .Select(d => new
@@ -127,11 +283,20 @@ public class DeclarationsFiscalesController : ControllerBase
                 d.TypeImpot,
                 d.BaseImposable,
                 d.MontantImpot,
+                d.MontantImpotPrincipal,
+                d.TauxCac,
+                d.MontantCac,
                 d.DateEcheance,
                 d.DateDeclaration,
                 d.ReferenceDeclaration,
                 d.Observations,
                 d.Statut,
+
+                // Vérification fiscale
+                d.StatutVerification,
+                d.DateSoumissionVerification,
+                d.DateValidation,
+                d.MotifRejet,
 
                 d.OptionDeductionFiscaleId,
                 d.ModeDeduction,
@@ -155,8 +320,7 @@ public class DeclarationsFiscalesController : ControllerBase
     }
 
     // ============================================================
-    // GET : api/DeclarationsFiscales/{id}
-    // Détail d'une déclaration
+    // GET : DÉTAIL D'UNE DÉCLARATION
     // ============================================================
 
     [HttpGet("{id:guid}")]
@@ -166,30 +330,19 @@ public class DeclarationsFiscalesController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id == Guid.Empty)
-        {
-            return BadRequest(new
-            {
-                Message = "L'identifiant de la déclaration est invalide."
-            });
-        }
+            return BadRequest(new { Message = "L'identifiant de la déclaration est invalide." });
 
-        var societeId =
-            await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
 
         if (societeId == null)
-        {
-            return Unauthorized(new
-            {
-                Message = "Impossible de déterminer le propriétaire connecté."
-            });
-        }
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
 
         var declaration = await _context.DeclarationsFiscales
             .AsNoTracking()
             .Where(d =>
                 d.Id == id &&
                 !d.EstSupprime &&
-                d.SocieteId == societeId.Value)
+                d.SocieteId == societeId)
             .Select(d => new
             {
                 d.Id,
@@ -217,10 +370,18 @@ public class DeclarationsFiscalesController : ControllerBase
                 d.ReferenceDeclaration,
                 d.Observations,
                 d.Statut,
+                d.MontantImpotPrincipal,
+                d.TauxCac,
+                d.MontantCac,
+
+                // Vérification fiscale
+                d.StatutVerification,
+                d.DateSoumissionVerification,
+                d.DateValidation,
+                d.MotifRejet,
 
                 d.OptionDeductionFiscaleId,
                 d.ModeDeduction,
-
                 d.TotalLoyersBruts,
                 d.ChargesForfaitaires,
                 d.ChargesReellesDeclarees,
@@ -250,19 +411,13 @@ public class DeclarationsFiscalesController : ControllerBase
             .FirstOrDefaultAsync(cancellationToken);
 
         if (declaration == null)
-        {
-            return NotFound(new
-            {
-                Message = $"La déclaration fiscale {id} n'a pas été trouvée."
-            });
-        }
+            return NotFound(new { Message = $"La déclaration fiscale {id} n'a pas été trouvée." });
 
         return Ok(declaration);
     }
 
     // ============================================================
-    // POST : api/DeclarationsFiscales
-    // Création d'une déclaration
+    // POST : CRÉATION D'UNE DÉCLARATION
     // ============================================================
 
     [HttpPost]
@@ -272,41 +427,25 @@ public class DeclarationsFiscalesController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (dto == null)
-        {
-            return BadRequest(new
-            {
-                Message = "Les données de la déclaration sont obligatoires."
-            });
-        }
+            return BadRequest(new { Message = "Les données de la déclaration sont obligatoires." });
 
         var erreur = ValiderDeclaration(dto);
 
         if (erreur != null)
-        {
             return BadRequest(new { Message = erreur });
-        }
 
         erreur = ValiderPerimetreDeclaration(dto);
 
         if (erreur != null)
-        {
             return BadRequest(new { Message = erreur });
-        }
 
-        var societeId =
-            await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
 
         if (societeId == null)
-        {
-            return Unauthorized(new
-            {
-                Message = "Impossible de déterminer le propriétaire connecté."
-            });
-        }
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
 
-        // Vérifier l'unicité de la déclaration.
         var declarationExiste = await DeclarationExisteDejaAsync(
-            societeId.Value,
+            societeId,
             dto.AnneeFiscale,
             dto.TypeImpot,
             dto.BienImmobilierId,
@@ -314,87 +453,75 @@ public class DeclarationsFiscalesController : ControllerBase
             cancellationToken);
 
         if (declarationExiste)
-        {
-            return Conflict(new
-            {
-                Message = ObtenirMessageDoublon(dto.TypeImpot)
-            });
-        }
+            return Conflict(new { Message = ObtenirMessageDoublon(dto.TypeImpot) });
 
-        // Vérifier le bien immobilier éventuel.
         if (dto.BienImmobilierId.HasValue)
         {
             var bienExiste = await _context.BiensImmobiliers
                 .AsNoTracking()
-                .AnyAsync(
-                    b =>
-                        b.Id == dto.BienImmobilierId.Value &&
-                        !b.EstSupprime &&
-                        b.SocieteId == societeId.Value,
+                .AnyAsync(b =>
+                    b.Id == dto.BienImmobilierId.Value &&
+                    !b.EstSupprime &&
+                    b.SocieteId == societeId,
                     cancellationToken);
 
             if (!bienExiste)
-            {
-                return BadRequest(new
-                {
-                    Message = "Le bien immobilier est introuvable ou n'appartient pas au propriétaire connecté."
-                });
-            }
+                return BadRequest(new { Message = "Le bien immobilier est introuvable ou n'appartient pas au propriétaire connecté." });
         }
 
-        // Vérifier l'option fiscale.
         OptionDeductionFiscale? option = null;
 
         if (dto.OptionDeductionFiscaleId.HasValue)
         {
             option = await _context.OptionsDeductionFiscales
                 .AsNoTracking()
-                .FirstOrDefaultAsync(
-                    o =>
-                        o.Id == dto.OptionDeductionFiscaleId.Value &&
-                        !o.EstSupprime &&
-                        o.SocieteId == societeId.Value &&
-                        o.AnneeFiscale == dto.AnneeFiscale,
+                .FirstOrDefaultAsync(o =>
+                    o.Id == dto.OptionDeductionFiscaleId.Value &&
+                    !o.EstSupprime &&
+                    o.SocieteId == societeId &&
+                    o.AnneeFiscale == dto.AnneeFiscale,
                     cancellationToken);
 
             if (option == null)
-            {
-                return BadRequest(new
-                {
-                    Message = "L'option de déduction fiscale est introuvable, ne correspond pas à l'année fiscale ou n'appartient pas au propriétaire connecté."
-                });
-            }
+                return BadRequest(new { Message = "L'option de déduction fiscale est introuvable, ne correspond pas à l'année fiscale ou n'appartient pas au propriétaire connecté." });
+        }
+
+        DossierFiscalDto dossierFiscal;
+
+        try
+        {
+            dossierFiscal = await _dossierFiscalService.GetOrCreateAsync(
+                societeId,
+                dto.AnneeFiscale,
+                cancellationToken);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
         }
 
         var declaration = new DeclarationFiscale
         {
             Id = Guid.NewGuid(),
-
-            SocieteId = societeId.Value,
-
-            // Revenus fonciers : null = tous les immeubles
-            // de la société.
+            SocieteId = societeId,
+            DossierFiscalId = dossierFiscal.Id,
             BienImmobilierId = dto.BienImmobilierId,
-
             AnneeFiscale = dto.AnneeFiscale,
             TypeImpot = dto.TypeImpot,
-
             BaseImposable = dto.BaseImposable,
             MontantImpot = dto.MontantImpot,
-
             DateEcheance = dto.DateEcheance,
             DateDeclaration = dto.DateDeclaration,
-
-            ReferenceDeclaration =
-                NormaliserTexteOptionnel(dto.ReferenceDeclaration),
-
-            Observations =
-                NormaliserTexteOptionnel(dto.Observations),
-
+            ReferenceDeclaration = NormaliserTexteOptionnel(dto.ReferenceDeclaration),
+            Observations = NormaliserTexteOptionnel(dto.Observations),
             Statut = dto.Statut,
-
             OptionDeductionFiscaleId = option?.Id,
             ModeDeduction = option?.ModeDeduction,
+
+            StatutVerification = StatutVerificationDeclarationFiscale.NonSoumise,
+            DateSoumissionVerification = null,
+            DateValidation = null,
+            MotifRejet = null,
 
             TotalLoyersBruts = null,
             ChargesForfaitaires = null,
@@ -404,7 +531,9 @@ public class DeclarationsFiscalesController : ControllerBase
             AcomptesVerses = null,
             SoldeImpot = null,
             DateCalcul = null,
-
+            MontantImpotPrincipal = null,
+            TauxCac = null,
+            MontantCac = null,
             DateCreation = DateTime.UtcNow,
             EstSupprime = false
         };
@@ -417,10 +546,7 @@ public class DeclarationsFiscalesController : ControllerBase
         }
         catch (DbUpdateException ex) when (EstViolationUnicite(ex))
         {
-            return Conflict(new
-            {
-                Message = ObtenirMessageDoublon(dto.TypeImpot)
-            });
+            return Conflict(new { Message = ObtenirMessageDoublon(dto.TypeImpot) });
         }
 
         return CreatedAtAction(
@@ -435,11 +561,18 @@ public class DeclarationsFiscalesController : ControllerBase
                 declaration.TypeImpot,
                 declaration.BaseImposable,
                 declaration.MontantImpot,
+                declaration.MontantImpotPrincipal,
+                declaration.TauxCac,
+                declaration.MontantCac,
                 declaration.DateEcheance,
                 declaration.DateDeclaration,
                 declaration.ReferenceDeclaration,
                 declaration.Observations,
                 declaration.Statut,
+                declaration.StatutVerification,
+                declaration.DateSoumissionVerification,
+                declaration.DateValidation,
+                declaration.MotifRejet,
                 declaration.OptionDeductionFiscaleId,
                 declaration.ModeDeduction,
                 declaration.DateCreation
@@ -447,8 +580,7 @@ public class DeclarationsFiscalesController : ControllerBase
     }
 
     // ============================================================
-    // PUT : api/DeclarationsFiscales/{id}
-    // Modification d'une déclaration
+    // PUT : MODIFICATION D'UNE DÉCLARATION
     // ============================================================
 
     [HttpPut("{id:guid}")]
@@ -459,80 +591,53 @@ public class DeclarationsFiscalesController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id == Guid.Empty)
-        {
-            return BadRequest(new
-            {
-                Message = "L'identifiant de la déclaration est invalide."
-            });
-        }
+            return BadRequest(new { Message = "L'identifiant de la déclaration est invalide." });
 
         if (dto == null)
-        {
-            return BadRequest(new
-            {
-                Message = "Les données de la déclaration sont obligatoires."
-            });
-        }
+            return BadRequest(new { Message = "Les données de la déclaration sont obligatoires." });
 
         if (dto.Id != id)
-        {
-            return BadRequest(new
-            {
-                Message = "L'ID fourni ne correspond pas à la déclaration."
-            });
-        }
+            return BadRequest(new { Message = "L'ID fourni ne correspond pas à la déclaration." });
 
         var erreur = ValiderDeclaration(dto);
 
         if (erreur != null)
-        {
             return BadRequest(new { Message = erreur });
-        }
 
         erreur = ValiderPerimetreDeclaration(dto);
 
         if (erreur != null)
-        {
             return BadRequest(new { Message = erreur });
-        }
 
-        var societeId =
-            await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
 
         if (societeId == null)
-        {
-            return Unauthorized(new
-            {
-                Message = "Impossible de déterminer le propriétaire connecté."
-            });
-        }
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
 
         var declaration = await _context.DeclarationsFiscales
-            .FirstOrDefaultAsync(
-                d =>
-                    d.Id == id &&
-                    !d.EstSupprime &&
-                    d.SocieteId == societeId.Value,
+            .FirstOrDefaultAsync(d =>
+                d.Id == id &&
+                !d.EstSupprime &&
+                d.SocieteId == societeId,
                 cancellationToken);
 
         if (declaration == null)
+            return NotFound(new { Message = $"La déclaration fiscale {id} n'a pas été trouvée." });
+
+        if (!EstModifiable(declaration.StatutVerification))
         {
-            return NotFound(new
+            return Conflict(new
             {
-                Message = $"La déclaration fiscale {id} n'a pas été trouvée."
+                Message = "Cette déclaration ne peut plus être modifiée dans son état actuel de vérification."
             });
         }
 
-        // Empêcher la modification du périmètre après calcul
-        // ou après association de charges.
         var declarationDejaCalculee =
             declaration.DateCalcul.HasValue ||
-            await _context.DeclarationsChargesBiens
-                .AnyAsync(
-                    c =>
-                        c.DeclarationFiscaleId == declaration.Id &&
-                        !c.EstSupprime,
-                    cancellationToken);
+            await _context.DeclarationsChargesBiens.AnyAsync(c =>
+                c.DeclarationFiscaleId == declaration.Id &&
+                !c.EstSupprime,
+                cancellationToken);
 
         if (declarationDejaCalculee &&
             (declaration.AnneeFiscale != dto.AnneeFiscale ||
@@ -546,9 +651,8 @@ public class DeclarationsFiscalesController : ControllerBase
             });
         }
 
-        // Vérifier l'unicité en excluant la déclaration actuelle.
         var declarationExiste = await DeclarationExisteDejaAsync(
-            societeId.Value,
+            societeId,
             dto.AnneeFiscale,
             dto.TypeImpot,
             dto.BienImmobilierId,
@@ -556,78 +660,49 @@ public class DeclarationsFiscalesController : ControllerBase
             cancellationToken);
 
         if (declarationExiste)
-        {
-            return Conflict(new
-            {
-                Message = ObtenirMessageDoublon(dto.TypeImpot)
-            });
-        }
+            return Conflict(new { Message = ObtenirMessageDoublon(dto.TypeImpot) });
 
-        // Vérifier le bien immobilier éventuel.
         if (dto.BienImmobilierId.HasValue)
         {
             var bienExiste = await _context.BiensImmobiliers
                 .AsNoTracking()
-                .AnyAsync(
-                    b =>
-                        b.Id == dto.BienImmobilierId.Value &&
-                        !b.EstSupprime &&
-                        b.SocieteId == societeId.Value,
+                .AnyAsync(b =>
+                    b.Id == dto.BienImmobilierId.Value &&
+                    !b.EstSupprime &&
+                    b.SocieteId == societeId,
                     cancellationToken);
 
             if (!bienExiste)
-            {
-                return BadRequest(new
-                {
-                    Message = "Le bien immobilier est introuvable ou n'appartient pas au propriétaire connecté."
-                });
-            }
+                return BadRequest(new { Message = "Le bien immobilier est introuvable ou n'appartient pas au propriétaire connecté." });
         }
 
-        // Vérifier l'option fiscale.
         OptionDeductionFiscale? option = null;
 
         if (dto.OptionDeductionFiscaleId.HasValue)
         {
             option = await _context.OptionsDeductionFiscales
                 .AsNoTracking()
-                .FirstOrDefaultAsync(
-                    o =>
-                        o.Id == dto.OptionDeductionFiscaleId.Value &&
-                        !o.EstSupprime &&
-                        o.SocieteId == societeId.Value &&
-                        o.AnneeFiscale == dto.AnneeFiscale,
+                .FirstOrDefaultAsync(o =>
+                    o.Id == dto.OptionDeductionFiscaleId.Value &&
+                    !o.EstSupprime &&
+                    o.SocieteId == societeId &&
+                    o.AnneeFiscale == dto.AnneeFiscale,
                     cancellationToken);
 
             if (option == null)
-            {
-                return BadRequest(new
-                {
-                    Message = "L'option de déduction fiscale est introuvable, ne correspond pas à l'année fiscale ou n'appartient pas au propriétaire connecté."
-                });
-            }
+                return BadRequest(new { Message = "L'option de déduction fiscale est introuvable, ne correspond pas à l'année fiscale ou n'appartient pas au propriétaire connecté." });
         }
 
-        // Appliquer les modifications.
         declaration.BienImmobilierId = dto.BienImmobilierId;
-
         declaration.AnneeFiscale = dto.AnneeFiscale;
         declaration.TypeImpot = dto.TypeImpot;
-
         declaration.BaseImposable = dto.BaseImposable;
         declaration.MontantImpot = dto.MontantImpot;
-
         declaration.DateEcheance = dto.DateEcheance;
         declaration.DateDeclaration = dto.DateDeclaration;
-
-        declaration.ReferenceDeclaration =
-            NormaliserTexteOptionnel(dto.ReferenceDeclaration);
-
-        declaration.Observations =
-            NormaliserTexteOptionnel(dto.Observations);
-
+        declaration.ReferenceDeclaration = NormaliserTexteOptionnel(dto.ReferenceDeclaration);
+        declaration.Observations = NormaliserTexteOptionnel(dto.Observations);
         declaration.Statut = dto.Statut;
-
         declaration.OptionDeductionFiscaleId = option?.Id;
         declaration.ModeDeduction = option?.ModeDeduction;
 
@@ -637,18 +712,14 @@ public class DeclarationsFiscalesController : ControllerBase
         }
         catch (DbUpdateException ex) when (EstViolationUnicite(ex))
         {
-            return Conflict(new
-            {
-                Message = ObtenirMessageDoublon(dto.TypeImpot)
-            });
+            return Conflict(new { Message = ObtenirMessageDoublon(dto.TypeImpot) });
         }
 
         return NoContent();
     }
 
     // ============================================================
-    // DELETE : api/DeclarationsFiscales/{id}
-    // Suppression logique
+    // DELETE : SUPPRESSION LOGIQUE
     // ============================================================
 
     [HttpDelete("{id:guid}")]
@@ -658,42 +729,31 @@ public class DeclarationsFiscalesController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id == Guid.Empty)
-        {
-            return BadRequest(new
-            {
-                Message = "L'identifiant de la déclaration est invalide."
-            });
-        }
+            return BadRequest(new { Message = "L'identifiant de la déclaration est invalide." });
 
-        var societeId =
-            await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
 
         if (societeId == null)
-        {
-            return Unauthorized(new
-            {
-                Message = "Impossible de déterminer le propriétaire connecté."
-            });
-        }
+            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
 
         var declaration = await _context.DeclarationsFiscales
-            .FirstOrDefaultAsync(
-                d =>
-                    d.Id == id &&
-                    !d.EstSupprime &&
-                    d.SocieteId == societeId.Value,
+            .FirstOrDefaultAsync(d =>
+                d.Id == id &&
+                !d.EstSupprime &&
+                d.SocieteId == societeId,
                 cancellationToken);
 
         if (declaration == null)
+            return NotFound(new { Message = $"La déclaration fiscale {id} n'a pas été trouvée." });
+
+        if (!EstModifiable(declaration.StatutVerification))
         {
-            return NotFound(new
+            return Conflict(new
             {
-                Message = $"La déclaration fiscale {id} n'a pas été trouvée."
+                Message = "Une déclaration soumise, en cours de vérification ou validée ne peut pas être supprimée."
             });
         }
 
-        // Les associations de charges sont conservées
-        // pour préserver l'historique fiscal.
         declaration.EstSupprime = true;
         declaration.DateSuppression = DateTime.UtcNow;
 
@@ -703,7 +763,40 @@ public class DeclarationsFiscalesController : ControllerBase
     }
 
     // ============================================================
-    // VALIDATION DU TYPE ET DU PÉRIMÈTRE FISCAL
+    // EXÉCUTION COMMUNE DES OPÉRATIONS DE VÉRIFICATION
+    // ============================================================
+
+    private async Task<IActionResult> ExecuterOperationVerificationAsync(
+        Func<Task> operation)
+    {
+        try
+        {
+            await operation();
+            return Ok(new { Message = "L'opération de vérification a été effectuée avec succès." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { Message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { Message = ex.Message });
+        }
+    }
+
+    // ============================================================
+    // ÉTATS AUTORISANT LA MODIFICATION
+    // ============================================================
+
+    private static bool EstModifiable(
+        StatutVerificationDeclarationFiscale statut)
+    {
+        return statut == StatutVerificationDeclarationFiscale.NonSoumise ||
+               statut == StatutVerificationDeclarationFiscale.ACompleter;
+    }
+
+    // ============================================================
+    // VALIDATION DU PÉRIMÈTRE FISCAL
     // ============================================================
 
     private static string? ValiderPerimetreDeclaration(
@@ -712,111 +805,69 @@ public class DeclarationsFiscalesController : ControllerBase
         switch (dto.TypeImpot)
         {
             case TypeImpotFiscal.RevenusFonciers:
-
                 if (dto.BienImmobilierId.HasValue)
-                {
                     return "Une déclaration de revenus fonciers doit être globale à la société. Aucun bien immobilier ne doit être sélectionné.";
-                }
 
                 if (!dto.OptionDeductionFiscaleId.HasValue)
-                {
                     return "Une option de déduction fiscale doit être sélectionnée pour une déclaration de revenus fonciers.";
-                }
-
                 break;
 
             case TypeImpotFiscal.ProprieteFonciere:
-
                 if (!dto.BienImmobilierId.HasValue)
-                {
                     return "Une déclaration de propriété foncière doit obligatoirement être associée à un bien immobilier.";
-                }
 
                 if (dto.OptionDeductionFiscaleId.HasValue)
-                {
                     return "L'option de déduction des revenus fonciers ne s'applique pas à une déclaration de propriété foncière.";
-                }
-
                 break;
 
             default:
-
-                // Les autres types sont globaux à la société
-                // tant qu'une règle métier spécifique n'est pas définie.
                 if (dto.BienImmobilierId.HasValue)
-                {
                     return "Ce type de déclaration doit être global à la société. Aucun bien immobilier ne doit être sélectionné.";
-                }
 
                 if (dto.OptionDeductionFiscaleId.HasValue)
-                {
                     return "L'option de déduction fiscale est réservée aux déclarations de revenus fonciers.";
-                }
-
                 break;
         }
 
         return null;
     }
 
+    // ============================================================
+    // VALIDATION DES DONNÉES
+    // ============================================================
+
     private static string? ValiderDeclaration(
         DeclarationFiscaleRequest dto)
     {
-        if (dto.AnneeFiscale < 1900 ||
-            dto.AnneeFiscale > 2100)
-        {
+        if (dto.AnneeFiscale < 1900 || dto.AnneeFiscale > 2100)
             return "L'année fiscale doit être comprise entre 1900 et 2100.";
-        }
 
         if (!Enum.IsDefined(typeof(TypeImpotFiscal), dto.TypeImpot))
-        {
             return "Le type d'impôt sélectionné est invalide.";
-        }
 
         if (dto.TypeImpot == TypeImpotFiscal.NonDefini)
-        {
             return "Vous devez sélectionner un type d'impôt valide.";
-        }
 
-        if (!Enum.IsDefined(
-                typeof(StatutDeclarationFiscale),
-                dto.Statut))
-        {
+        if (!Enum.IsDefined(typeof(StatutDeclarationFiscale), dto.Statut))
             return "Le statut de la déclaration est invalide.";
-        }
 
-        if (dto.BaseImposable.HasValue &&
-            dto.BaseImposable.Value < 0)
-        {
+        if (dto.BaseImposable.HasValue && dto.BaseImposable.Value < 0)
             return "La base imposable ne peut pas être négative.";
-        }
 
         if (dto.MontantImpot < 0)
-        {
             return "Le montant de l'impôt ne peut pas être négatif.";
-        }
 
         if (dto.ReferenceDeclaration?.Trim().Length > 200)
-        {
             return "La référence de la déclaration ne doit pas dépasser 200 caractères.";
-        }
 
         if (dto.Observations?.Trim().Length > 2000)
-        {
             return "Les observations ne doivent pas dépasser 2 000 caractères.";
-        }
 
-        if (dto.DateDeclaration.HasValue &&
-            dto.DateDeclaration.Value == default)
-        {
+        if (dto.DateDeclaration.HasValue && dto.DateDeclaration.Value == default)
             return "La date de déclaration est invalide.";
-        }
 
-        if (dto.DateEcheance.HasValue &&
-            dto.DateEcheance.Value == default)
-        {
+        if (dto.DateEcheance.HasValue && dto.DateEcheance.Value == default)
             return "La date d'échéance est invalide.";
-        }
 
         return null;
     }
@@ -842,35 +893,19 @@ public class DeclarationsFiscalesController : ControllerBase
                 d.TypeImpot == typeImpot);
 
         if (declarationIdExclue.HasValue)
-        {
-            query = query.Where(
-                d => d.Id != declarationIdExclue.Value);
-        }
+            query = query.Where(d => d.Id != declarationIdExclue.Value);
 
         if (typeImpot == TypeImpotFiscal.RevenusFonciers)
-        {
-            // Une seule déclaration globale par société et année.
-            query = query.Where(
-                d => d.BienImmobilierId == null);
-        }
+            query = query.Where(d => d.BienImmobilierId == null);
         else if (typeImpot == TypeImpotFiscal.ProprieteFonciere)
-        {
-            // Une déclaration par immeuble et par année.
-            query = query.Where(
-                d => d.BienImmobilierId == bienImmobilierId);
-        }
+            query = query.Where(d => d.BienImmobilierId == bienImmobilierId);
         else
-        {
-            // Les autres types sont globaux à la société.
-            query = query.Where(
-                d => d.BienImmobilierId == null);
-        }
+            query = query.Where(d => d.BienImmobilierId == null);
 
         return await query.AnyAsync(cancellationToken);
     }
 
-    private static string ObtenirMessageDoublon(
-        TypeImpotFiscal typeImpot)
+    private static string ObtenirMessageDoublon(TypeImpotFiscal typeImpot)
     {
         return typeImpot switch
         {
@@ -886,15 +921,13 @@ public class DeclarationsFiscalesController : ControllerBase
     }
 
     // ============================================================
-    // GESTION DES VIOLATIONS D'UNICITÉ SQL SERVER
+    // VIOLATIONS D'UNICITÉ SQL SERVER
     // ============================================================
 
-    private static bool EstViolationUnicite(
-        DbUpdateException exception)
+    private static bool EstViolationUnicite(DbUpdateException exception)
     {
-        return exception.GetBaseException() is SqlException sqlException
-            && (sqlException.Number == 2601 ||
-                sqlException.Number == 2627);
+        return exception.GetBaseException() is SqlException sqlException &&
+               (sqlException.Number == 2601 || sqlException.Number == 2627);
     }
 
     // ============================================================
@@ -903,44 +936,9 @@ public class DeclarationsFiscalesController : ControllerBase
 
     private static string? NormaliserTexteOptionnel(string? valeur)
     {
-        return string.IsNullOrWhiteSpace(valeur)
-            ? null
-            : valeur.Trim();
-    }
-
-    // ============================================================
-    // IDENTITÉ DU PROPRIÉTAIRE CONNECTÉ
-    // ============================================================
-
-    private Guid? GetCurrentUserId()
-    {
-        var userIdClaim =
-            User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue("sub")
-            ?? User.FindFirstValue("Id");
-
-        return Guid.TryParse(userIdClaim, out var userId)
-            ? userId
-            : null;
-    }
-
-    private async Task<Guid?> GetSocieteIdUtilisateurConnecteAsync(
-        CancellationToken cancellationToken)
-    {
-        var userId = GetCurrentUserId();
-
-        if (userId == null)
-        {
-            return null;
-        }
-
-        return await _context.Utilisateurs
-            .AsNoTracking()
-            .Where(u =>
-                u.Id == userId.Value &&
-                !u.EstSupprime &&
-                u.Statut)
-            .Select(u => (Guid?)u.SocieteId)
-            .FirstOrDefaultAsync(cancellationToken);
+        return string.IsNullOrWhiteSpace(valeur) ? null : valeur.Trim();
     }
 }
+
+    // ============================================================
+    // IDENTITÉ DU PROPRIÉTA

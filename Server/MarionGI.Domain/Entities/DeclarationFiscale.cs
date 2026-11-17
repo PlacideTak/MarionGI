@@ -72,4 +72,24 @@ public class DeclarationFiscale : BaseEntity
 
     public virtual ICollection<DeclarationChargeBien> ChargesRetenues { get; set; }
     = new List<DeclarationChargeBien>();
+    // Détail de l'impôt principal et des centimes additionnels communaux.
+    public decimal? MontantImpotPrincipal { get; set; }
+
+    public decimal? TauxCac { get; set; }
+
+    public decimal? MontantCac { get; set; }
+
+    public Guid DossierFiscalId { get; set; }
+
+    public virtual DossierFiscal DossierFiscal { get; set; } = null!;
+
+    // Suivi indépendant de la vérification fiscale.
+    public StatutVerificationDeclarationFiscale StatutVerification { get; set; }
+        = StatutVerificationDeclarationFiscale.NonSoumise;
+
+    public DateTime? DateSoumissionVerification { get; set; }
+
+    public DateTime? DateValidation { get; set; }
+
+    public string? MotifRejet { get; set; }
 }

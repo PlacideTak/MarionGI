@@ -37,6 +37,9 @@ public class MarionDbContext : DbContext
 
     // Fiscalité
 
+    public DbSet<DossierFiscal> DossiersFiscaux =>
+        Set<DossierFiscal>();
+
     public DbSet<OptionDeductionFiscale> OptionsDeductionFiscales =>
         Set<OptionDeductionFiscale>();
 
@@ -1083,6 +1086,14 @@ public class MarionDbContext : DbContext
                     $"[TypeImpot] = {(int)TypeImpotFiscal.ProprieteFonciere} AND " +
                     "[BienImmobilierId] IS NOT NULL");
 
+            entity.Property(d => d.StatutVerification)
+            .HasConversion<int>()
+            .IsRequired()
+            .HasDefaultValue(StatutVerificationDeclarationFiscale.NonSoumise);
+
+            entity.Property(d => d.MotifRejet)
+                .HasMaxLength(2000);
+
             entity.HasOne(d => d.Societe)
                 .WithMany(s => s.DeclarationsFiscales)
                 .HasForeignKey(d => d.SocieteId)
@@ -1224,6 +1235,43 @@ public class MarionDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        // ========================================================
+        // 3.22. DOSSIER FISCAL
+        // ========================================================
+        modelBuilder.Entity<DossierFiscal>(entity =>
+        {
+            entity.ToTable("DossiersFiscaux");
+
+            entity.HasQueryFilter(d => !d.EstSupprime);
+
+            entity.Property(d => d.Statut)
+                .HasConversion<int>()
+                .IsRequired();
+
+            entity.Property(d => d.DateOuverture)
+                .IsRequired();
+
+            entity.HasIndex(d => new
+            {
+                d.SocieteId,
+                d.AnneeFiscale
+            })
+            .IsUnique()
+            .HasDatabaseName("IX_DossiersFiscaux_Societe_Annee")
+            .HasFilter("[EstSupprime] = 0");
+
+            entity.HasOne(d => d.Societe)
+                .WithMany(s => s.DossiersFiscaux)
+                .HasForeignKey(d => d.SocieteId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasMany(d => d.DeclarationsFiscales)
+                .WithOne(f => f.DossierFiscal)
+                .HasForeignKey(f => f.DossierFiscalId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         // ========================================================
         // 4. COMPORTEMENT GLOBAL DES CLES ETRANGERES
         // ========================================================

@@ -1,50 +1,126 @@
 <div class="gestimmo-layout">
 
-  <!-- ===== TEMPLATE REUTILISABLE MENU ===== -->
+  <!-- ===== TEMPLATE RÉUTILISABLE DU MENU ===== -->
   <ng-template #navigationList>
     <nav class="nav-list" aria-label="Navigation principale">
-      @for (item of navItems(); track item.route) {
-        <a
-          class="nav-item"
-          [routerLink]="item.route"
-          routerLinkActive="nav-item--active"
-          (click)="closeMobileSidebar()"
-        >
-          <i [class]="item.icon"></i>
-          <span>{{ item.label }}</span>
-        </a>
+
+      @for (item of navItems(); track item.label) {
+
+        <!-- MENU PRINCIPAL AVEC SOUS-MENUS -->
+        @if (item.children?.length) {
+
+          <div
+            class="nav-group"
+            [class.nav-group--expanded]="isMenuExpanded(item)"
+            [class.nav-group--active]="isGroupActive(item)"
+          >
+            <button
+              type="button"
+              class="nav-item nav-group-trigger"
+              [attr.aria-expanded]="isMenuExpanded(item)"
+              (click)="toggleMenu(item.label)"
+            >
+              <i [class]="item.icon"></i>
+
+              <span>{{ item.label }}</span>
+
+              <i
+                class="pi pi-chevron-down nav-group-chevron"
+                [class.nav-group-chevron--rotated]="isMenuExpanded(item)"
+              ></i>
+            </button>
+
+            @if (isMenuExpanded(item)) {
+              <div class="nav-submenu">
+
+                @for (child of item.children; track child.route) {
+                  <a
+                    class="nav-item nav-subitem"
+                    [routerLink]="child.route"
+                    routerLinkActive="nav-item--active"
+                    [routerLinkActiveOptions]="{ exact: true }"
+                    (click)="closeMobileSidebar()"
+                  >
+                    <i [class]="child.icon"></i>
+                    <span>{{ child.label }}</span>
+                  </a>
+                }
+
+              </div>
+            }
+          </div>
+
+        } @else {
+
+          <!-- LIEN DIRECT -->
+          @if (item.route) {
+            <a
+              class="nav-item"
+              [routerLink]="item.route"
+              routerLinkActive="nav-item--active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              (click)="closeMobileSidebar()"
+            >
+              <i [class]="item.icon"></i>
+              <span>{{ item.label }}</span>
+            </a>
+          }
+
+        }
+
       }
+
     </nav>
   </ng-template>
 
-  <!-- ===== SIDEBAR (desktop) : masquée sous 900px, fixe au défilement ===== -->
+  <!-- ===== SIDEBAR DESKTOP ===== -->
   <aside class="gestimmo-sidebar">
+
     <div class="brand">
       <a routerLink="/home" class="brand-link">
-        <img src="logo-horizontal.svg" alt="MarionGI" class="brand-logo" />
+        <img
+          src="logo-horizontal.svg"
+          alt="MarionGI"
+          class="brand-logo"
+        />
       </a>
     </div>
-    <ng-container *ngTemplateOutlet="navigationList"></ng-container>
+
+    <ng-container
+      *ngTemplateOutlet="navigationList"
+    ></ng-container>
+
   </aside>
 
-  <!-- ===== SIDEBAR (mobile drawer) : largeur plafonnée à 85% de l'écran ===== -->
+  <!-- ===== SIDEBAR MOBILE ===== -->
   <p-drawer
     [visible]="mobileSidebarVisible()"
     (onHide)="mobileSidebarVisible.set(false)"
     position="left"
     [style]="{ width: 'min(20rem, 85vw)' }"
-    styleClass="gestimmo-mobile-sidebar">
+    styleClass="gestimmo-mobile-sidebar"
+  >
+
     <div class="brand">
-      <img src="logo-horizontal.svg" alt="MarionGI" class="brand-logo brand-logo--drawer" />
+      <img
+        src="logo-horizontal.svg"
+        alt="MarionGI"
+        class="brand-logo brand-logo--drawer"
+      />
     </div>
-    <ng-container *ngTemplateOutlet="navigationList"></ng-container>
+
+    <ng-container
+      *ngTemplateOutlet="navigationList"
+    ></ng-container>
+
   </p-drawer>
 
   <!-- ===== CONTENU PRINCIPAL ===== -->
   <div class="gestimmo-main">
 
-    <!-- Header (reste visible au défilement et commun à toutes les pages) -->
+    <!-- HEADER -->
     <header class="gestimmo-header">
+
       <button
         pButton
         type="button"
@@ -57,11 +133,11 @@
       <span class="header-title">MarionGI</span>
 
       <div class="user-zone">
+
         <span class="user-name">
           {{ currentUser().name }} ({{ currentUser().role }})
         </span>
 
-        <!-- Le bouton rend l'avatar utilisable au clavier et au toucher -->
         <button
           type="button"
           class="avatar-btn"
@@ -76,15 +152,22 @@
           ></p-avatar>
         </button>
 
-        <!-- appendTo="body" : le menu n'est pas coupé par le header -->
-        <p-menu #userMenu [model]="userMenuItems()" [popup]="true" appendTo="body"></p-menu>
+        <p-menu
+          #userMenu
+          [model]="userMenuItems()"
+          [popup]="true"
+          appendTo="body"
+        ></p-menu>
+
       </div>
+
     </header>
 
+    <!-- CONTENU DES PAGES -->
     <div class="dashboard-content">
-      <!-- Le router-outlet doit toujours être présent pour afficher les pages enfants (contrats, biens, etc.) -->
       <router-outlet></router-outlet>
     </div>
 
   </div>
+
 </div>

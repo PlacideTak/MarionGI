@@ -438,8 +438,17 @@ namespace MarionGI.Persistence.Migrations
                     b.Property<DateTime?>("DateEcheance")
                         .HasColumnType("datetime");
 
+                    b.Property<DateTime?>("DateSoumissionVerification")
+                        .HasColumnType("datetime");
+
                     b.Property<DateTime?>("DateSuppression")
                         .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateValidation")
+                        .HasColumnType("datetime");
+
+                    b.Property<Guid>("DossierFiscalId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
@@ -447,9 +456,19 @@ namespace MarionGI.Persistence.Migrations
                     b.Property<int?>("ModeDeduction")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("MontantCac")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("MontantImpot")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("MontantImpotPrincipal")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("MotifRejet")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("Observations")
                         .HasMaxLength(2000)
@@ -476,6 +495,14 @@ namespace MarionGI.Persistence.Migrations
                     b.Property<int>("Statut")
                         .HasColumnType("int");
 
+                    b.Property<int>("StatutVerification")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<decimal?>("TauxCac")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal?>("TotalLoyersBruts")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -484,6 +511,8 @@ namespace MarionGI.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DossierFiscalId");
 
                     b.HasIndex("OptionDeductionFiscaleId");
 
@@ -568,6 +597,46 @@ namespace MarionGI.Persistence.Migrations
                         .HasDatabaseName("IX_DemandesVisite_UniteLocativeId_DateSouhaitee");
 
                     b.ToTable("DemandesVisite");
+                });
+
+            modelBuilder.Entity("MarionGI.Domain.Entities.DossierFiscal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AnneeFiscale")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DateCloture")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DateOuverture")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateSuppression")
+                        .HasColumnType("datetime");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("SocieteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SocieteId", "AnneeFiscale")
+                        .IsUnique()
+                        .HasDatabaseName("IX_DossiersFiscaux_Societe_Annee")
+                        .HasFilter("[EstSupprime] = 0");
+
+                    b.ToTable("DossiersFiscaux", (string)null);
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.JournalAudit", b =>
@@ -1751,6 +1820,12 @@ namespace MarionGI.Persistence.Migrations
                         .HasForeignKey("BienImmobilierId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("MarionGI.Domain.Entities.DossierFiscal", "DossierFiscal")
+                        .WithMany("DeclarationsFiscales")
+                        .HasForeignKey("DossierFiscalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("MarionGI.Domain.Entities.OptionDeductionFiscale", "OptionDeductionFiscale")
                         .WithMany()
                         .HasForeignKey("OptionDeductionFiscaleId")
@@ -1763,6 +1838,8 @@ namespace MarionGI.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("BienImmobilier");
+
+                    b.Navigation("DossierFiscal");
 
                     b.Navigation("OptionDeductionFiscale");
 
@@ -1785,6 +1862,17 @@ namespace MarionGI.Persistence.Migrations
                     b.Navigation("Agent");
 
                     b.Navigation("UniteLocative");
+                });
+
+            modelBuilder.Entity("MarionGI.Domain.Entities.DossierFiscal", b =>
+                {
+                    b.HasOne("MarionGI.Domain.Entities.Societe", "Societe")
+                        .WithMany("DossiersFiscaux")
+                        .HasForeignKey("SocieteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Societe");
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.Notification", b =>
@@ -1980,6 +2068,11 @@ namespace MarionGI.Persistence.Migrations
                     b.Navigation("ChargesRetenues");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.DossierFiscal", b =>
+                {
+                    b.Navigation("DeclarationsFiscales");
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.Prestataire", b =>
                 {
                     b.Navigation("Interventions");
@@ -1995,6 +2088,8 @@ namespace MarionGI.Persistence.Migrations
                     b.Navigation("BiensImmobiliers");
 
                     b.Navigation("DeclarationsFiscales");
+
+                    b.Navigation("DossiersFiscaux");
 
                     b.Navigation("Utilisateurs");
                 });

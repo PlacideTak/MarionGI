@@ -14,8 +14,10 @@ import {
   ChargeBienDto,
   DeclarationChargeBienDto,
   DeclarationFiscaleDto,
+  ModeDeductionCharges,
   ModifierDeclarationChargeBienRequest,
-  StatutDeductibilite
+  StatutDeductibilite,
+  TypeImpotFiscal
 } from '../models/gestimmo.models';
 
 import { ChargesBiensService } from '../services/charges-biens.service';
@@ -68,6 +70,31 @@ export class DeclarationsChargesBiens implements OnInit {
     this.chargerDeclarations();
   }
 
+  getTypeImpotLibelle(typeImpot: TypeImpotFiscal | number): string {
+  switch (typeImpot) {
+    case TypeImpotFiscal.ProprieteFonciere:
+      return 'Impôt sur la propriété foncière';
+
+    case TypeImpotFiscal.RevenusFonciers:
+      return 'Impôt sur les revenus fonciers';
+
+    default:
+      return 'Non défini';
+  }
+}
+
+getModeDeductionLibelle(mode: ModeDeductionCharges | number | null | undefined): string {
+  switch (mode) {
+    case ModeDeductionCharges.Forfait30Pourcent:
+      return 'Forfait de 30 %';
+
+    case ModeDeductionCharges.FraisReels:
+      return 'Frais réels';
+
+    default:
+      return 'Non défini';
+  }
+}
   // ============================================================
   // Chargement des déclarations
   // ============================================================

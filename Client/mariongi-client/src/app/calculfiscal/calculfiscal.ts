@@ -1,4 +1,3 @@
-
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -307,9 +306,38 @@ export class Calculfiscal implements OnInit, OnDestroy {
       TypeImpotFiscal.RevenusFonciers;
   }
 
+  get estDeclarationProprieteFonciere(): boolean {
+
+    return this.declaration?.typeImpot ===
+      TypeImpotFiscal.ProprieteFonciere;
+  }
+
+  /**
+   * Une déclaration calculable doit respecter son périmètre :
+   *
+   * - Revenus fonciers : déclaration globale à la société.
+   * - Propriété foncière : déclaration rattachée à un immeuble.
+   */
+  get declarationCalculable(): boolean {
+
+    if (this.estDeclarationRevenusFonciers) {
+      return this.declarationGlobaleSociete;
+    }
+
+    if (this.estDeclarationProprieteFonciere) {
+      return !!this.declaration?.bienImmobilierId;
+    }
+
+    return false;
+  }
+
+  /**
+   * Autorise le bouton Calculer pour les deux types
+   * de déclarations pris en charge.
+   */
   get peutCalculer(): boolean {
 
-    return this.declarationGlobaleSociete &&
+    return this.declarationCalculable &&
       !this.chargement &&
       !this.chargementCharges &&
       !this.chargementChargesDisponibles &&
@@ -737,23 +765,12 @@ export class Calculfiscal implements OnInit, OnDestroy {
       return;
     }
 
-    if (!this.estDeclarationRevenusFonciers) {
+    if (!this.declarationCalculable) {
 
       this.messageService.add({
         severity: 'warn',
-        summary: 'Calcul non disponible',
-        detail: 'Le calcul automatique actuellement disponible concerne les revenus fonciers.'
-      });
-
-      return;
-    }
-
-    if (!this.declarationGlobaleSociete) {
-
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Périmètre incorrect',
-        detail: 'La déclaration des revenus fonciers doit être globale à la société, sans immeuble spécifique.'
+        summary: 'Déclaration non calculable',
+        detail: 'Le calcul est disponible uniquement pour une déclaration globale de revenus fonciers ou une déclaration de propriété foncière rattachée à un immeuble.'
       });
 
       return;
@@ -779,7 +796,7 @@ export class Calculfiscal implements OnInit, OnDestroy {
             severity: 'success',
             summary: 'Calcul terminé',
             detail: resultat.message ||
-              'Le calcul fiscal global de la société a été effectué avec succès.'
+              'Le calcul fiscal a été effectué avec succès.'
           });
         },
 
@@ -938,16 +955,25 @@ export class Calculfiscal implements OnInit, OnDestroy {
   }
 
   get montantImpotPrincipal(): number {
-  return this.resultat?.montantImpotPrincipal ?? 0;
-}
 
-get tauxCac(): number {
-  return this.resultat?.tauxCac ?? 0;
-}
+    return this.resultat?.montantImpotPrincipal
+      ?? this.declaration?.montantImpotPrincipal
+      ?? 0;
+  }
 
-get montantCac(): number {
-  return this.resultat?.montantCac ?? 0;
-}
+  get tauxCac(): number {
+
+    return this.resultat?.tauxCac
+      ?? this.declaration?.tauxCac
+      ?? 0;
+  }
+
+  get montantCac(): number {
+
+    return this.resultat?.montantCac
+      ?? this.declaration?.montantCac
+      ?? 0;
+  }
 
   get modeDeduction(): ModeDeductionCharges | null {
 

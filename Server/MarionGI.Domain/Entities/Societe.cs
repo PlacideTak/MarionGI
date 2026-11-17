@@ -63,4 +63,7 @@ public class Societe : BaseEntity
     // Déclarations fiscales de ce propriétaire/compte.
     public ICollection<DeclarationFiscale> DeclarationsFiscales { get; set; }
         = new List<DeclarationFiscale>();
+
+    public ICollection<DossierFiscal> DossiersFiscaux { get; set; }
+    = new List<DossierFiscal>();
 }

@@ -46,6 +46,15 @@ builder.Services.AddScoped<ICalculFiscalRepository, CalculFiscalRepository>();
 
 // Service métier
 builder.Services.AddScoped<ICalculFiscalService, CalculFiscalService>();
+builder.Services.AddScoped<IDossierFiscalRepository, DossierFiscalRepository>();
+builder.Services.AddScoped<IDossierFiscalService, DossierFiscalService>();
+builder.Services.AddScoped<
+    IDeclarationFiscaleRepository,
+    DeclarationFiscaleRepository>();
+
+builder.Services.AddScoped<
+    IDeclarationFiscaleVerificationService,
+    DeclarationFiscaleVerificationService>();
 // 🎯 AJOUT: Service métier pour les Contrats
 //builder.Services.AddScoped<IContratService, ContratService>();
 
@@ -143,6 +152,13 @@ builder.Services.AddAuthorization(options =>
 
     // Lecture : Administrateur et Gestionnaire
     options.AddPolicy("DeclarationsFiscales.Read", policy =>
+        policy.RequireRole(
+            "Administrateur",
+            "Gestionnaire"));
+
+    // Vérification des déclarations fiscales :
+    // Administrateur et Gestionnaire
+    options.AddPolicy("DeclarationsFiscales.Verification", policy =>
         policy.RequireRole(
             "Administrateur",
             "Gestionnaire"));

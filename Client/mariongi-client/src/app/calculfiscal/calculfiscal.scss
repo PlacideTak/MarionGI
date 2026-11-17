@@ -500,3 +500,14 @@ $warning: #d97706;
     gap: 0.75rem;
   }
 }
+
+.charge-description {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.scope-hint {
+  font-size: 0.75rem;
+  color: var(--p-text-muted-color);
+}

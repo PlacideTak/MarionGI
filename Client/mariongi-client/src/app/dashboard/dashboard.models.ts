@@ -30,10 +30,11 @@ export interface PropertyRow {
 }
 
 export interface NavItem {
-label: string;
+  label: string;
   icon: string;
-  route: string;
+  route?: string;
   roles?: string[];
+  children?: NavItem[];
 }
 
 export interface EncaissementsGraphDto {

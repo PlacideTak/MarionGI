@@ -42,23 +42,27 @@ public class UtilisateursController : ControllerBase
         }
 
         var utilisateurs = await requete
-            .OrderBy(u => u.Nom)
-            .ThenBy(u => u.Prenom)
-            .Select(u => new UtilisateurResponse(
-                u.Id,
-                u.Nom,
-                u.Prenom,
-                u.Telephone,
-                u.Email,
-                u.Role,
-                u.Statut,
-                u.SocieteId,
-                u.Societe.Nom,
-                u.DateCreation,
-                u.DerniereConnexion,
-                u.TelephoneVerifie,
-                u.DateDerniereModificationProfil))
-            .ToListAsync();
+     .OrderBy(u => u.Nom)
+     .ThenBy(u => u.Prenom)
+     .Select(u => new UtilisateurResponse(
+         u.Id,
+         u.Nom,
+         u.Prenom,
+         u.Telephone,
+         u.Email,
+         u.Role,
+         u.Statut,
+         u.SocieteId,
+         u.Societe == null
+             ? string.Empty
+             : (u.Societe.TypePersonne == TypePersonne.PersonnePhysique
+                 ? $"{u.Societe.Prenom} {u.Societe.Nom}"
+                 : u.Societe.Nom),
+         u.DateCreation,
+         u.DerniereConnexion,
+         u.TelephoneVerifie,
+         u.DateDerniereModificationProfil))
+     .ToListAsync();
 
         return Ok(utilisateurs);
     }
@@ -84,7 +88,9 @@ public class UtilisateursController : ControllerBase
                 u.Role,
                 u.Statut,
                 u.SocieteId,
-                u.Societe.Nom,
+                u.Societe == null  ? string.Empty  : (u.Societe.TypePersonne == TypePersonne.PersonnePhysique
+                 ? $"{u.Societe.Prenom} {u.Societe.Nom}"
+                 : u.Societe.Nom),
                 u.DateCreation,
                 u.DerniereConnexion,
                 u.TelephoneVerifie,

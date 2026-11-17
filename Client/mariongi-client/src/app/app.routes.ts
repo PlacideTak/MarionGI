@@ -112,7 +112,12 @@ export const routes: Routes = [
             path: 'calculfiscal/:id',
             loadComponent: () =>
               import('./calculfiscal/calculfiscal').then(m => m.Calculfiscal)
-          }
+          },
+           {
+            path: 'dossiersfiscaux',
+            loadComponent: () =>
+              import('./dossiersfiscaux/dossiersfiscaux').then(m => m.DossiersFiscaux)
+          },
         ]
       }
     ]

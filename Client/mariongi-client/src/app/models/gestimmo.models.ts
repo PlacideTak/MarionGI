@@ -1927,7 +1927,14 @@ export interface DeclarationFiscaleDto {
   referenceDeclaration: string | null;
   observations: string | null;
 
+  // Statut de déclaration et de paiement
   statut: StatutDeclarationFiscale;
+
+  // Statut du circuit de vérification
+  statutVerification: StatutVerificationDeclarationFiscale;
+  dateSoumissionVerification: string | null;
+  dateValidation: string | null;
+  motifRejet: string | null;
 
   // Option de déduction
   optionDeductionFiscaleId: string | null;
@@ -1946,6 +1953,10 @@ export interface DeclarationFiscaleDto {
   dateCalcul: string | null;
 
   dateCreation: string;
+
+  montantImpotPrincipal?: number | null;
+  tauxCac?: number | null;
+  montantCac?: number | null;
 }
 
 export interface DeclarationFiscaleRequest {
@@ -2060,4 +2071,74 @@ export interface CalculFiscalResponse {
   soldeImpot: number | null;
 
   dateCalcul: string | null;
+}
+
+
+// ============================================================
+// DOSSIER FISCAL
+// ============================================================
+
+export enum StatutDossierFiscal {
+  Ouvert = 1,
+  EnCoursDeVerification = 2,
+  Cloture = 3
+}
+
+/**
+ * DTO de consultation d'un dossier fiscal annuel.
+ * Correspond à DossierFiscalDto côté C#.
+ */
+export interface DossierFiscalDto {
+  id: string;
+  societeId: string;
+  societeNom: string;
+  anneeFiscale: number;
+  dateOuverture: string;
+  dateCloture: string | null;
+  statut: StatutDossierFiscal;
+  nombreDeclarations: number;
+  dateCreation: string;
+}
+
+/**
+ * Résumé d'une déclaration rattachée à un dossier fiscal.
+ * Correspond à DeclarationFiscaleResumeDto côté C#.
+ */
+export interface DeclarationFiscaleResumeDto {
+  id: string;
+  typeImpot: TypeImpotFiscal;
+  bienImmobilierId: string | null;
+  bienImmobilierNom: string | null;
+  baseImposable: number | null;
+  montantImpot: number;
+  montantImpotPrincipal: number | null;
+  montantCac: number | null;
+  soldeImpot: number | null;
+  dateDeclaration: string | null;
+  dateEcheance: string | null;
+  statut: StatutDeclarationFiscale;
+}
+
+/**
+ * DTO de consultation détaillée d'un dossier fiscal.
+ * Correspond à DossierFiscalDetailDto côté C#.
+ */
+export interface DossierFiscalDetailDto extends DossierFiscalDto {
+  declarations: DeclarationFiscaleResumeDto[];
+}
+
+/**
+ * Requête de modification du statut d'un dossier fiscal.
+ */
+export interface ModifierStatutDossierFiscalRequest {
+  statut: StatutDossierFiscal;
+}
+
+export enum StatutVerificationDeclarationFiscale {
+  NonSoumise = 1,
+  AVerifier = 2,
+  EnVerification = 3,
+  ACompleter = 4,
+  Validee = 5,
+  Rejetee = 6
 }

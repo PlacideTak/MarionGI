@@ -47,4 +47,10 @@ public interface ICalculFiscalRepository
         TypeImpotFiscal typeImpot,
         int anneeFiscale,
         CancellationToken cancellationToken);
+
+    Task<ValeurFiscaleBien?> ObtenirValeurFiscaleOfficielleAsync(
+    Guid bienImmobilierId,
+    Guid societeId,
+    int anneeFiscale,
+    CancellationToken cancellationToken);
 }

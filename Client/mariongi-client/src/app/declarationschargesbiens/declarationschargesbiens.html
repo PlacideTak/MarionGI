@@ -74,13 +74,13 @@
 
       <div class="info-item">
         <span>Type d'impôt</span>
-        <strong>{{ declaration.typeImpot }}</strong>
+        <strong>{{ getTypeImpotLibelle(declaration.typeImpot) }}</strong>
       </div>
 
       <div class="info-item">
         <span>Mode de déduction</span>
         <strong>
-          {{ declaration.modeDeduction ?? 'Non défini' }}
+          {{ getModeDeductionLibelle(declaration.modeDeduction) }}
         </strong>
       </div>
 
@@ -222,7 +222,6 @@
             <td>
               <div class="charge-description">
                 <strong>{{ charge.descriptionCharge }}</strong>
-                <small>Référence : {{ charge.chargeBienId }}</small>
               </div>
             </td>
 

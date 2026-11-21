@@ -1,9 +1,11 @@
-﻿using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
+﻿
 using MarionGI.Domain.Entities;
+using MarionGI.Domain.Enums;
+using Microsoft.AspNetCore.Hosting;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using System.Text.Json;
 
 namespace MarionGI.Infrastructure.Pdf;
 
@@ -18,6 +20,8 @@ public class QuittancePdfService : IQuittancePdfService
 
     public byte[] GenererQuittance(Paiement paiement)
     {
+        ArgumentNullException.ThrowIfNull(paiement);
+
         // ============================================================
         // 1. Charger les paramètres MarionGI
         // ============================================================
@@ -34,7 +38,7 @@ public class QuittancePdfService : IQuittancePdfService
 
         if (File.Exists(filePath))
         {
-            var jsonContent = File.ReadAllText(filePath);
+            string jsonContent = File.ReadAllText(filePath);
 
             var options = new JsonSerializerOptions
             {
@@ -55,36 +59,36 @@ public class QuittancePdfService : IQuittancePdfService
         QuestPDF.Settings.License = LicenseType.Community;
 
         // ============================================================
-        // 3. Récupération sécurisée des informations
+        // 3. Récupération des informations
         // ============================================================
 
         var contrat = paiement.Contrat;
-
         var locataire = contrat?.Locataire;
-
         var uniteLocative = contrat?.UniteLocative;
-
-        var bien = uniteLocative?.BienImmobilier;
 
         string nomLocataire =
             $"{locataire?.Prenom ?? string.Empty} {locataire?.Nom ?? string.Empty}"
             .Trim();
 
         if (string.IsNullOrWhiteSpace(nomLocataire))
-        {
             nomLocataire = "Locataire";
-        }
 
-        string referenceBien =
-            bien?.Reference ?? "N/A";
+        // Type de l'unité : Appartement, Villa, Studio, etc.
+        string typeUnite = uniteLocative != null
+            ? uniteLocative.Type.ToString()
+            : "Unité locative";
 
-        string localisationBien =
-            bien != null
-                ? $"{bien.Quartier}, {bien.Ville}"
-                : "N/A";
+        // Référence propre à l'unité locative
+        string referenceUnite =
+            string.IsNullOrWhiteSpace(uniteLocative?.Reference)
+                ? "N/A"
+                : uniteLocative.Reference;
 
         string modePaiement =
             paiement.ModePaiement.ToString();
+
+        string typePaiement =
+            ObtenirLibelleTypePaiement(paiement.TypePaiement);
 
         string referenceTransaction =
             string.IsNullOrWhiteSpace(
@@ -101,67 +105,71 @@ public class QuittancePdfService : IQuittancePdfService
             container.Page(page =>
             {
                 page.Size(PageSizes.A5.Landscape());
-
                 page.Margin(20);
-
                 page.PageColor(Colors.White);
 
-                page.DefaultTextStyle(
-                    x => x
-                        .FontSize(11)
-                        .FontFamily("Arial"));
+                page.DefaultTextStyle(x => x
+                    .FontSize(10)
+                    .FontFamily("Arial"));
 
                 // ====================================================
                 // EN-TÊTE
                 // ====================================================
 
-                page.Header().Row(row =>
+                page.Header().Column(header =>
                 {
-                    row.RelativeItem().Column(col =>
+                    header.Item().Row(row =>
                     {
-                        col.Item()
-                            .Text(config.NomSociete ?? "MarionGI")
-                            .Bold()
-                            .FontSize(18)
-                            .FontColor("#1F6F54");
-
-                        if (!string.IsNullOrWhiteSpace(config.Adresse))
+                        row.RelativeItem().Column(col =>
                         {
                             col.Item()
-                                .Text(config.Adresse)
-                                .FontSize(8)
-                                .NormalWeight();
-                        }
+                                .Text(config.NomSociete ?? "MarionGI")
+                                .Bold()
+                                .FontSize(18)
+                                .FontColor("#1F6F54");
 
-                        if (!string.IsNullOrWhiteSpace(config.Telephone))
+                            if (!string.IsNullOrWhiteSpace(config.Adresse))
+                            {
+                                col.Item()
+                                    .Text(config.Adresse)
+                                    .FontSize(8);
+                            }
+
+                            if (!string.IsNullOrWhiteSpace(config.Telephone))
+                            {
+                                col.Item()
+                                    .Text(config.Telephone)
+                                    .FontSize(8);
+                            }
+
+                            if (!string.IsNullOrWhiteSpace(config.Email))
+                            {
+                                col.Item()
+                                    .Text(config.Email)
+                                    .FontSize(8);
+                            }
+                        });
+
+                        row.ConstantItem(150).Column(col =>
                         {
                             col.Item()
-                                .Text(config.Telephone)
-                                .FontSize(8)
-                                .NormalWeight();
-                        }
+                                .AlignRight()
+                                .Text("QUITTANCE N°")
+                                .Bold();
 
-                        if (!string.IsNullOrWhiteSpace(config.Email))
-                        {
                             col.Item()
-                                .Text(config.Email)
-                                .FontSize(8)
-                                .NormalWeight();
-                        }
+                                .AlignRight()
+                                .Text(paiement.NumeroQuittance ?? "N/A")
+                                .FontSize(12)
+                                .FontColor("#1F6F54")
+                                .Bold();
+                        });
                     });
 
-                    row.ConstantItem(150).Column(col =>
-                    {
-                        col.Item()
-                            .Text("QUITTANCE N°")
-                            .Bold();
-
-                        col.Item()
-                            .Text(paiement.NumeroQuittance ?? "N/A")
-                            .FontSize(12)
-                            .FontColor("#1F6F54")
-                            .Bold();
-                    });
+                    header.Item()
+                        .PaddingTop(8)
+                        .LineHorizontal(1)
+                        .LineColor("#1F6F54");
                 });
 
                 // ====================================================
@@ -169,37 +177,42 @@ public class QuittancePdfService : IQuittancePdfService
                 // ====================================================
 
                 page.Content()
-                    .PaddingVertical(15)
+                    .PaddingVertical(12)
                     .Column(col =>
                     {
-                        col.Item()
-                            .LineHorizontal(1)
-                            .LineColor("#1F6F54");
+                        col.Spacing(8);
 
                         col.Item()
-                            .PaddingTop(10)
-                            .Text(
-                                $"Reçu de M./Mme : {nomLocataire}")
-                            .Bold();
-
-                        col.Item()
-                            .Text(
-                                $"La somme de : {paiement.Montant:N0} FCFA")
-                            .FontSize(14)
+                            .Text("REÇU DE PAIEMENT")
+                            .FontSize(15)
                             .Bold()
                             .FontColor("#1F6F54");
 
                         col.Item()
-                            .Text(
-                                $"Pour loyer de l'unité locative : {referenceBien} ({localisationBien})");
+                            .Text($"Reçu de M./Mme : {nomLocataire}")
+                            .Bold();
 
                         col.Item()
-                            .Text(
-                                $"Mode de règlement : {modePaiement}");
+                            .PaddingVertical(4)
+                            .Text($"La somme de : {paiement.Montant:N0} FCFA")
+                            .FontSize(15)
+                            .Bold()
+                            .FontColor("#1F6F54");
 
                         col.Item()
-                            .Text(
-                                $"Référence transaction : {referenceTransaction}");
+                            .Text($"Nature du paiement : {typePaiement}");
+
+                        col.Item()
+                            .Text($"Unité locative : {typeUnite}");
+
+                        col.Item()
+                            .Text($"Référence de l'unité : {referenceUnite}");
+
+                        col.Item()
+                            .Text($"Mode de règlement : {modePaiement}");
+
+                        col.Item()
+                            .Text($"Référence transaction : {referenceTransaction}");
 
                         col.Item()
                             .Text(
@@ -230,5 +243,17 @@ public class QuittancePdfService : IQuittancePdfService
         // ============================================================
 
         return document.GeneratePdf();
+    }
+
+    private static string ObtenirLibelleTypePaiement(TypePaiement? typePaiement)
+    {
+        return typePaiement switch
+        {
+            TypePaiement.Loyer => "Loyer",
+            TypePaiement.ChargesLocatives => "Charges locatives",
+            TypePaiement.Caution => "Caution",
+            TypePaiement.Autre => "Autre paiement",
+            _ => "Paiement non défini"
+        };
     }
 }

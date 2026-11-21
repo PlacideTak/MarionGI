@@ -15,7 +15,6 @@ export interface InitierPaiementRequest {
   contratId: string;
   montant: number;
   typePaiement: TypePaiement;
-  modePaiement: ModePaiement;
   telephone: string;
   moisLoyer: string | null;
 }
@@ -30,6 +29,7 @@ export interface PaiementEspecesRequest {
 export interface PaiementResponse {
   message: string;
   paiementId: string;
+  urlPaiement?: string;
 }
 
 export interface StatutResponse {

@@ -64,5 +64,6 @@ public class Paiement : BaseEntity
     // la date de création de l'enregistrement.
 
     public TypePaiement? TypePaiement { get; set; }
+    public string? OperateurMobileMoney { get; set; }
 }
 

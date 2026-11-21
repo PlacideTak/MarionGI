@@ -61,15 +61,7 @@ public class PaiementsController : ControllerBase
             });
         }
 
-        if (!Enum.IsDefined(typeof(ModePaiement), request.ModePaiement) ||
-            request.ModePaiement == ModePaiement.Especes)
-        {
-            return BadRequest(new
-            {
-                Message = "Le mode de paiement Mobile Money est invalide."
-            });
-        }
-
+       
         var utilisateurId = GetCurrentUserId();
 
         if (utilisateurId == null)
@@ -207,7 +199,6 @@ public class PaiementsController : ControllerBase
                     : 0m,
 
             DatePaiement = maintenant,
-            ModePaiement = request.ModePaiement,
             StatutTransaction = StatutTransaction.EnAttente,
             NumeroQuittance = GenererNumeroQuittance(),
             EnregistreParUtilisateurId = utilisateurId.Value,
@@ -227,15 +218,16 @@ public class PaiementsController : ControllerBase
                 paiement.NumeroQuittance);
 
             var resultat = await paiementProvider.InitierAsync(
-                new InitierPaiementContext(
-                    PaiementId: paiement.Id,
-                    Montant: paiement.Montant,
-                    Telephone: request.Telephone.Trim(),
-                    EmailClient: contrat.Locataire?.Email
-                        ?? "client@mariongi.cm",
-                    ModePaiement: paiement.ModePaiement,
-                    Description: description
-                ));
+                 new InitierPaiementContext(
+                     PaiementId: paiement.Id,
+                     Montant: paiement.Montant,
+                     Telephone: request.Telephone.Trim(),
+                     EmailClient: contrat.Locataire?.Email
+                         ?? "client@mariongi.cm",
+                     ModePaiement: paiement.ModePaiement,
+                     Description: description
+                 ),
+                 cancellationToken);
 
             if (!resultat.Succes)
             {
@@ -258,7 +250,7 @@ public class PaiementsController : ControllerBase
 
             return Ok(new
             {
-                Message = "Demande de paiement envoyée sur le mobile.",
+                Message = "Paiement initialisé. Redirection vers la page sécurisée Notch Pay.",
                 paiement.Id,
                 paiement.TypePaiement,
                 paiement.NumeroQuittance,
@@ -269,11 +261,8 @@ public class PaiementsController : ControllerBase
                 paiement.MontantDu,
                 MontantDejaConfirme = montantDejaConfirme,
                 MontantRestant = montantRestant.HasValue
-                    ? montantRestant.Value - paiement.Montant
-                    : (decimal?)null,
-                paiement.ReferenceTransactionOperateur,
-                Statut = paiement.StatutTransaction.ToString()
-            });
+                ? montantRestant.Value - paiement.Montant : (decimal?)null, paiement.ReferenceTransactionOperateur,  
+                UrlPaiement = resultat.UrlPaiement, Statut = paiement.StatutTransaction.ToString()});
         }
         catch
         {
@@ -741,10 +730,12 @@ public class PaiementsController : ControllerBase
     // 7. WEBHOOK NOTCHPAY
     // ============================================================
 
+
     [HttpPost("webhook/notchpay")]
     [AllowAnonymous]
     public async Task<IActionResult> WebhookNotchpay(
         [FromServices] IOptions<NotchpayPaiementOptions> options,
+        [FromServices] IPaiementProvider paiementProvider,
         CancellationToken cancellationToken)
     {
         Request.EnableBuffering();
@@ -763,6 +754,8 @@ public class PaiementsController : ControllerBase
         {
             return BadRequest(new { error = "Payload vide." });
         }
+
+        // 1. Vérification de la signature du webhook
 
         var signature = Request.Headers["x-notch-signature"].ToString();
         var hashKey = options.Value.WebhookHashKey;
@@ -783,46 +776,197 @@ public class PaiementsController : ControllerBase
             });
         }
 
+        // 2. Désérialisation du webhook
+
         NotchpayWebhookPayload? payload;
 
         try
         {
-            payload = JsonSerializer.Deserialize<NotchpayWebhookPayload>(rawBody);
+            payload = JsonSerializer.Deserialize<NotchpayWebhookPayload>(
+                rawBody);
         }
         catch (JsonException)
         {
-            return BadRequest(new { error = "Payload webhook invalide." });
+            return BadRequest(new
+            {
+                error = "Payload webhook invalide."
+            });
         }
 
-        if (payload?.Data?.Reference == null)
+        if (string.IsNullOrWhiteSpace(payload?.Data?.Reference))
         {
-            return BadRequest(new { error = "Référence de paiement absente." });
+            return BadRequest(new
+            {
+                error = "Référence de paiement absente."
+            });
         }
+
+        // 3. Retrouver le paiement MarionGI
+
+        var reference = payload.Data.Reference;
 
         var paiement = await _context.Paiements
             .FirstOrDefaultAsync(p =>
-                p.ReferenceTransactionOperateur == payload.Data.Reference &&
+                p.ReferenceTransactionOperateur == reference &&
                 !p.EstSupprime,
                 cancellationToken);
 
         if (paiement == null)
         {
-            return NotFound(new { error = "Paiement introuvable." });
+            return NotFound(new
+            {
+                error = "Paiement introuvable."
+            });
         }
+
+        // 4. Idempotence : ne jamais retraiter un paiement finalisé
 
         if (paiement.StatutTransaction != StatutTransaction.EnAttente)
         {
-            return Ok(new { message = "Événement déjà traité." });
+            return Ok(new
+            {
+                message = "Événement déjà traité."
+            });
         }
+
+        // 5. Vérification directe auprès de Notch Pay
+
+        var verification = await paiementProvider.VerifierAsync(
+            reference,
+            cancellationToken);
+
+        if (!verification.Succes)
+        {
+            // Notch Pay n'a pas pu être interrogé.
+            // On demande au fournisseur de réessayer le webhook.
+
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new
+                {
+                    error = verification.MessageErreur
+                        ?? "Impossible de vérifier la transaction auprès de Notch Pay."
+                });
+        }
+
+        var statutFournisseur = verification.Statut?.Trim();
+
+        if (string.IsNullOrWhiteSpace(statutFournisseur))
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new
+                {
+                    error = "Le statut réel de la transaction est absent."
+                });
+        }
+
+        // 6. Traitement des événements
 
         switch (payload.Event)
         {
             case "payment.complete":
                 {
-                    // Les anciens paiements sans TypePaiement conservent
-                    // leur ancien fonctionnement : échéance mensuelle globale.
+                    // Le webhook annonce une réussite,
+                    // mais Notch Pay doit également confirmer cet état.
+
+                    if (!string.Equals(
+                            statutFournisseur,
+                            "complete",
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (string.Equals(
+                                statutFournisseur,
+                                "pending",
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            return Ok(new
+                            {
+                                message = "La transaction est toujours en attente chez Notch Pay."
+                            });
+                        }
+
+                        if (EstStatutEchecNotchpay(statutFournisseur))
+                        {
+                            paiement.StatutTransaction =
+                                StatutTransaction.Echoue;
+
+                            paiement.MotifEchec =
+                                "Notch Pay confirme que la transaction a échoué.";
+
+                            await _context.SaveChangesAsync(cancellationToken);
+
+                            return Ok(new
+                            {
+                                message = "La transaction a été confirmée comme échouée."
+                            });
+                        }
+
+                        return StatusCode(
+                            StatusCodes.Status503ServiceUnavailable,
+                            new
+                            {
+                                error = "Le statut vérifié par Notch Pay ne correspond pas à l'événement reçu."
+                            });
+                    }
+
+                    // 7. Vérifier le montant et la devise
+
+                    if (!verification.Montant.HasValue ||
+                        string.IsNullOrWhiteSpace(verification.Devise))
+                    {
+                        return StatusCode(
+                            StatusCodes.Status503ServiceUnavailable,
+                            new
+                            {
+                                error = "Le montant ou la devise de la transaction est absent de la vérification Notch Pay."
+                            });
+                    }
+
+                    if (verification.Montant.Value != paiement.Montant)
+                    {
+                        paiement.StatutTransaction =
+                            StatutTransaction.Echoue;
+
+                        paiement.MotifEchec =
+                            $"Montant Notch Pay incorrect. " +
+                            $"Montant attendu : {paiement.Montant}, " +
+                            $"montant reçu : {verification.Montant.Value}.";
+
+                        await _context.SaveChangesAsync(cancellationToken);
+
+                        return Ok(new
+                        {
+                            error = "Le montant vérifié ne correspond pas au montant attendu."
+                        });
+                    }
+
+                    if (!string.Equals(
+                            verification.Devise.Trim(),
+                            "XAF",
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        paiement.StatutTransaction =
+                            StatutTransaction.Echoue;
+
+                        paiement.MotifEchec =
+                            $"Devise incorrecte reçue de Notch Pay : {verification.Devise}.";
+
+                        await _context.SaveChangesAsync(cancellationToken);
+
+                        return Ok(new
+                        {
+                            error = "La devise de la transaction n'est pas XAF."
+                        });
+                    }
+
+                    // 8. Vérifier que la confirmation ne dépasse pas
+                    // le montant exigible.
+
                     if (paiement.TypePaiement == null)
                     {
+                        // Compatibilité avec les anciennes transactions.
+
                         var dejaConfirme = await _context.Paiements
                             .Where(p =>
                                 p.ContratId == paiement.ContratId &&
@@ -846,7 +990,7 @@ public class PaiementsController : ControllerBase
 
                             await _context.SaveChangesAsync(cancellationToken);
 
-                            return Conflict(new
+                            return Ok(new
                             {
                                 error = "Le montant confirmé dépasse le solde exigible."
                             });
@@ -873,16 +1017,38 @@ public class PaiementsController : ControllerBase
 
                             await _context.SaveChangesAsync(cancellationToken);
 
-                            return Conflict(new
+                            return Ok(new
                             {
                                 error = "Le montant confirmé dépasse le solde exigible."
                             });
                         }
                     }
 
-                    // La ventilation a été figée à l'initiation.
-                    // Elle n'est jamais recalculée à partir du contrat actuel.
-                    paiement.StatutTransaction = StatutTransaction.Confirme;
+                    // 9. Identifier le canal réellement utilisé,
+                    // uniquement si Notch Pay nous le retourne.
+
+                    var canal = verification.Canal?.Trim();
+
+                    if (string.Equals(
+                            canal,
+                            "cm.mtn",
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        paiement.ModePaiement = ModePaiement.MtnMoney;
+                    }
+                    else if (string.Equals(
+                                 canal,
+                                 "cm.orange",
+                                 StringComparison.OrdinalIgnoreCase))
+                    {
+                        paiement.ModePaiement = ModePaiement.OrangeMoney;
+                    }
+
+                    // 10. Confirmation définitive
+
+                    paiement.StatutTransaction =
+                        StatutTransaction.Confirme;
+
                     paiement.DateConfirmation = DateTime.UtcNow;
                     paiement.DatePaiement = DateTime.UtcNow;
                     paiement.MotifEchec = null;
@@ -891,10 +1057,39 @@ public class PaiementsController : ControllerBase
                 }
 
             case "payment.failed":
-                paiement.StatutTransaction = StatutTransaction.Echoue;
-                paiement.MotifEchec =
-                    "Le fournisseur a signalé l'échec de la transaction.";
-                break;
+                {
+                    // On ne marque pas la transaction comme échouée
+                    // uniquement sur la base du webhook.
+
+                    if (!EstStatutEchecNotchpay(statutFournisseur))
+                    {
+                        if (string.Equals(
+                                statutFournisseur,
+                                "pending",
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            return Ok(new
+                            {
+                                message = "La transaction est toujours en attente chez Notch Pay."
+                            });
+                        }
+
+                        return StatusCode(
+                            StatusCodes.Status503ServiceUnavailable,
+                            new
+                            {
+                                error = "Le statut vérifié ne confirme pas l'échec annoncé par le webhook."
+                            });
+                    }
+
+                    paiement.StatutTransaction =
+                        StatutTransaction.Echoue;
+
+                    paiement.MotifEchec =
+                        "Notch Pay a confirmé l'échec de la transaction.";
+
+                    break;
+                }
 
             default:
                 return Ok(new
@@ -905,8 +1100,23 @@ public class PaiementsController : ControllerBase
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        return Ok(new { message = "Webhook traité avec succès." });
+        return Ok(new
+        {
+            message = "Webhook traité avec succès.",
+            paiement.Id,
+            Statut = paiement.StatutTransaction.ToString()
+        });
     }
+
+
+    private static bool EstStatutEchecNotchpay(string? statut)
+    {
+        return statut?.Trim().ToLowerInvariant() is
+            "failed" or
+            "canceled" or
+            "cancelled";
+    }
+
 
     // ============================================================
     // 8. VÉRIFIER L'ACCÈS À UN CONTRAT
@@ -1279,9 +1489,9 @@ public class PaiementsController : ControllerBase
     // ============================================================
 
     private static bool VerifierSignature(
-        string payload,
-        string signature,
-        string hashKey)
+    string payload,
+    string signature,
+    string hashKey)
     {
         if (string.IsNullOrWhiteSpace(signature) ||
             string.IsNullOrWhiteSpace(hashKey))
@@ -1292,21 +1502,20 @@ public class PaiementsController : ControllerBase
         using var hmac = new HMACSHA256(
             Encoding.UTF8.GetBytes(hashKey));
 
-        var computedHex = Convert.ToHexString(
+        var computedSignature = Convert.ToHexString(
             hmac.ComputeHash(Encoding.UTF8.GetBytes(payload)))
             .ToLowerInvariant();
 
-        var expectedBytes = Encoding.UTF8.GetBytes(computedHex);
+        var receivedSignature = signature.Trim().ToLowerInvariant();
 
-        var providedBytes = Encoding.UTF8.GetBytes(
-            signature.Trim().ToLowerInvariant());
+        var expectedBytes = Encoding.UTF8.GetBytes(computedSignature);
+        var receivedBytes = Encoding.UTF8.GetBytes(receivedSignature);
 
-        return expectedBytes.Length == providedBytes.Length &&
+        return expectedBytes.Length == receivedBytes.Length &&
                CryptographicOperations.FixedTimeEquals(
                    expectedBytes,
-                   providedBytes);
+                   receivedBytes);
     }
-
     // ============================================================
     // 20. NUMÉRO DE QUITTANCE
     // ============================================================
@@ -1359,7 +1568,6 @@ public record InitierPaiementRequest(
     Guid ContratId,
     decimal Montant,
     TypePaiement TypePaiement,
-    ModePaiement ModePaiement,
     string Telephone,
     DateTime? MoisLoyer);
 

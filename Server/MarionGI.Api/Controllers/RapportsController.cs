@@ -1,5 +1,4 @@
-﻿
-using MarionGI.Application.Dtos;
+﻿using MarionGI.Application.Dtos;
 using MarionGI.Domain.Enums;
 using MarionGI.Infrastructure.Pdf;
 using MarionGI.Persistence.Context;

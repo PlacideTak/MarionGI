@@ -4,7 +4,6 @@ using MarionGI.Api.PaiementProvider;
 using MarionGI.Application;
 using MarionGI.Application.Interfaces;
 using MarionGI.Application.Services;
-using MarionGI.Domain.Entities;
 using MarionGI.Infrastructure.Identity;
 using MarionGI.Infrastructure.Pdf;
 using MarionGI.Infrastructure.Services;
@@ -58,7 +57,29 @@ builder.Services.AddScoped<
 // 🎯 AJOUT: Service métier pour les Contrats
 //builder.Services.AddScoped<IContratService, ContratService>();
 
-builder.Services.Configure<NotchpayPaiementOptions>(builder.Configuration.GetSection("PaymentProvider"));
+builder.Services
+    .AddOptions<NotchpayPaiementOptions>()
+    .Bind(builder.Configuration.GetSection("Notchpay"))
+    .Validate(
+        options => Uri.TryCreate(
+            options.BaseUrl,
+            UriKind.Absolute,
+            out var uri) &&
+            uri.Scheme == Uri.UriSchemeHttps,
+        "L'URL Notch Pay doit être une URL HTTPS valide.")
+    .Validate(
+        options => !string.IsNullOrWhiteSpace(options.PublicKey),
+        "La clé publique Notch Pay est obligatoire.")
+    .Validate(
+        options => !string.IsNullOrWhiteSpace(options.WebhookHashKey),
+        "La clé de signature du webhook est obligatoire.")
+    .Validate(
+        options => !string.IsNullOrWhiteSpace(options.CallbackUrl) &&
+                   Uri.TryCreate(options.CallbackUrl, UriKind.Absolute, out var callbackUri) &&
+                   callbackUri.Scheme == Uri.UriSchemeHttps,
+        "L'URL de retour doit être une URL HTTPS valide.")
+    .ValidateOnStart();
+
 builder.Services.AddHttpClient<IPaiementProvider, NotchpayPaiementProvider>();
 
 // 4. Extraction et validation de la clé JWT

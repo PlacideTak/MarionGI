@@ -154,7 +154,7 @@
       <ng-template pTemplate="header">
         <tr>
           <th>Année fiscale</th>
-          <th>Propriétaire</th>
+          <th>Société</th>
           <th>Ouverture</th>
           <th>Déclarations</th>
           <th>Statut</th>
@@ -171,8 +171,7 @@
 
           <td>
             <div class="owner-cell">
-              <strong>{{ dossier.societeNom || 'Propriétaire' }}</strong>
-              <small>{{ dossier.societeId }}</small>
+              <strong>{{ dossier.societeNom || 'Société' }}</strong>
             </div>
           </td>
 

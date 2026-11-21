@@ -257,31 +257,16 @@ export class UnitesLocatives implements OnInit, OnDestroy {
     return this.moisLoyerRequis;
   }
 
-  /**
-   * Modes de paiement disponibles.
-   */
-  readonly modesPaiement = [
-    {
-      label: 'Orange Money',
-      value: ModePaiement.OrangeMoney
-    },
-    {
-      label: 'MTN Money',
-      value: ModePaiement.MtnMoney
-    },
-    {
-      label: 'Espèces',
-      value: ModePaiement.Especes
-    },
-    {
-      label: 'M2U',
-      value: ModePaiement.M2u
-    },
-    {
-      label: 'SARAH Money',
-      value: ModePaiement.SaraMoney
-    }
-  ];
+/**
+ * Le seul mode manuel proposé dans MarionGI est le paiement en espèces.
+ * Pour les paiements électroniques, le locataire choisit son opérateur
+ * directement sur la page hébergée de Notch Pay.
+ */
+readonly modesPaiement = [
+  { label: 'Orange Money', value: ModePaiement.OrangeMoney },
+  { label: 'MTN Money', value: ModePaiement.MtnMoney },
+  { label: 'Espèces', value: ModePaiement.Especes }
+];
 
 
   // ============================================================
@@ -940,26 +925,36 @@ onTypePaiementChange(type: TypePaiement | string | number): void {
     // Paiement en espèces
     // ----------------------------------------------------------
 
-    if (
-      this.modePaiementSelectionne === ModePaiement.Especes
-    ) {
+   if (this.modePaiementSelectionne === null) {
+  this.messageService.add({
+    severity: 'warn',
+    summary: 'Mode de paiement requis',
+    detail: 'Veuillez sélectionner un mode de paiement.'
+  });
+  return;
+}
 
-      if (!this.canPayCash) {
+if (this.modePaiementSelectionne === ModePaiement.Especes) {
+  if (!this.canPayCash) {
+    return;
+  }
 
-        this.messageService.add({
-          severity: 'warn',
-          summary: 'Accès refusé',
-          detail:
-            'Seuls les administrateurs et gestionnaires peuvent enregistrer un paiement en espèces.'
-        });
+  this.enregistrerPaiementEspeces();
+  return;
+}
 
-        return;
-      }
+// Orange Money ou MTN Money
+if (!this.telephonePaiement?.trim()) {
+  this.messageService.add({
+    severity: 'warn',
+    summary: 'Téléphone requis',
+    detail: 'Veuillez saisir votre numéro de téléphone Mobile Money.'
+  });
+  return;
+}
 
-      this.enregistrerPaiementEspeces();
 
-      return;
-    }
+this.initierPaiementElectronique();
 
     // ----------------------------------------------------------
     // Paiement électronique
@@ -987,98 +982,119 @@ onTypePaiementChange(type: TypePaiement | string | number): void {
 
   private initierPaiementElectronique(): void {
 
-    if (
-      !this.contratPaiement ||
-      this.modePaiementSelectionne === null
-    ) {
-
-      return;
-    }
-
-    this.paiementEnCours = true;
-
-    const request: InitierPaiementRequest = {
-
-      contratId:
-        this.contratPaiement.id,
-
-      montant:
-        this.montantPaiement,
-
-      typePaiement:
-        this.typePaiementSelectionne,
-
-      modePaiement:
-        this.modePaiementSelectionne,
-
-      telephone:
-        this.telephonePaiement.trim(),
-
-      moisLoyer:
-        this.moisLoyerRequis
-          ? this.moisLoyerPaiement
-          : null
-    };
-
-    console.log(
-      'Paiement électronique envoyé:',
-      request
-    );
-
-    this.paiementsService
-      .initierPaiement(request)
-      .subscribe({
-
-        next: (response: PaiementResponse) => {
-
-          this.paiementEnCours = false;
-
-          this.displayPaiementModal = false;
-
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Paiement initié',
-            detail:
-              response.message ||
-              'Le paiement a été initié avec succès.'
-          });
-
-          this.reinitialiserPaiement();
-        },
-
-        error: (err: unknown) => {
-
-          this.paiementEnCours = false;
-
-          console.error(
-            'Erreur initiation paiement:',
-            err
-          );
-
-          const erreur = err as {
-            status?: number;
-            error?: {
-              message?: string;
-              title?: string;
-            } | string;
-          };
-
-          const message =
-            typeof erreur.error === 'string'
-              ? erreur.error
-              : erreur.error?.message ||
-                erreur.error?.title ||
-                'Impossible d’initier le paiement.';
-
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Paiement échoué',
-            detail: message
-          });
-        }
-      });
+  if (!this.contratPaiement) {
+    return;
   }
 
+  if (!this.telephonePaiement.trim()) {
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Téléphone obligatoire',
+      detail:
+        'Veuillez saisir le numéro de téléphone utilisé pour le paiement.'
+    });
+
+    return;
+  }
+
+  this.paiementEnCours = true;
+
+  const request: InitierPaiementRequest = {
+    contratId: this.contratPaiement.id,
+    montant: this.montantPaiement,
+    typePaiement: this.typePaiementSelectionne,
+    telephone: this.telephonePaiement.trim(),
+    moisLoyer: this.moisLoyerRequis
+      ? this.moisLoyerPaiement
+      : null
+  };
+
+  console.log(
+    'Paiement électronique envoyé:',
+    request
+  );
+
+  this.paiementsService
+    .initierPaiement(request)
+    .subscribe({
+
+      next: (response: PaiementResponse) => {
+
+        this.paiementEnCours = false;
+
+        if (!response.urlPaiement) {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur de paiement',
+            detail:
+              'Le lien sécurisé de paiement Notch Pay est absent de la réponse.'
+          });
+
+          return;
+        }
+
+        let url: URL;
+
+        try {
+          url = new URL(response.urlPaiement);
+        } catch {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Lien de paiement invalide',
+            detail:
+              'L’adresse de paiement retournée par le serveur est invalide.'
+          });
+
+          return;
+        }
+
+        if (url.protocol !== 'https:') {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Lien de paiement non sécurisé',
+            detail:
+              'La redirection vers une adresse non sécurisée a été bloquée.'
+          });
+
+          return;
+        }
+
+        // Le paiement sera effectué sur la page sécurisée de Notch Pay.
+        window.location.assign(url.toString());
+      },
+
+      error: (err: unknown) => {
+
+        this.paiementEnCours = false;
+
+        console.error(
+          'Erreur initiation paiement:',
+          err
+        );
+
+        const erreur = err as {
+          status?: number;
+          error?: {
+            message?: string;
+            title?: string;
+          } | string;
+        };
+
+        const message =
+          typeof erreur.error === 'string'
+            ? erreur.error
+            : erreur.error?.message ||
+              erreur.error?.title ||
+              'Impossible d’initier le paiement.';
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Paiement échoué',
+          detail: message
+        });
+      }
+    });
+}
 
   // ============================================================
   // PAIEMENT EN ESPÈCES

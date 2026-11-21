@@ -177,6 +177,8 @@ public class AuthService : IAuthService
     private string GenererJwtToken(Utilisateur user)
     {
         var secretKey = _config["Jwt:SecretKey"]?.Trim();
+
+
         if (string.IsNullOrEmpty(secretKey))
         {
             throw new InvalidOperationException("La clé secrète JWT est introuvable.");

@@ -669,6 +669,19 @@ export interface PaiementDto extends BaseEntity {
   montantChargesLocativesEncaisse?: number | null;
 }
 
+export interface PaiementResponse {
+  message: string;
+  paiementId: string;
+  urlPaiement?: string;
+}
+
+export interface InitierPaiementRequest {
+  contratId: string;
+  montant: number;
+  typePaiement: TypePaiement;
+  telephone: string;
+  moisLoyer: string | null;
+}
 
 // ============================================================
 // LISTE DES PAIEMENTS

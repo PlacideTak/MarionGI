@@ -1,4 +1,3 @@
-
 <p-toast
   [breakpoints]="{
     '600px': {
@@ -1148,58 +1147,74 @@
       </small>
     </div>
 
-    <!-- MODE DE PAIEMENT -->
-    <div class="paiement-field">
-      <label for="modePaiement">Mode de paiement *</label>
+<!-- MODE DE PAIEMENT -->
+<div class="paiement-field" *ngIf="!canPayCash">
+  <label>Mode de paiement</label>
 
-      <p-select
-        inputId="modePaiement"
-        [options]="modesPaiement"
-        [(ngModel)]="modePaiementSelectionne"
-        [ngModelOptions]="{ standalone: true }"
-        optionLabel="label"
-        optionValue="value"
-        placeholder="Sélectionner le mode"
-        [disabled]="paiementEnCours"
-        styleClass="w-full"
-        appendTo="body">
-      </p-select>
-    </div>
+  <div class="paiement-info paiement-info--online">
+    <i class="pi pi-shield"></i>
+    <span>
+      Paiement sécurisé par Notch Pay.
+      Vous pourrez choisir Orange Money ou MTN Money
+      sur la page de paiement.
+    </span>
+  </div>
+</div>
 
-    <!-- TÉLÉPHONE MOBILE MONEY -->
-    <div
-      *ngIf="
-        modePaiementSelectionne !== null &&
-        modePaiementSelectionne !== ModePaiement.Especes
-      "
-      class="paiement-field">
+<!-- PAIEMENT EN ESPÈCES : ADMINISTRATEUR / GESTIONNAIRE -->
+<div *ngIf="canPayCash" class="paiement-field">
+  <label for="modePaiement">Mode de paiement *</label>
 
-      <label for="telephonePaiement">
-        Numéro Mobile Money *
-      </label>
+  <p-select
+    inputId="modePaiement"
+    [options]="modesPaiement"
+    [(ngModel)]="modePaiementSelectionne"
+    [ngModelOptions]="{ standalone: true }"
+    optionLabel="label"
+    optionValue="value"
+    placeholder="Sélectionner le mode"
+    [disabled]="paiementEnCours"
+    styleClass="w-full"
+    appendTo="body">
+  </p-select>
 
-      <input
-        id="telephonePaiement"
-        pInputText
-        type="tel"
-        [(ngModel)]="telephonePaiement"
-        [ngModelOptions]="{ standalone: true }"
-        placeholder="Ex. : 690000000"
-        autocomplete="tel"
-        [disabled]="paiementEnCours"
-        class="w-full" />
-    </div>
+  <div
+    *ngIf="modePaiementSelectionne === ModePaiement.Especes"
+    class="paiement-info">
+    <i class="pi pi-info-circle"></i>
+    <span>
+      Le paiement en espèces sera enregistré immédiatement.
+    </span>
+  </div>
+</div>
 
-    <!-- INFORMATION ESPÈCES -->
-    <div
-      *ngIf="modePaiementSelectionne === ModePaiement.Especes"
-      class="paiement-info">
-      <i class="pi pi-info-circle"></i>
-      <span>
-        Le paiement en espèces sera enregistré immédiatement.
-      </span>
-    </div>
+<!-- TÉLÉPHONE POUR LE PAIEMENT ÉLECTRONIQUE -->
+<div
+  *ngIf="
+    modePaiementSelectionne === ModePaiement.OrangeMoney ||
+    modePaiementSelectionne === ModePaiement.MtnMoney
+  "
+  class="paiement-field">
 
+  <label for="telephonePaiement">
+    Numéro de téléphone *
+  </label>
+
+  <input
+    id="telephonePaiement"
+    pInputText
+    type="tel"
+    [(ngModel)]="telephonePaiement"
+    [ngModelOptions]="{ standalone: true }"
+    placeholder="Ex. : 690000000"
+    autocomplete="tel"
+    [disabled]="paiementEnCours"
+    class="w-full" />
+
+  <small class="text-secondary">
+    Saisissez le numéro associé à votre compte Mobile Money.
+  </small>
+</div>
     <!-- ACTIONS -->
     <div class="paiement-actions">
       <p-button

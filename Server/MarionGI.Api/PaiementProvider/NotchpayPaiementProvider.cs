@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+﻿using MarionGI.Domain.Enums;
+using Microsoft.Extensions.Options;
 using System.Globalization;
 using System.Text.Json;
 
@@ -94,29 +95,40 @@ public class NotchpayPaiementProvider : IPaiementProvider
 
             // 3. Préparation de la demande Notch Pay
 
+            var lockedChannel = context.ModePaiement switch
+            {
+                ModePaiement.OrangeMoney => "cm.orange",
+                ModePaiement.MtnMoney => "cm.mtn",
+                _ => throw new InvalidOperationException(
+                    "Le mode de paiement électronique est invalide.")
+            };
+
             var payload = new
             {
                 amount = context.Montant,
                 currency = "XAF",
-                locked_country = "CM",
 
                 customer = new
                 {
+                    name = context.NomClient,
                     email = context.EmailClient.Trim(),
                     phone = context.Telephone.Trim()
                 },
 
                 description = context.Description,
                 reference,
-                callback = _options.CallbackUrl
+                callback = _options.CallbackUrl,
+                locked_country = "CM",
+                locked_channel = lockedChannel
             };
-
-            // 4. Initialisation du paiement
 
             using var response = await _http.PostAsJsonAsync(
                 "payments",
                 payload,
-                ct);
+                ct
+            );
+
+            // 4. Initialisation du paiement
 
             string responseBody =
                 await response.Content.ReadAsStringAsync(ct);

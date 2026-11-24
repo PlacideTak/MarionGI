@@ -56,6 +56,10 @@ public class MarionDbContext : DbContext
     public DbSet<DeclarationFiscale> DeclarationsFiscales =>
         Set<DeclarationFiscale>();
 
+
+    public DbSet<NotificationEmail> NotificationsEmails =>
+        Set<NotificationEmail>();
+
     // ============================================================
     // 2. Conventions EF Core
     // ============================================================
@@ -1272,6 +1276,68 @@ public class MarionDbContext : DbContext
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Restrict);
         });
+
+
+        // ========================================================
+        // 3.22. NOTIFICATION EMAIL
+        // ========================================================
+
+        modelBuilder.Entity<NotificationEmail>(entity =>
+        {
+            entity.ToTable("NotificationsEmails");
+
+            entity.HasQueryFilter(n => !n.EstSupprime);
+
+            entity.Property(n => n.EmailDestinataire)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(n => n.NomDestinataire)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(n => n.Sujet)
+                .HasMaxLength(250)
+                .IsRequired();
+
+            entity.Property(n => n.Statut)
+                .HasConversion<int>()
+                .IsRequired()
+                .HasDefaultValue(StatutNotificationEmail.EnAttente);
+
+            entity.Property(n => n.NombreTentatives)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            entity.Property(n => n.DateProchaineTentative)
+                .IsRequired();
+
+            entity.Property(n => n.DerniereErreur)
+                .HasMaxLength(2000);
+
+            // Un seul courriel de confirmation de paiement
+            // par paiement.
+            entity.HasIndex(n => n.PaiementId)
+                .IsUnique()
+                .HasDatabaseName(
+                    "IX_NotificationsEmails_PaiementId");
+
+            entity.HasIndex(n => new
+            {
+                n.Statut,
+                n.DateProchaineTentative
+            })
+                .HasDatabaseName(
+                    "IX_NotificationsEmails_Statut_DateProchaineTentative");
+
+            entity.HasOne(n => n.Paiement)
+                .WithMany()
+                .HasForeignKey(n => n.PaiementId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
         // ========================================================
         // 4. COMPORTEMENT GLOBAL DES CLES ETRANGERES
         // ========================================================

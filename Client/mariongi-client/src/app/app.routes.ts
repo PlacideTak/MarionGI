@@ -6,6 +6,13 @@ export const routes: Routes = [
     path: 'login', 
     loadComponent: () => import('./login/login').then(m => m.Login) 
   },
+   // Accessible sans authentification après le retour de Fapshi.
+  {
+    path: 'paiements/confirmation/:paiementId',
+    loadComponent: () =>
+      import('./paiements/confirmation-paiement/confirmation-paiement')
+        .then(m => m.ConfirmationPaiement)
+  },
   {
     path: '',
     canActivate: [authGuard],

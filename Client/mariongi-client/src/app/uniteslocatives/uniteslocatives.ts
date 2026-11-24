@@ -1,4 +1,3 @@
-
 import {
   Component,
   inject,
@@ -258,15 +257,26 @@ export class UnitesLocatives implements OnInit, OnDestroy {
   }
 
 /**
- * Le seul mode manuel proposé dans MarionGI est le paiement en espèces.
- * Pour les paiements électroniques, le locataire choisit son opérateur
- * directement sur la page hébergée de Notch Pay.
+ * Les paiements électroniques sont accessibles aux locataires,
+ * gestionnaires et administrateurs.
+ *
+ * Le paiement en espèces est réservé à l'administrateur.
  */
-readonly modesPaiement = [
-  { label: 'Orange Money', value: ModePaiement.OrangeMoney },
-  { label: 'MTN Money', value: ModePaiement.MtnMoney },
-  { label: 'Espèces', value: ModePaiement.Especes }
-];
+get modesPaiement(): { label: string; value: ModePaiement }[] {
+  const modes: { label: string; value: ModePaiement }[] = [
+    { label: 'Orange Money', value: ModePaiement.OrangeMoney },
+    { label: 'MTN Money', value: ModePaiement.MtnMoney }
+  ];
+
+  if (this.canPayCash) {
+    modes.push({
+      label: 'Espèces',
+      value: ModePaiement.Especes
+    });
+  }
+
+  return modes;
+}
 
 
   // ============================================================
@@ -293,8 +303,7 @@ readonly modesPaiement = [
   get canPayCash(): boolean {
 
     return this.authService.hasRole([
-      ROLES.Administrateur,
-      ROLES.Gestionnaire
+      ROLES.Administrateur
     ]);
   }
 
@@ -802,91 +811,58 @@ onTypePaiementChange(type: TypePaiement | string | number): void {
 
   confirmerPaiement(): void {
 
-    if (!this.contratPaiement) {
+    if (this.paiementEnCours) {
+      return;
+    }
 
+    if (!this.contratPaiement) {
       this.messageService.add({
         severity: 'warn',
         summary: 'Paiement impossible',
-        detail:
-          'Aucun contrat actif n’est associé au paiement.'
+        detail: 'Aucun contrat actif n’est associé au paiement.'
       });
-
       return;
     }
 
-    // ----------------------------------------------------------
-    // Vérification du type de paiement
-    // ----------------------------------------------------------
+    const typesAutorises: TypePaiement[] = [
+      TypePaiement.Loyer,
+      TypePaiement.ChargesLocatives,
+      TypePaiement.Caution,
+      TypePaiement.Autre
+    ];
 
-    if (
-      ![
-        TypePaiement.Loyer,
-        TypePaiement.ChargesLocatives,
-        TypePaiement.Caution,
-        TypePaiement.Autre
-      ].includes(this.typePaiementSelectionne)
-    ) {
-
+    if (!typesAutorises.includes(this.typePaiementSelectionne)) {
       this.messageService.add({
         severity: 'warn',
         summary: 'Type de paiement',
-        detail:
-          'Veuillez sélectionner un type de paiement valide.'
+        detail: 'Veuillez sélectionner un type de paiement valide.'
       });
-
       return;
     }
 
-    // ----------------------------------------------------------
-    // Vérification du mois
-    // ----------------------------------------------------------
-
-    if (
-      this.moisLoyerRequis &&
-      !this.moisLoyerPaiement
-    ) {
-
+    if (this.moisLoyerRequis && !this.moisLoyerPaiement) {
       this.messageService.add({
         severity: 'warn',
         summary: 'Mois de paiement',
-        detail:
-          'Veuillez sélectionner le mois concerné par ce paiement.'
+        detail: 'Veuillez sélectionner le mois concerné par ce paiement.'
       });
-
       return;
     }
 
-    // ----------------------------------------------------------
-    // Vérification de la période du contrat
-    // ----------------------------------------------------------
-
-    if (
-      this.moisLoyerRequis &&
-      this.moisLoyerPaiement
-    ) {
-
-      const moisSelectionneExiste =
-        this.moisLoyerOptions.some(
-          option =>
-            option.value === this.moisLoyerPaiement
-        );
+    if (this.moisLoyerRequis) {
+      const moisSelectionneExiste = this.moisLoyerOptions.some(
+        option => option.value === this.moisLoyerPaiement
+      );
 
       if (!moisSelectionneExiste) {
-
         this.messageService.add({
           severity: 'warn',
           summary: 'Mois invalide',
-          detail:
-            'Le mois sélectionné ne correspond pas à la période du contrat.'
+          detail: 'Le mois sélectionné ne correspond pas à la période du contrat.'
         });
-
         return;
       }
     }
-
-    // ----------------------------------------------------------
-    // Montant
-    // ----------------------------------------------------------
 
     if (
       this.montantPaiement === null ||
@@ -894,87 +870,63 @@ onTypePaiementChange(type: TypePaiement | string | number): void {
       !Number.isFinite(Number(this.montantPaiement)) ||
       this.montantPaiement <= 0
     ) {
-
       this.messageService.add({
         severity: 'warn',
         summary: 'Montant invalide',
-        detail:
-          'Veuillez saisir un montant supérieur à zéro.'
+        detail: 'Veuillez saisir un montant supérieur à zéro.'
       });
-
       return;
     }
 
-    // ----------------------------------------------------------
-    // Mode de paiement
-    // ----------------------------------------------------------
-
     if (this.modePaiementSelectionne === null) {
-
       this.messageService.add({
         severity: 'warn',
         summary: 'Mode de paiement',
-        detail:
-          'Veuillez sélectionner un mode de paiement.'
+        detail: 'Veuillez sélectionner un mode de paiement.'
       });
-
       return;
     }
 
-    // ----------------------------------------------------------
-    // Paiement en espèces
-    // ----------------------------------------------------------
+    // Le paiement en espèces est réservé à l'administrateur.
+    if (this.modePaiementSelectionne === ModePaiement.Especes) {
+      if (!this.canPayCash) {
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Accès refusé',
+          detail: 'Seul un administrateur peut enregistrer un paiement en espèces.'
+        });
+        return;
+      }
 
-   if (this.modePaiementSelectionne === null) {
-  this.messageService.add({
-    severity: 'warn',
-    summary: 'Mode de paiement requis',
-    detail: 'Veuillez sélectionner un mode de paiement.'
-  });
-  return;
-}
+      this.enregistrerPaiementEspeces();
+      return;
+    }
 
-if (this.modePaiementSelectionne === ModePaiement.Especes) {
-  if (!this.canPayCash) {
-    return;
-  }
-
-  this.enregistrerPaiementEspeces();
-  return;
-}
-
-// Orange Money ou MTN Money
-if (!this.telephonePaiement?.trim()) {
-  this.messageService.add({
-    severity: 'warn',
-    summary: 'Téléphone requis',
-    detail: 'Veuillez saisir votre numéro de téléphone Mobile Money.'
-  });
-  return;
-}
-
-
-this.initierPaiementElectronique();
-
-    // ----------------------------------------------------------
-    // Paiement électronique
-    // ----------------------------------------------------------
-
-    if (!this.telephonePaiement.trim()) {
-
+    // Les seuls modes électroniques actuellement pris en charge.
+    if (
+      this.modePaiementSelectionne !== ModePaiement.OrangeMoney &&
+      this.modePaiementSelectionne !== ModePaiement.MtnMoney
+    ) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'Téléphone obligatoire',
-        detail:
-          'Veuillez saisir le numéro de téléphone utilisé pour le paiement.'
+        summary: 'Mode de paiement invalide',
+        detail: 'Veuillez choisir Orange Money ou MTN Money.'
       });
-
       return;
     }
 
+    if (!this.telephonePaiement?.trim()) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Téléphone requis',
+        detail: 'Veuillez saisir le numéro associé à votre compte Mobile Money.'
+      });
+      return;
+    }
+
+    // Un seul appel : le service initie le paiement puis redirige vers Fapshi.
     this.initierPaiementElectronique();
   }
-
 
   // ============================================================
   // PAIEMENT ÉLECTRONIQUE
@@ -999,15 +951,16 @@ this.initierPaiementElectronique();
 
   this.paiementEnCours = true;
 
-  const request: InitierPaiementRequest = {
-    contratId: this.contratPaiement.id,
-    montant: this.montantPaiement,
-    typePaiement: this.typePaiementSelectionne,
-    telephone: this.telephonePaiement.trim(),
-    moisLoyer: this.moisLoyerRequis
-      ? this.moisLoyerPaiement
-      : null
-  };
+const request: InitierPaiementRequest = {
+  contratId: this.contratPaiement.id,
+  montant: this.montantPaiement,
+  typePaiement: this.typePaiementSelectionne,
+  modePaiement: this.modePaiementSelectionne!,
+  telephone: this.telephonePaiement.trim(),
+  moisLoyer: this.moisLoyerRequis
+    ? this.moisLoyerPaiement
+    : null
+};
 
   console.log(
     'Paiement électronique envoyé:',
@@ -1027,7 +980,7 @@ this.initierPaiementElectronique();
             severity: 'error',
             summary: 'Erreur de paiement',
             detail:
-              'Le lien sécurisé de paiement Notch Pay est absent de la réponse.'
+              'Le lien sécurisé de paiement Fapshi est absent de la réponse.'
           });
 
           return;
@@ -1059,7 +1012,7 @@ this.initierPaiementElectronique();
           return;
         }
 
-        // Le paiement sera effectué sur la page sécurisée de Notch Pay.
+        // Le paiement sera effectué sur la page sécurisée hébergée par Fapshi.
         window.location.assign(url.toString());
       },
 

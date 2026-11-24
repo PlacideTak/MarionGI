@@ -1148,21 +1148,7 @@
     </div>
 
 <!-- MODE DE PAIEMENT -->
-<div class="paiement-field" *ngIf="!canPayCash">
-  <label>Mode de paiement</label>
-
-  <div class="paiement-info paiement-info--online">
-    <i class="pi pi-shield"></i>
-    <span>
-      Paiement sécurisé par Notch Pay.
-      Vous pourrez choisir Orange Money ou MTN Money
-      sur la page de paiement.
-    </span>
-  </div>
-</div>
-
-<!-- PAIEMENT EN ESPÈCES : ADMINISTRATEUR / GESTIONNAIRE -->
-<div *ngIf="canPayCash" class="paiement-field">
+<div *ngIf="canAccessPaiement" class="paiement-field">
   <label for="modePaiement">Mode de paiement *</label>
 
   <p-select
@@ -1178,12 +1164,27 @@
     appendTo="body">
   </p-select>
 
+  <!-- Paiement électronique : redirection vers Fapshi -->
   <div
-    *ngIf="modePaiementSelectionne === ModePaiement.Especes"
+    *ngIf="
+      modePaiementSelectionne === ModePaiement.OrangeMoney ||
+      modePaiementSelectionne === ModePaiement.MtnMoney
+    "
+    class="paiement-info paiement-info--online">
+    <i class="pi pi-shield"></i>
+    <span>
+      Vous serez redirigé vers la page sécurisée de Fapshi
+      pour finaliser le paiement avec l'opérateur sélectionné.
+    </span>
+  </div>
+
+  <!-- Paiement manuel : administrateur uniquement -->
+  <div
+    *ngIf="modePaiementSelectionne === ModePaiement.Especes && canPayCash"
     class="paiement-info">
     <i class="pi pi-info-circle"></i>
     <span>
-      Le paiement en espèces sera enregistré immédiatement.
+      Le paiement en espèces sera enregistré immédiatement par l'administrateur.
     </span>
   </div>
 </div>

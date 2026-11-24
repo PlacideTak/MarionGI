@@ -15,8 +15,10 @@ public record InitierPaiementContext(
     decimal Montant,
     string Telephone,
     string EmailClient,
+    string NomClient,
     ModePaiement ModePaiement,
-    string Description
+    string Description,
+    string JetonRetour
 );
 
 public record InitierPaiementResult(bool Succes, string? ReferenceExterne, string? UrlPaiement, string? MessageErreur);

@@ -727,6 +727,77 @@ namespace MarionGI.Persistence.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.NotificationEmail", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateDerniereTentative")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateEnvoi")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DatePriseEnCharge")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DateProchaineTentative")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateSuppression")
+                        .HasColumnType("datetime");
+
+                    b.Property<string>("DerniereErreur")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("EmailDestinataire")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NomDestinataire")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("NombreTentatives")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<Guid>("PaiementId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Statut")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("Sujet")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaiementId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_NotificationsEmails_PaiementId");
+
+                    b.HasIndex("Statut", "DateProchaineTentative")
+                        .HasDatabaseName("IX_NotificationsEmails_Statut_DateProchaineTentative");
+
+                    b.ToTable("NotificationsEmails", (string)null);
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.OptionDeductionFiscale", b =>
                 {
                     b.Property<Guid>("Id")
@@ -839,6 +910,9 @@ namespace MarionGI.Persistence.Migrations
                     b.Property<string>("Observations")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("OperateurMobileMoney")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ReferenceTransactionOperateur")
                         .HasMaxLength(200)
@@ -1884,6 +1958,17 @@ namespace MarionGI.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Utilisateur");
+                });
+
+            modelBuilder.Entity("MarionGI.Domain.Entities.NotificationEmail", b =>
+                {
+                    b.HasOne("MarionGI.Domain.Entities.Paiement", "Paiement")
+                        .WithMany()
+                        .HasForeignKey("PaiementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Paiement");
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.OptionDeductionFiscale", b =>

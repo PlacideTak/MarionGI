@@ -1,0 +1,247 @@
+<div class="confirmation-page">
+
+  <div class="confirmation-container">
+
+    <!-- CHARGEMENT -->
+    <div
+      class="confirmation-card loading-card"
+      *ngIf="chargementEnCours">
+
+      <i class="pi pi-spin pi-spinner loading-icon"></i>
+
+      <h2>Vérification de votre paiement</h2>
+
+      <p>
+        Nous récupérons les informations de votre transaction.
+        Veuillez patienter...
+      </p>
+
+    </div>
+
+    <!-- ERREUR -->
+    <div
+      class="confirmation-card error-card"
+      *ngIf="!chargementEnCours && erreur">
+
+      <div class="status-icon error-icon">
+        <i class="pi pi-exclamation-triangle"></i>
+      </div>
+
+      <h1>Confirmation indisponible</h1>
+
+      <p class="status-description">
+        {{ erreur }}
+      </p>
+
+      <button
+        pButton
+        type="button"
+        label="Retour au tableau de bord"
+        icon="pi pi-home"
+        (click)="retournerDashboard()">
+      </button>
+
+    </div>
+
+    <!-- RÉSULTAT DU PAIEMENT -->
+    <div
+      class="confirmation-card"
+      *ngIf="!chargementEnCours && paiement && !erreur">
+
+      <!-- PAIEMENT CONFIRMÉ -->
+      <ng-container *ngIf="paiementConfirme">
+
+        <div class="status-icon success-icon">
+          <i class="pi pi-check"></i>
+        </div>
+
+        <h1>Paiement effectué avec succès !</h1>
+
+        <p class="status-description">
+          Votre transaction a été confirmée.
+          Merci d'avoir utilisé MarionGI.
+        </p>
+
+      </ng-container>
+
+      <!-- PAIEMENT ÉCHOUÉ -->
+      <ng-container *ngIf="paiementEchoue">
+
+        <div class="status-icon error-icon">
+          <i class="pi pi-times"></i>
+        </div>
+
+        <h1>Le paiement a échoué</h1>
+
+        <p class="status-description">
+          La transaction n'a pas pu être confirmée.
+          Vous pouvez consulter les détails ci-dessous.
+        </p>
+
+      </ng-container>
+
+      <!-- PAIEMENT EN ATTENTE -->
+      <ng-container *ngIf="paiementEnAttente">
+
+        <div class="status-icon pending-icon">
+          <i class="pi pi-clock"></i>
+        </div>
+
+        <h1>Paiement en cours de traitement</h1>
+
+        <p class="status-description">
+          Votre transaction est toujours en attente de confirmation.
+          Veuillez patienter avant de renouveler votre paiement.
+        </p>
+
+      </ng-container>
+
+      <!-- STATUT -->
+      <p-tag
+        [value]="libelleStatut"
+        [severity]="severityStatut">
+      </p-tag>
+
+      <!-- MONTANT -->
+      <div class="amount-section">
+
+        <span class="amount-label">
+          Montant de la transaction
+        </span>
+
+        <div class="amount-value">
+          {{ paiement.montant | number:'1.0-0' }}
+          <span>FCFA</span>
+        </div>
+
+      </div>
+
+      <div class="details-divider"></div>
+
+      <!-- DÉTAILS -->
+      <div class="details-section">
+
+        <h2>Détails de la transaction</h2>
+
+        <div class="detail-row">
+          <span>Numéro de quittance</span>
+          <strong>
+            {{ paiement.numeroQuittance || 'Non disponible' }}
+          </strong>
+        </div>
+
+        <div class="detail-row">
+          <span>Identifiant de transaction</span>
+          <strong class="reference-value">
+            {{ paiement.id }}
+          </strong>
+        </div>
+
+        <div class="detail-row">
+          <span>Type de paiement</span>
+          <strong>{{ libelleTypePaiement }}</strong>
+        </div>
+
+        <div class="detail-row">
+          <span>Mode de paiement</span>
+          <strong>{{ libelleModePaiement }}</strong>
+        </div>
+
+        <div class="detail-row">
+          <span>Date du paiement</span>
+          <strong>
+            {{ paiement.datePaiement
+              ? (paiement.datePaiement | date:'dd/MM/yyyy à HH:mm')
+              : 'Non disponible' }}
+          </strong>
+        </div>
+
+        <div class="detail-row">
+          <span>Date de confirmation</span>
+          <strong>
+            {{ paiement.dateConfirmation
+              ? (paiement.dateConfirmation | date:'dd/MM/yyyy à HH:mm')
+              : 'En attente' }}
+          </strong>
+        </div>
+
+        <div
+          class="detail-row"
+          *ngIf="paiement.moisLoyer">
+
+          <span>Période concernée</span>
+
+          <strong>
+            {{ paiement.moisLoyer | date:'MM/yyyy' }}
+          </strong>
+
+        </div>
+<!-- RÉCAPITULATIF FINANCIER -->
+<div class="financial-summary">
+
+  <h3>Récapitulatif financier</h3>
+
+  <div class="detail-row">
+    <span>Montant total exigible</span>
+
+    <strong>
+      {{ paiement.montantDu | number:'1.0-0' }} FCFA
+    </strong>
+  </div>
+
+  <div class="detail-row">
+    <span>Montant de cette transaction</span>
+
+    <strong>
+      {{ paiement.montant | number:'1.0-0' }} FCFA
+    </strong>
+  </div>
+
+  <div class="detail-row remaining-balance">
+    <span>Solde restant à payer</span>
+
+    <strong>
+      {{ paiement.soldeRestant | number:'1.0-0' }} FCFA
+    </strong>
+  </div>
+
+</div>
+
+        <div
+          class="failure-reason"
+          *ngIf="paiementEchoue && paiement.motifEchec">
+
+          <strong>Motif de l'échec</strong>
+
+          <p>{{ paiement.motifEchec }}</p>
+
+        </div>
+
+      </div>
+
+      <!-- ACTIONS -->
+      <div class="actions-section">
+
+       <button
+        pButton
+        type="button"
+        label="Retour au tableau de bord"
+        icon="pi pi-home"
+        (click)="retournerDashboard()">
+        </button>
+      </div>
+
+      <div class="footer-note">
+        <i class="pi pi-shield"></i>
+
+        <span>
+          Transaction traitée par MarionGI.
+          Conservez les informations de cette confirmation.
+        </span>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>

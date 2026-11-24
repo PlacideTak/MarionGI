@@ -80,7 +80,60 @@ builder.Services
         "L'URL de retour doit être une URL HTTPS valide.")
     .ValidateOnStart();
 
-builder.Services.AddHttpClient<IPaiementProvider, NotchpayPaiementProvider>();
+
+    builder.Services
+        .AddOptions<FapshiPaiementOptions>()
+        .Bind(builder.Configuration.GetSection("Fapshi"))
+        .Validate(
+            options => Uri.TryCreate(
+                options.BaseUrl,
+                UriKind.Absolute,
+                out var uri) &&
+                uri.Scheme == Uri.UriSchemeHttps,
+            "L'URL Fapshi doit être une URL HTTPS valide.")
+        .Validate(
+            options => !string.IsNullOrWhiteSpace(options.ApiUser),
+            "L'identifiant API Fapshi est obligatoire.")
+        .Validate(
+            options => !string.IsNullOrWhiteSpace(options.ApiKey),
+            "La clé API Fapshi est obligatoire.")
+        .Validate(
+            options => !string.IsNullOrWhiteSpace(options.RedirectUrl) &&
+                       Uri.TryCreate(
+                           options.RedirectUrl,
+                           UriKind.Absolute,
+                           out var redirectUri) &&
+                       redirectUri.Scheme == Uri.UriSchemeHttps,
+            "L'URL de redirection Fapshi doit être une URL HTTPS valide.")
+        .ValidateOnStart();
+
+builder.Services.AddHttpClient<IPaiementProvider, FapshiPaiementProvider>();
+
+// ============================================================
+// SERVICE DE COURRIELS BREVO
+// ============================================================
+
+builder.Services.AddHostedService<NotificationEmailBackgroundService>();
+
+builder.Services
+    .AddOptions<BrevoOptions>()
+    .Bind(builder.Configuration.GetSection("Brevo"))
+    .Validate(
+        options => Uri.TryCreate(
+            options.BaseUrl,
+            UriKind.Absolute,
+            out var uri) &&
+            uri.Scheme == Uri.UriSchemeHttps,
+        "L'URL Brevo doit être une URL HTTPS valide.")
+    .Validate(
+        options => !string.IsNullOrWhiteSpace(options.ApiKey),
+        "La clé API Brevo est obligatoire.")
+    .Validate(
+        options => !string.IsNullOrWhiteSpace(options.SenderEmail),
+        "L'adresse d'expédition Brevo est obligatoire.")
+    .ValidateOnStart();
+
+builder.Services.AddHttpClient<IEmailService, BrevoEmailService>();
 
 // 4. Extraction et validation de la clé JWT
 var secretKey = builder.Configuration["Jwt:SecretKey"]?.Trim();
@@ -593,6 +646,7 @@ builder.Services.AddSwaggerGen(c =>
 // ============================================================================
 // PIPELINE MIDDLEWARE
 // ============================================================================
+builder.Services.AddDataProtection();
 
 var app = builder.Build();
 

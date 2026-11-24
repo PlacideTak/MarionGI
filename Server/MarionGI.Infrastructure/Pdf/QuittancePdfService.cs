@@ -1,5 +1,4 @@
-﻿
-using MarionGI.Domain.Entities;
+﻿using MarionGI.Domain.Entities;
 using MarionGI.Domain.Enums;
 using Microsoft.AspNetCore.Hosting;
 using QuestPDF.Fluent;

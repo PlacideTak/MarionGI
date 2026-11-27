@@ -1,12 +1,17 @@
 
 <div class="p-2 md:p-4">
 
-  <!-- EN-TÊTE -->
+  <!-- =====================================================
+       EN-TÊTE
+  ====================================================== -->
   <div class="page-header mb-4">
     <h2 class="m-0">États des paiements</h2>
   </div>
 
-  <!-- STATISTIQUES -->
+
+  <!-- =====================================================
+       STATISTIQUES
+  ====================================================== -->
   <div class="paiements-stats mb-4">
 
     <div class="stat-card stat-card-total">
@@ -59,7 +64,10 @@
 
   </div>
 
-  <!-- FILTRES -->
+
+  <!-- =====================================================
+       FILTRES
+  ====================================================== -->
   <div class="card filters-bar mb-4">
 
     <div class="filter-search">
@@ -115,7 +123,281 @@
 
   </div>
 
-  <!-- TABLEAU -->
+
+  <!-- =====================================================
+       FORMULAIRE DE RÉESSAI
+  ====================================================== -->
+  <div
+    class="card retry-payment-card mb-4"
+    *ngIf="paiementSelectionnePourReessai as paiement">
+
+    <!-- EN-TÊTE DU FORMULAIRE -->
+    <div class="retry-payment-header">
+
+      <div class="retry-payment-title">
+
+        <div class="retry-payment-icon">
+          <i class="pi pi-refresh"></i>
+        </div>
+
+        <div>
+          <h3>Reprendre le paiement</h3>
+          <p>
+            Vérifiez les informations et choisissez votre mode de paiement.
+          </p>
+        </div>
+
+      </div>
+
+      <button
+        type="button"
+        class="retry-close-button"
+        aria-label="Fermer le formulaire"
+        [disabled]="paiementEnReessaiId !== null"
+        (click)="annulerReessai()">
+
+        <i class="pi pi-times"></i>
+
+      </button>
+
+    </div>
+
+
+    <!-- RÉCAPITULATIF DU PAIEMENT -->
+    <div class="retry-summary">
+
+      <div class="retry-summary-header">
+
+        <div class="retry-summary-heading">
+          <i class="pi pi-file-invoice"></i>
+          <span>Récapitulatif du paiement</span>
+        </div>
+
+        <p-tag
+          [value]="getLibelleStatut(paiement.statut)"
+          [severity]="getSeverity(paiement.statut)">
+        </p-tag>
+
+      </div>
+
+
+      <!-- MONTANT -->
+      <div class="retry-amount-panel">
+
+        <span>Montant du paiement</span>
+
+        <strong>
+          {{ paiement.montant | number:'1.0-0' }}
+          <small>FCFA</small>
+        </strong>
+
+      </div>
+
+
+      <!-- DÉTAILS -->
+      <div class="retry-summary-grid">
+
+        <div class="retry-summary-item">
+
+          <span class="retry-detail-icon">
+            <i class="pi pi-receipt"></i>
+          </span>
+
+          <div>
+            <small>Numéro de quittance</small>
+            <strong>
+              {{ paiement.numeroQuittance || 'N/A' }}
+            </strong>
+          </div>
+
+        </div>
+
+
+        <div class="retry-summary-item">
+
+          <span class="retry-detail-icon">
+            <i class="pi pi-tag"></i>
+          </span>
+
+          <div>
+            <small>Type de paiement</small>
+            <strong>
+              {{ getLibelleTypePaiement(paiement.typePaiement) }}
+            </strong>
+          </div>
+
+        </div>
+
+
+        <div class="retry-summary-item">
+
+          <span class="retry-detail-icon">
+            <i class="pi pi-calendar"></i>
+          </span>
+
+          <div>
+            <small>Échéance</small>
+            <strong>
+              {{ paiement.moisLoyer
+                ? (paiement.moisLoyer | date:'MM/yyyy')
+                : 'Non applicable' }}
+            </strong>
+          </div>
+
+        </div>
+
+
+        <div class="retry-summary-item">
+
+          <span class="retry-detail-icon">
+            <i class="pi pi-mobile"></i>
+          </span>
+
+          <div>
+            <small>Mode précédent</small>
+            <strong>
+              {{ getLibelleMode(paiement.mode) }}
+            </strong>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    <!-- =================================================
+         INFORMATIONS DE PAIEMENT
+    ================================================== -->
+    <div class="retry-payment-section">
+
+      <div class="retry-section-heading">
+        <i class="pi pi-wallet"></i>
+        <div>
+          <h4>Informations de paiement</h4>
+          <small>Choisissez le moyen de paiement et le numéro à utiliser.</small>
+        </div>
+      </div>
+
+
+      <div class="retry-form-grid">
+
+        <!-- MODE DE PAIEMENT -->
+        <div class="retry-form-field">
+
+          <label for="modePaiementReessai">
+            Mode de paiement
+            <span class="required-mark">*</span>
+          </label>
+
+          <p-select
+            inputId="modePaiementReessai"
+            class="w-full"
+            styleClass="w-full"
+            [options]="modesReessaiOptions"
+            [(ngModel)]="modePaiementReessai"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Sélectionner un mode"
+            [showClear]="false">
+
+          </p-select>
+
+          <small class="retry-field-help">
+            Orange Money ou MTN Money.
+          </small>
+
+        </div>
+
+
+        <!-- NUMÉRO DE TÉLÉPHONE -->
+        <div class="retry-form-field">
+
+          <label for="telephoneReessai">
+            Numéro de téléphone
+            <span class="required-mark">*</span>
+          </label>
+
+          <input
+            pInputText
+            id="telephoneReessai"
+            type="tel"
+            class="w-full"
+            [(ngModel)]="telephoneReessai"
+            placeholder="Ex. : 699123456"
+            autocomplete="tel"
+            inputmode="numeric"
+            maxlength="16" />
+
+          <small class="retry-field-help">
+            Format accepté : 699123456 ou +237699123456.
+          </small>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    <!-- MESSAGE D'INFORMATION -->
+    <div class="retry-information">
+
+      <i class="pi pi-info-circle"></i>
+
+      <span>
+        Pour éviter un double débit, l'état de la transaction précédente
+        sera vérifié avant toute nouvelle tentative de paiement.
+      </span>
+
+    </div>
+
+
+    <!-- MESSAGE D'ERREUR -->
+    <div
+      *ngIf="messageErreurReessai"
+      class="retry-error-message">
+
+      <i class="pi pi-exclamation-circle"></i>
+
+      <span>{{ messageErreurReessai }}</span>
+
+    </div>
+
+
+    <!-- ACTIONS -->
+    <div class="retry-actions">
+
+      <button
+        pButton
+        type="button"
+        label="Annuler"
+        icon="pi pi-times"
+        class="p-button-outlined"
+        [disabled]="paiementEnReessaiId !== null"
+        (click)="annulerReessai()">
+      </button>
+
+      <button
+        pButton
+        type="button"
+        label="Continuer vers le paiement"
+        icon="pi pi-arrow-right"
+        iconPos="right"
+        [loading]="paiementEnReessaiId === paiement.id"
+        [disabled]="paiementEnReessaiId !== null"
+        (click)="confirmerReessai()">
+      </button>
+
+    </div>
+
+  </div>
+
+
+  <!-- =====================================================
+       TABLEAU DES PAIEMENTS
+  ====================================================== -->
   <div class="card">
 
     <p-table
@@ -131,6 +413,7 @@
 
       <!-- EN-TÊTE -->
       <ng-template pTemplate="header">
+
         <tr>
           <th>N° Quittance</th>
           <th>Bien / Unité</th>
@@ -142,10 +425,13 @@
           <th class="hide-tablet">Date</th>
           <th class="col-actions">Actions</th>
         </tr>
+
       </ng-template>
+
 
       <!-- CORPS -->
       <ng-template pTemplate="body" let-paiement>
+
         <tr>
 
           <!-- QUITTANCE -->
@@ -153,9 +439,12 @@
             {{ paiement.numeroQuittance || 'N/A' }}
           </td>
 
+
           <!-- BIEN / UNITÉ -->
           <td data-label="Bien / Unité">
+
             <div class="flex flex-column">
+
               <span class="font-medium">
                 {{ paiement.bienNom || 'N/A' }}
               </span>
@@ -163,42 +452,61 @@
               <small
                 *ngIf="paiement.uniteReference"
                 class="text-color-secondary">
+
                 {{ paiement.uniteReference }}
+
               </small>
+
             </div>
+
           </td>
+
 
           <!-- LOCATAIRE -->
           <td data-label="Locataire">
             {{ paiement.locataireNom || 'N/A' }}
           </td>
 
+
           <!-- TYPE DE PAIEMENT -->
           <td data-label="Type de paiement">
+
             <div class="paiement-type-cell">
+
               <span
                 class="paiement-type"
                 [ngClass]="getClasseTypePaiement(paiement.typePaiement)">
+
                 {{ getLibelleTypePaiement(paiement.typePaiement) }}
+
               </span>
-                
+
               <small
                 *ngIf="paiement.moisLoyer &&
                   (paiement.typePaiement === TypePaiement.Loyer ||
                    paiement.typePaiement === TypePaiement.ChargesLocatives)"
                 class="text-color-secondary">
+
                 {{ paiement.moisLoyer | date:'MM/yyyy' }}
+
               </small>
+
             </div>
+
           </td>
+
 
           <!-- MONTANT -->
           <td data-label="Montant">
+
             <div class="paiement-montant-cell">
 
               <strong class="paiement-montant">
+
                 {{ paiement.montant | number:'1.0-0' }}
+
                 <span>FCFA</span>
+
               </strong>
 
               <small
@@ -211,31 +519,43 @@
               </small>
 
             </div>
+
           </td>
+
 
           <!-- MODE -->
           <td data-label="Mode" class="hide-tablet">
             {{ getLibelleMode(paiement.mode) }}
           </td>
 
+
           <!-- STATUT -->
           <td data-label="Statut">
+
             <p-tag
               [value]="getLibelleStatut(paiement.statut)"
               [severity]="getSeverity(paiement.statut)">
             </p-tag>
+
           </td>
+
 
           <!-- DATE -->
           <td data-label="Date" class="hide-tablet">
             {{ paiement.datePaiement | date:'dd/MM/yyyy HH:mm' }}
           </td>
 
+
           <!-- ACTIONS -->
           <td
             class="col-actions"
-            [class.no-action]="paiement.statut !== StatutTransaction.Confirme">
+            [class.no-action]="
+              paiement.statut !== StatutTransaction.Confirme &&
+              paiement.statut !== StatutTransaction.Echoue &&
+              paiement.statut !== StatutTransaction.EnAttente
+            ">
 
+            <!-- TÉLÉCHARGER LA QUITTANCE -->
             <button
               *ngIf="paiement.statut === StatutTransaction.Confirme"
               pButton
@@ -248,18 +568,40 @@
               (click)="telechargerQuittance(paiement.id)">
             </button>
 
+
+            <!-- REPRENDRE LE PAIEMENT -->
+            <button
+              *ngIf="
+                paiement.statut === StatutTransaction.Echoue ||
+                paiement.statut === StatutTransaction.EnAttente
+              "
+              pButton
+              type="button"
+              icon="pi pi-refresh"
+              class="p-button-text p-button-sm"
+              aria-label="Vérifier ou réessayer le paiement"
+              pTooltip="Vérifier ou réessayer le paiement"
+              tooltipPosition="top"
+              [disabled]="paiementEnReessaiId !== null"
+              (click)="ouvrirFormulaireReessai(paiement)">
+            </button>
+
           </td>
 
         </tr>
+
       </ng-template>
+
 
       <!-- AUCUN RÉSULTAT -->
       <ng-template pTemplate="emptymessage">
+
         <tr>
           <td colspan="9" class="text-center p-4">
             Aucun paiement trouvé.
           </td>
         </tr>
+
       </ng-template>
 
     </p-table>

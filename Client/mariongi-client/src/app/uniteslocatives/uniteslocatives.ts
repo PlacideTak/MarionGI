@@ -214,7 +214,7 @@ export class UnitesLocatives implements OnInit, OnDestroy {
   readonly ModePaiement = ModePaiement;
 
   readonly TypePaiement = TypePaiement;
-
+  soldeCalculEnCours = false;
   /**
    * Types de paiement proposés dans la popup.
    */
@@ -651,12 +651,75 @@ get modesPaiement(): { label: string; value: ModePaiement }[] {
    * Le montant reste modifiable par l'utilisateur.
    */
 
+  calculerSoldePaiement(): void {
+
+  if (!this.contratPaiement) {
+    return;
+  }
+
+  if (
+    this.typePaiementSelectionne === TypePaiement.Autre
+  ) {
+    this.montantPaiement = 0;
+    return;
+  }
+
+  if (
+    this.moisLoyerRequis &&
+    !this.moisLoyerPaiement
+  ) {
+    this.montantPaiement = 0;
+    return;
+  }
+
+  this.soldeCalculEnCours = true;
+
+  this.paiementsService.getSoldePaiement(
+    this.contratPaiement.id,
+    this.typePaiementSelectionne,
+    this.moisLoyerRequis
+      ? this.moisLoyerPaiement
+      : null
+  ).subscribe({
+
+    next: (resultat) => {
+
+      this.montantPaiement = resultat.soldeRestant;
+
+      this.soldeCalculEnCours = false;
+    },
+
+    error: (erreur) => {
+
+      this.soldeCalculEnCours = false;
+      this.montantPaiement = 0;
+
+      console.error(
+        'Erreur lors du calcul du solde du paiement.',
+        erreur
+      );
+
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Erreur',
+        detail: 'Impossible de récupérer le solde restant à payer.'
+      });
+    }
+  });
+}
+
+onMoisLoyerChange(mois: string): void {
+
+  this.moisLoyerPaiement = mois;
+
+  this.calculerSoldePaiement();
+}
+
 onTypePaiementChange(type: TypePaiement | string | number): void {
 
   const typeNumerique = Number(type);
 
   this.typePaiementSelectionne = typeNumerique as TypePaiement;
-
 
   if (!this.contratPaiement) {
     return;
@@ -665,43 +728,33 @@ onTypePaiementChange(type: TypePaiement | string | number): void {
   switch (this.typePaiementSelectionne) {
 
     case TypePaiement.Loyer:
-      this.montantPaiement = this.contratPaiement.montantLoyer ?? 0;
-      this.moisLoyerPaiement =
-        this.determinerMoisLoyerParDefaut(this.contratPaiement);
-      break;
-
     case TypePaiement.ChargesLocatives:
-      this.montantPaiement =
-        this.contratPaiement.montantChargesLocatives ?? 0;
+
       this.moisLoyerPaiement =
         this.determinerMoisLoyerParDefaut(this.contratPaiement);
+
+      this.calculerSoldePaiement();
       break;
 
     case TypePaiement.Caution:
 
-      this.montantPaiement =
-        this.contratPaiement.montantCaution ?? 0;
-
       this.moisLoyerPaiement = '';
-
+      this.calculerSoldePaiement();
       break;
 
     case TypePaiement.Autre:
 
       this.montantPaiement = 0;
       this.moisLoyerPaiement = '';
-
       break;
 
     default:
 
       this.montantPaiement = 0;
       this.moisLoyerPaiement = '';
-
       break;
   }
 }
-
 
   // ============================================================
   // OUVRIR PAIEMENT
@@ -1285,6 +1338,23 @@ const request: InitierPaiementRequest = {
 
     this.displayModal = true;
   }
+
+
+  onModePaiementChange(mode: ModePaiement | null): void {
+
+  this.modePaiementSelectionne = mode;
+
+  if (
+    mode === ModePaiement.OrangeMoney ||
+    mode === ModePaiement.MtnMoney
+  ) {
+    this.telephonePaiement =
+      this.authService.currentUser()?.telephone ?? '';
+  }
+  else {
+    this.telephonePaiement = '';
+  }
+}
 
 
   // ============================================================

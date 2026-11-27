@@ -1300,6 +1300,71 @@ namespace MarionGI.Persistence.Migrations
                     b.ToTable("Societes");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.TentativePaiement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DateConfirmation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DateInitiation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateSuppression")
+                        .HasColumnType("datetime");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ModePaiement")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MotifEchec")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("PaiementId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReferenceExterne")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Telephone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("TransIdFapshi")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaiementId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TentativesPaiement_PaiementId_EnAttente")
+                        .HasFilter("[EstSupprime] = 0 AND [Statut] = 1");
+
+                    b.HasIndex("ReferenceExterne")
+                        .IsUnique();
+
+                    b.HasIndex("TransIdFapshi")
+                        .IsUnique()
+                        .HasFilter("[TransIdFapshi] IS NOT NULL");
+
+                    b.ToTable("TentativesPaiement");
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.TicketIncident", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2025,6 +2090,17 @@ namespace MarionGI.Persistence.Migrations
                     b.Navigation("Utilisateur");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.TentativePaiement", b =>
+                {
+                    b.HasOne("MarionGI.Domain.Entities.Paiement", "Paiement")
+                        .WithMany("Tentatives")
+                        .HasForeignKey("PaiementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Paiement");
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.TicketIncident", b =>
                 {
                     b.HasOne("MarionGI.Domain.Entities.BienImmobilier", "BienImmobilier")
@@ -2156,6 +2232,11 @@ namespace MarionGI.Persistence.Migrations
             modelBuilder.Entity("MarionGI.Domain.Entities.DossierFiscal", b =>
                 {
                     b.Navigation("DeclarationsFiscales");
+                });
+
+            modelBuilder.Entity("MarionGI.Domain.Entities.Paiement", b =>
+                {
+                    b.Navigation("Tentatives");
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.Prestataire", b =>

@@ -1,6 +1,6 @@
 
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment.development';
@@ -21,6 +21,12 @@ export interface InitierPaiementRequest {
   moisLoyer: string | null;
 }
 
+export interface ReessayerPaiementRequest {
+  paiementId: string;
+  modePaiement: ModePaiement;
+  telephone: string;
+}
+
 export interface PaiementEspecesRequest {
   contratId: string;
   montant: number;
@@ -32,6 +38,25 @@ export interface PaiementResponse {
   message: string;
   paiementId: string;
   urlPaiement?: string;
+}
+
+export interface ReessayerPaiementResponse {
+  message: string;
+  paiementId: string;
+  tentativeId: string;
+  typePaiement: TypePaiement;
+  numeroQuittance: string;
+  moisLoyer: string | null;
+  montant: number;
+  montantDu: number;
+  montantDejaConfirme: number;
+  montantRestant: number | null;
+  modePaiement: ModePaiement;
+  telephone: string;
+  referenceExterne: string;
+  transIdFapshi: string | null;
+  urlPaiement: string;
+  statut: string;
 }
 
 export interface StatutResponse {
@@ -53,6 +78,15 @@ export interface PaiementConfirmation {
   soldeRestant: number;
 }
 
+export interface SoldePaiementResponse {
+  contratId: string;
+  typePaiement: TypePaiement;
+  moisLoyer: string | null;
+  montantDu: number;
+  montantDejaConfirme: number;
+  soldeRestant: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -61,6 +95,27 @@ export class PaiementsService {
   private readonly http = inject(HttpClient);
 
   private readonly apiUrl = `${environment.apiUrl}/Paiements`;
+
+
+  getSoldePaiement(
+  contratId: string,
+  typePaiement: TypePaiement,
+  moisLoyer: string | null
+): Observable<SoldePaiementResponse> {
+
+  let params = new HttpParams()
+    .set('contratId', contratId)
+    .set('typePaiement', typePaiement.toString());
+
+  if (moisLoyer) {
+    params = params.set('moisLoyer', moisLoyer);
+  }
+
+  return this.http.get<SoldePaiementResponse>(
+    `${this.apiUrl}/solde`,
+    { params }
+  );
+}
 
   // ============================================================
   // INITIER UN PAIEMENT EN LIGNE
@@ -75,6 +130,20 @@ export class PaiementsService {
       request
     );
   }
+
+  // ============================================================
+// RÉESSAYER UN PAIEMENT EXISTANT
+// ============================================================
+
+ressayerPaiement(
+  request: ReessayerPaiementRequest
+): Observable<ReessayerPaiementResponse> {
+
+  return this.http.post<ReessayerPaiementResponse>(
+    `${this.apiUrl}/ressayer`,
+    request
+  );
+}
 
   // ============================================================
   // ENREGISTRER UN PAIEMENT EN ESPÈCES

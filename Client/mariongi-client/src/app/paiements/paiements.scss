@@ -1,31 +1,59 @@
+
 /* =========================================================
-   PRÉREQUIS HTML (voir la fin du fichier pour le détail)
-   - <p-table styleClass="table-responsive-stack">
-   - chaque <td> a un attribut data-label="Nom de la colonne"
-   - colonnes secondaires : class="hide-tablet" (th ET td)
-   - colonne d'actions : class="col-actions" (th ET td)
+   MARIONGI - PAGE PAIEMENTS
+   Tableau responsive, statistiques, filtres et reprise
+   Compatible Angular + PrimeNG
    ========================================================= */
 
-/* ---------- Variables ---------- */
+/* =========================================================
+   1. VARIABLES
+   ========================================================= */
+
 $border: #e2e8f0;
 $text: #334155;
+$text-muted: #64748b;
 $bg-soft: #f8fafc;
-$success: #2e7d5b;
-$success-hover: #246348;
+$white: #ffffff;
 
-/* ---------- Carte ---------- */
-.card {
-  background: #ffffff;
-  padding: 2rem;
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  margin: 1.5rem;
+$primary: #2563eb;
+$primary-soft: #eff6ff;
+
+$success: #15803d;
+$success-hover: #166534;
+
+$warning: #b45309;
+$danger: #dc2626;
+
+$radius: 12px;
+$shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+
+/* =========================================================
+   2. STRUCTURE GÉNÉRALE
+   ========================================================= */
+
+:host {
+  display: block;
+  width: 100%;
   min-width: 0;
-  // Pas d'overflow-x: hidden ici : ça couperait le tableau.
-  // Le défilement horizontal est géré par le conteneur de la table.
+  box-sizing: border-box;
 }
 
-/* ---------- En-tête de page (titre + bouton) ---------- */
+:host *,
+:host *::before,
+:host *::after {
+  box-sizing: border-box;
+}
+
+.card {
+  min-width: 0;
+  margin: 1.25rem;
+  padding: 1.5rem;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius;
+  box-shadow: $shadow;
+}
+
 .page-header,
 .card > .flex.justify-content-between.align-items-center {
   display: flex;
@@ -33,441 +61,25 @@ $success-hover: #246348;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1rem;
+  margin-bottom: 1.25rem;
 
   h2 {
     margin: 0;
-  }
-}
-
-/* ---------- Tableau ---------- */
-::ng-deep .p-datatable {
-  // Défilement horizontal de secours (tablette / écrans intermédiaires)
-  .p-datatable-table-container {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .p-datatable-header {
-    .p-input-icon-left,
-    .p-iconfield {
-      width: 100%;
-      max-width: 320px;
-    }
-  }
-
-  .p-datatable-thead > tr > th,
-  .p-datatable-tbody > tr > td {
-    padding: 0.75rem 1rem;
-    vertical-align: middle;
-  }
-
-  .col-actions {
-    white-space: nowrap;
-    text-align: center;
-    width: 1%; // colle la colonne à son contenu
-  }
-
-  // Les images (photos) ne débordent jamais
-  img {
-    max-width: 100%;
-    height: auto;
-  }
-}
-
-/* ---------- Formulaire ---------- */
-.bien-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding-top: 0.5rem;
-
-  .field {
-    display: grid;
-    grid-template-columns: 150px minmax(0, 1fr);
-    align-items: center;
-    gap: 1rem;
-    width: 100%;
-    box-sizing: border-box;
-
-    label {
-      font-weight: 600;
-      color: $text;
-      font-size: 0.9rem;
-      text-align: right;
-    }
-
-    input,
-    ::ng-deep p-select,
-    ::ng-deep .p-select {
-      width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-    }
-
-    input {
-      max-width: 100%;
-    }
-  }
-
-  .form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 1rem;
-    margin-top: 1.5rem;
-    padding-top: 1rem;
-    border-top: 1px solid $border;
-
-    button.p-button-success {
-      background-color: $success !important;
-      border-color: $success !important;
-
-      &:hover {
-        background-color: $success-hover !important;
-      }
-    }
-  }
-
-  img {
-    max-width: 100%;
-    height: auto;
+    color: #1e293b;
+    font-size: 1.5rem;
+    font-weight: 700;
   }
 }
 
 /* =========================================================
-   TABLETTE (≤ 768px)
-   ========================================================= */
-@media (max-width: 768px) {
-  .card {
-    margin: 1rem;
-    padding: 1.25rem;
-    border-radius: 10px;
-  }
-
-  // On masque les colonnes secondaires
-  ::ng-deep .p-datatable .hide-tablet {
-    display: none;
-  }
-
-  ::ng-deep .p-datatable {
-    font-size: 0.9rem;
-
-    .p-datatable-thead > tr > th,
-    .p-datatable-tbody > tr > td {
-      padding: 0.6rem 0.75rem;
-    }
-  }
-
-  .bien-form {
-    gap: 1rem;
-
-    .field {
-      grid-template-columns: 120px minmax(0, 1fr);
-      gap: 0.75rem;
-
-      label {
-        font-size: 0.85rem;
-      }
-    }
-  }
-}
-
-/* =========================================================
-   MOBILE (≤ 600px) : le tableau devient une liste de cartes
-   ========================================================= */
-@media (max-width: 600px) {
-  .card {
-    margin: 0.5rem;
-    padding: 1rem;
-    border-radius: 8px;
-  }
-
-  /* En-tête de page */
-  .page-header,
-  .card > .flex.justify-content-between.align-items-center {
-    flex-direction: column;
-    align-items: stretch !important;
-
-    h2 {
-      font-size: 1.35rem;
-    }
-
-    button {
-      width: 100%;
-    }
-  }
-
-  /* Barre de recherche */
-  ::ng-deep .p-datatable-header {
-    .flex,
-    .p-input-icon-left,
-    .p-iconfield,
-    .p-inputtext {
-      width: 100%;
-      max-width: 100%;
-    }
-  }
-
-  /* --- Tableau -> cartes --- */
-  ::ng-deep .table-responsive-stack {
-    .p-datatable-table-container {
-      overflow-x: visible;
-    }
-
-    .p-datatable-table,
-    .p-datatable-tbody {
-      display: block;
-      width: 100%;
-    }
-
-    // On cache l'en-tête : les libellés viennent de data-label
-    .p-datatable-thead {
-      display: none;
-    }
-
-    // On réaffiche les colonnes masquées en tablette
-    .hide-tablet {
-      display: flex;
-    }
-
-    .p-datatable-tbody > tr {
-      display: block;
-      border: 1px solid $border;
-      border-radius: 10px;
-      margin-bottom: 0.75rem;
-      padding: 0.25rem 0;
-      background: #fff;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-    }
-
-    .p-datatable-tbody > tr > td {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      width: 100% !important;
-      box-sizing: border-box;
-      padding: 0.5rem 1rem;
-      border: 0 !important;
-      text-align: right;
-      overflow-wrap: anywhere;
-
-      &::before {
-        content: attr(data-label);
-        flex: 0 0 40%;
-        font-weight: 600;
-        font-size: 0.8rem;
-        color: $text;
-        text-align: left;
-      }
-
-      // Pas de libellé pour les cellules sans data-label (ex: actions)
-      &:not([data-label])::before,
-      &[data-label=''] ::before {
-        content: none;
-      }
-    }
-
-    // Les actions prennent toute la largeur, séparées du reste
-    .p-datatable-tbody > tr > td.col-actions {
-      justify-content: flex-end;
-      margin-top: 0.25rem;
-      padding-top: 0.75rem;
-      border-top: 1px solid $border !important;
-      background: $bg-soft;
-      border-radius: 0 0 10px 10px;
-    }
-
-    // Message "aucun résultat"
-    .p-datatable-emptymessage > td {
-      display: block;
-      text-align: center;
-
-      &::before {
-        content: none;
-      }
-    }
-  }
-
-  /* Formulaire : libellé au-dessus du champ */
-  .bien-form {
-    .field {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 0.4rem;
-      width: 100%;
-
-      label {
-        text-align: left;
-        font-size: 0.9rem;
-      }
-
-      input,
-      ::ng-deep p-select,
-      ::ng-deep .p-select {
-        width: 100%;
-        max-width: 100%;
-      }
-
-      &.col-12 {
-        width: 100%;
-      }
-    }
-
-    .form-actions,
-    > .flex.justify-content-end {
-      flex-direction: column-reverse;
-      align-items: stretch;
-      gap: 0.75rem;
-
-      button {
-        width: 100%;
-        justify-content: center;
-      }
-    }
-  }
-
-  /* Modale plein écran (presque) */
-  ::ng-deep .p-dialog {
-    width: calc(100vw - 1rem) !important;
-    max-width: calc(100vw - 1rem) !important;
-    max-height: calc(100dvh - 1rem);
-    margin: 0.5rem;
-  }
-
-  ::ng-deep .p-dialog-content {
-    padding: 1rem !important;
-    overflow-x: hidden;
-  }
-
-  ::ng-deep .p-dialog-header {
-    padding: 1rem !important;
-  }
-}
-
-/* =========================================================
-   TRÈS PETITS TÉLÉPHONES (≤ 400px)
-   ========================================================= */
-@media (max-width: 400px) {
-  .card {
-    margin: 0.25rem;
-    padding: 0.75rem;
-  }
-
-  .page-header h2,
-  .card > .flex.justify-content-between.align-items-center h2 {
-    font-size: 1.2rem;
-  }
-
-  .bien-form {
-    gap: 0.85rem;
-  }
-
-  ::ng-deep .table-responsive-stack .p-datatable-tbody > tr > td {
-    padding: 0.4rem 0.75rem;
-
-    &::before {
-      flex-basis: 35%;
-    }
-  }
-
-  ::ng-deep .p-dialog {
-    width: calc(100vw - 0.5rem) !important;
-    max-width: calc(100vw - 0.5rem) !important;
-    margin: 0.25rem;
-  }
-}
-
-/* =========================================================
-   EXEMPLE HTML CORRESPONDANT
-   =========================================================
-
-<p-table [value]="biens" styleClass="table-responsive-stack">
-  <ng-template pTemplate="header">
-    <tr>
-      <th>Adresse</th>
-      <th>Type</th>
-      <th class="hide-tablet">Ville</th>
-      <th class="hide-tablet">Prix</th>
-      <th class="col-actions">Actions</th>
-    </tr>
-  </ng-template>
-
-  <ng-template pTemplate="body" let-bien>
-    <tr>
-      <td data-label="Adresse">{{ bien.adresse }}</td>
-      <td data-label="Type">{{ bien.type }}</td>
-      <td data-label="Ville" class="hide-tablet">{{ bien.ville }}</td>
-      <td data-label="Prix" class="hide-tablet">{{ bien.prix | currency }}</td>
-      <td class="col-actions">
-        <p-button icon="pi pi-pencil" [text]="true" />
-        <p-button icon="pi pi-trash" severity="danger" [text]="true" />
-      </td>
-    </tr>
-  </ng-template>
-</p-table>
-
-   ========================================================= */
-
-/* =========================================================
-   AJOUTS POUR LA PAGE PAIEMENTS (paiements.component.html)
-   ========================================================= */
-
-/* Barre de filtres */
-.filters-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-
-  .filter-search {
-    flex: 1 1 260px;
-    min-width: 0;
-  }
-
-  .filter-select {
-    flex: 0 1 220px;
-    min-width: 0;
-  }
-}
-
-/* Cellule d'actions vide : masquée sur mobile pour éviter une barre vide */
-@media (max-width: 600px) {
-  .filters-bar {
-    flex-direction: column;
-    align-items: stretch;
-
-    .filter-search,
-    .filter-select {
-      flex: 1 1 auto;
-      width: 100%;
-    }
-  }
-
-  ::ng-deep .table-responsive-stack .p-datatable-tbody > tr > td.col-actions.no-action {
-    display: none;
-  }
-
-  // Pagination et texte "Affichage de X à Y" : on empile proprement
-  ::ng-deep .p-paginator {
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.25rem;
-  }
-}
-
-
-/* =========================================================
-   GRILLE DES STATISTIQUES DES PAIEMENTS
+   3. STATISTIQUES
    ========================================================= */
 
 .paiements-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
-  margin: 0 1.5rem 1.5rem;
+  margin: 0 1.25rem 1.25rem;
 }
 
 .stat-card {
@@ -476,17 +88,15 @@ $success-hover: #246348;
   gap: 1rem;
   min-width: 0;
   padding: 1.25rem;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius;
+  box-shadow: $shadow;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.08);
   }
 
   &__icon {
@@ -508,16 +118,17 @@ $success-hover: #246348;
   }
 
   &__label {
-    color: #64748b;
+    color: $text-muted;
     font-size: 0.85rem;
     font-weight: 500;
   }
 
   &__value {
     color: #1e293b;
-    font-size: 1.75rem;
-    font-weight: 700;
+    font-size: 1.65rem;
+    font-weight: 750;
     line-height: 1.2;
+    overflow-wrap: anywhere;
   }
 
   &__description {
@@ -526,61 +137,115 @@ $success-hover: #246348;
   }
 }
 
-/* Total */
 .stat-card-total .stat-card__icon {
-  color: #2563eb;
-  background: #eff6ff;
+  color: $primary;
+  background: $primary-soft;
 }
 
-/* En attente */
 .stat-card-attente .stat-card__icon {
-  color: #b45309;
+  color: $warning;
   background: #fffbeb;
 }
 
-/* Confirmés */
 .stat-card-confirme .stat-card__icon {
-  color: #15803d;
+  color: $success;
   background: #f0fdf4;
 }
 
-/* Échoués */
 .stat-card-echoue .stat-card__icon {
-  color: #dc2626;
+  color: $danger;
   background: #fef2f2;
 }
 
-/* Tablettes */
-@media (max-width: 900px) {
-  .paiements-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* =========================================================
+   4. BARRE DE FILTRES
+   ========================================================= */
+
+.filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  padding: 1rem;
+  background: $bg-soft;
+  border: 1px solid $border;
+  border-radius: 10px;
+
+  .filter-search {
+    flex: 1 1 260px;
+    min-width: 180px;
+  }
+
+  .filter-select {
+    flex: 0 1 210px;
+    min-width: 150px;
+  }
+
+  input,
+  p-select,
+  .p-select {
+    width: 100%;
+    min-width: 0;
   }
 }
 
-/* Mobiles */
-@media (max-width: 600px) {
-  .paiements-stats {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-    margin: 0 0.5rem 1rem;
+/* =========================================================
+   5. TABLEAU PRIME NG
+   ========================================================= */
+
+::ng-deep .p-datatable {
+  width: 100%;
+  min-width: 0;
+
+  .p-datatable-table-container {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
-  .stat-card {
-    padding: 1rem;
+  .p-datatable-table {
+    width: 100%;
+  }
 
-    &__icon {
-      flex-basis: 42px;
-      width: 42px;
-      height: 42px;
-      font-size: 1.2rem;
-    }
+  .p-datatable-thead > tr > th,
+  .p-datatable-tbody > tr > td {
+    padding: 0.75rem 0.9rem;
+    vertical-align: middle;
+  }
 
-    &__value {
-      font-size: 1.5rem;
-    }
+  .p-datatable-thead > tr > th {
+    color: #475569;
+    font-weight: 650;
+    white-space: nowrap;
+    background: $bg-soft;
+  }
+
+  .p-datatable-tbody > tr:hover {
+    background: #f8fafc;
+  }
+
+  .col-actions {
+    width: 1%;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .p-datatable-emptymessage > td {
+    padding: 1.5rem;
+    text-align: center;
   }
 }
 
+/* =========================================================
+   6. TYPES DE PAIEMENT
+   ========================================================= */
 
 .paiement-type-cell,
 .paiement-montant-cell {
@@ -588,15 +253,17 @@ $success-hover: #246348;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.35rem;
+  min-width: 0;
 }
 
 .paiement-type {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   padding: 0.3rem 0.6rem;
   border-radius: 6px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 650;
   white-space: nowrap;
 }
 
@@ -632,25 +299,787 @@ $success-hover: #246348;
   white-space: nowrap;
 
   span {
-    color: #64748b;
+    color: $text-muted;
     font-size: 0.72rem;
     font-weight: 600;
   }
 }
 
 .paiement-montant-detail {
-  color: #64748b;
+  color: $text-muted;
   font-size: 0.72rem;
-  line-height: 1.3;
+  line-height: 1.4;
+}
+
+/* =========================================================
+   7. FORMULAIRE GÉNÉRIQUE
+   ========================================================= */
+
+.bien-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding-top: 0.5rem;
+
+  .field {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    min-width: 0;
+
+    label {
+      color: $text;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    input,
+    textarea,
+    ::ng-deep p-select,
+    ::ng-deep .p-select {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid $border;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+/* =========================================================
+   8. FORMULAIRE DE REPRISE DE PAIEMENT
+   ========================================================= */
+
+.retry-payment-card {
+  width: calc(100% - 2.5rem);
+  max-width: 950px;
+  min-width: 0;
+  margin: 1.5rem auto;
+  padding: 1.5rem;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+}
+
+/* En-tête */
+
+.retry-payment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.retry-payment-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+
+  h3 {
+    margin: 0 0 0.35rem;
+    color: #1e293b;
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    color: $text-muted;
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+}
+
+.retry-payment-icon {
+  display: flex;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: $primary-soft;
+  color: $primary;
+  font-size: 1.25rem;
+}
+
+.retry-close-button {
+  display: flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: $bg-soft;
+  color: $text-muted;
+  cursor: pointer;
+  transition: background 0.2s ease;
+
+  &:hover {
+    background: #e2e8f0;
+    color: $text;
+  }
+}
+
+/* Récapitulatif */
+
+.retry-summary {
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+  border: 1px solid $border;
+  border-radius: 12px;
+  background: $white;
+}
+
+.retry-summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.2rem;
+  border-bottom: 1px solid $border;
+}
+
+.retry-summary-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: #1e293b;
+  font-weight: 650;
+
+  i {
+    color: $primary;
+    font-size: 1.1rem;
+  }
+}
+
+/* Montant */
+
+.retry-amount-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 1.4rem 1rem;
+  background: $bg-soft;
+  border-bottom: 1px solid $border;
+
+  > span {
+    color: $text-muted;
+    font-size: 0.85rem;
+  }
+
+  > strong {
+    color: $primary;
+    font-size: clamp(1.7rem, 4vw, 2.2rem);
+    font-weight: 750;
+    line-height: 1.2;
+
+    small {
+      font-size: 0.9rem;
+      font-weight: 650;
+    }
+  }
+}
+
+/* Détails */
+
+.retry-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 1.2rem;
+}
+
+.retry-summary-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  small {
+    color: $text-muted;
+    font-size: 0.74rem;
+  }
+
+  strong {
+    color: $text;
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.retry-detail-icon {
+  display: flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: $bg-soft;
+  color: $primary;
+}
+
+/* Section de paiement */
+
+.retry-payment-section {
+  margin-bottom: 1.25rem;
+}
+
+.retry-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 1.1rem;
+
+  > i {
+    color: $primary;
+    font-size: 1.2rem;
+  }
+
+  h4 {
+    margin: 0 0 0.25rem;
+    color: #1e293b;
+    font-size: 1rem;
+    font-weight: 650;
+  }
+
+  small {
+    color: $text-muted;
+    font-size: 0.8rem;
+  }
+}
+
+/* Grille des champs */
+
+.retry-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  width: 100%;
+}
+
+.retry-form-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  label {
+    margin-bottom: 0.55rem;
+    color: $text;
+    font-size: 0.9rem;
+    font-weight: 650;
+  }
+
+  input,
+  p-select,
+  .p-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  input {
+    min-height: 44px;
+  }
+}
+
+.required-mark {
+  color: $danger;
+}
+
+.retry-field-help {
+  margin-top: 0.45rem;
+  color: $text-muted;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+/* Mise en évidence du mode de paiement */
+
+.retry-form-field:first-child {
+  label {
+    color: #1e293b;
+  }
+
+  ::ng-deep .p-select {
+    border-color: #bfdbfe;
+    background: #f8fbff;
+    min-height: 46px;
+  }
+
+  ::ng-deep .p-select:not(.p-disabled):hover {
+    border-color: $primary;
+  }
+
+  ::ng-deep .p-select.p-focus {
+    border-color: $primary;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  }
+}
+
+/* Informations */
+
+.retry-information {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 0.84rem;
+  line-height: 1.5;
+
+  i {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+    color: $primary;
+  }
+}
+
+/* Erreurs */
+
+.retry-error-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.85rem;
+  line-height: 1.5;
+
+  i {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+  }
+}
+
+/* Boutons */
+
+.retry-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 1.2rem;
+  margin-top: 1rem;
+  border-top: 1px solid $border;
+}
+
+/* =========================================================
+   9. RESPONSIVE - TABLETTES
+   ========================================================= */
+
+@media (max-width: 900px) {
+  .paiements-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .retry-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 768px) {
-  .paiement-type-cell,
-  .paiement-montant-cell {
-    gap: 0.3rem;
+  .card {
+    margin: 1rem;
+    padding: 1.1rem;
   }
 
-  .paiement-montant {
+  .bien-form {
+    .field {
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: 0.75rem;
+
+      label {
+        font-size: 0.85rem;
+      }
+    }
+  }
+
+  ::ng-deep .p-datatable {
     font-size: 0.9rem;
+
+    .p-datatable-thead > tr > th,
+    .p-datatable-tbody > tr > td {
+      padding: 0.6rem 0.7rem;
+    }
+
+    .hide-tablet {
+      display: none;
+    }
+  }
+
+  .retry-payment-card {
+    width: calc(100% - 2rem);
+    padding: 1.1rem;
+  }
+
+  .retry-form-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+
+/* =========================================================
+   10. RESPONSIVE - MOBILES
+   ========================================================= */
+
+@media (max-width: 600px) {
+  .card {
+    margin: 0.5rem;
+    padding: 0.9rem;
+    border-radius: 9px;
+  }
+
+  .page-header,
+  .card > .flex.justify-content-between.align-items-center {
+    flex-direction: column;
+    align-items: stretch !important;
+
+    h2 {
+      font-size: 1.3rem;
+    }
+
+    button {
+      width: 100%;
+    }
+  }
+
+  /* Statistiques */
+
+  .paiements-stats {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin: 0 0.5rem 1rem;
+  }
+
+  .stat-card {
+    padding: 1rem;
+
+    &__icon {
+      flex-basis: 42px;
+      width: 42px;
+      height: 42px;
+      font-size: 1.15rem;
+    }
+
+    &__value {
+      font-size: 1.45rem;
+    }
+  }
+
+  /* Filtres */
+
+  .filters-bar {
+    flex-direction: column;
+    align-items: stretch;
+
+    .filter-search,
+    .filter-select {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 0;
+    }
+  }
+
+  /* Tableau transformé en cartes */
+
+  ::ng-deep .table-responsive-stack {
+    .p-datatable-table-container {
+      overflow-x: visible;
+    }
+
+    .p-datatable-table,
+    .p-datatable-tbody {
+      display: block;
+      width: 100%;
+    }
+
+    .p-datatable-thead {
+      display: none;
+    }
+
+    .p-datatable-tbody > tr {
+      display: block;
+      margin-bottom: 0.85rem;
+      padding: 0.25rem 0;
+      background: $white;
+      border: 1px solid $border;
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .p-datatable-tbody > tr > td {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      width: 100% !important;
+      padding: 0.65rem 0.85rem;
+      border: 0 !important;
+      text-align: right;
+      overflow-wrap: anywhere;
+
+      &::before {
+        content: attr(data-label);
+        flex: 0 0 38%;
+        color: $text;
+        font-size: 0.78rem;
+        font-weight: 650;
+        text-align: left;
+      }
+
+      &:not([data-label])::before,
+      &[data-label='']::before {
+        content: none;
+      }
+    }
+
+    /* Réafficher les colonnes secondaires sur mobile */
+
+    .p-datatable-tbody > tr > td.hide-tablet {
+      display: flex !important;
+    }
+
+    /* Actions */
+
+    .p-datatable-tbody > tr > td.col-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid $border !important;
+      background: $bg-soft;
+      border-radius: 0 0 10px 10px;
+
+      &::before {
+        content: none;
+      }
+    }
+
+    .p-datatable-tbody > tr > td.col-actions.no-action {
+      display: none !important;
+    }
+
+    .p-datatable-emptymessage > td {
+      display: block;
+      text-align: center;
+
+      &::before {
+        content: none;
+      }
+    }
+  }
+
+  /* Formulaire générique */
+
+  .bien-form {
+    .field {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.4rem;
+
+      label {
+        text-align: left;
+        font-size: 0.9rem;
+      }
+
+      input,
+      ::ng-deep p-select,
+      ::ng-deep .p-select {
+        width: 100%;
+        max-width: 100%;
+      }
+    }
+
+    .form-actions,
+    > .flex.justify-content-end {
+      flex-direction: column-reverse;
+      align-items: stretch;
+      gap: 0.75rem;
+
+      button {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  }
+
+  /* Formulaire de reprise */
+
+  .retry-payment-card {
+    width: calc(100% - 1rem);
+    margin: 0.75rem auto;
+    padding: 1rem;
+  }
+
+  .retry-payment-header {
+    align-items: flex-start;
+  }
+
+  .retry-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 0.6rem;
+    padding: 1rem;
+  }
+
+  .retry-summary-item {
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .retry-detail-icon {
+    flex-basis: 30px;
+    width: 30px;
+    height: 30px;
+  }
+
+  .retry-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+
+    button,
+    ::ng-deep p-button {
+      width: 100%;
+    }
+  }
+
+  /* Pagination */
+
+  ::ng-deep .p-paginator {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+
+  /* Dialogues */
+
+  ::ng-deep .p-dialog {
+    width: calc(100vw - 1rem) !important;
+    max-width: calc(100vw - 1rem) !important;
+    max-height: calc(100dvh - 1rem);
+    margin: 0.5rem;
+  }
+
+  ::ng-deep .p-dialog-content {
+    padding: 1rem !important;
+    overflow-x: hidden;
+  }
+
+  ::ng-deep .p-dialog-header {
+    padding: 1rem !important;
+  }
+}
+
+/* =========================================================
+   11. TRÈS PETITS TÉLÉPHONES
+   ========================================================= */
+
+@media (max-width: 400px) {
+  .card {
+    margin: 0.25rem;
+    padding: 0.7rem;
+  }
+
+  .page-header h2,
+  .card > .flex.justify-content-between.align-items-center h2 {
+    font-size: 1.2rem;
+  }
+
+  .paiements-stats {
+    margin-right: 0.25rem;
+    margin-left: 0.25rem;
+  }
+
+  .retry-payment-card {
+    width: calc(100% - 0.5rem);
+    padding: 0.75rem;
+  }
+
+  .retry-payment-title {
+    gap: 0.65rem;
+
+    h3 {
+      font-size: 1.02rem;
+    }
+
+    p {
+      line-height: 1.4;
+    }
+  }
+
+  .retry-payment-icon {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .retry-summary-grid {
+    gap: 0.85rem 0.5rem;
+    padding: 0.85rem;
+  }
+
+  .retry-summary-item {
+    gap: 0.4rem;
+  }
+
+  .retry-summary-item strong {
+    font-size: 0.8rem;
+  }
+
+  .retry-amount-panel > strong {
+    font-size: 1.65rem;
+  }
+
+  ::ng-deep .table-responsive-stack .p-datatable-tbody > tr > td {
+    padding: 0.5rem 0.65rem;
+
+    &::before {
+      flex-basis: 35%;
+      font-size: 0.74rem;
+    }
+  }
+
+  ::ng-deep .p-dialog {
+    width: calc(100vw - 0.5rem) !important;
+    max-width: calc(100vw - 0.5rem) !important;
+    margin: 0.25rem;
   }
 }

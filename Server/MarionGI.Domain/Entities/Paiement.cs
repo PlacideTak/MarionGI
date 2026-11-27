@@ -65,5 +65,8 @@ public class Paiement : BaseEntity
 
     public TypePaiement? TypePaiement { get; set; }
     public string? OperateurMobileMoney { get; set; }
+
+    public ICollection<TentativePaiement> Tentatives { get; set; }
+    = new List<TentativePaiement>();
 }
 

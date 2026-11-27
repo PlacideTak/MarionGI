@@ -220,91 +220,115 @@ export class AuthService {
   // LECTURE DU JWT
   // ==========================================
 
-  /**
-   * Extrait les informations utilisateur
-   * contenues dans le JWT.
-   */
-  private getUserFromToken():
-    UserPayload | null {
+/**
+ * Extrait les informations utilisateur
+ * contenues dans le JWT.
+ */
+private getUserFromToken():
+  UserPayload | null {
 
-    const token =
-      sessionStorage.getItem(TOKEN_KEY);
+  const token =
+    sessionStorage.getItem(TOKEN_KEY);
 
-    if (!token) {
-      return null;
-    }
-
-    try {
-
-      const payloadBase64 =
-        token.split('.')[1];
-
-      const decodedJson =
-        atob(payloadBase64);
-
-      const decoded =
-        JSON.parse(decodedJson);
-
-      /**
-       * Rôle.
-       *
-       * Le backend peut envoyer :
-       * - role
-       * - claim .NET de rôle
-       */
-      const role =
-        decoded.role ??
-        decoded[
-          'http://schemas.microsoft.com/ws/2008/06/identity/claims/role'
-        ] ??
-        'Utilisateur';
-
-      /**
-       * Société.
-       *
-       * On accepte les deux conventions
-       * de sérialisation :
-       * - societeId
-       * - SocieteId
-       */
-      const societeId =
-        decoded.societeId ??
-        decoded.SocieteId ??
-        undefined;
-
-      return {
-        id:
-          decoded.sub ??
-          decoded.nameid ??
-          '',
-
-        nom:
-          decoded.family_name ??
-          decoded.Nom ??
-          '',
-
-        prenom:
-          decoded.given_name ??
-          decoded.Prenom ??
-          '',
-
-        email:
-          decoded.email ??
-          '',
-
-        role: String(role),
-
-        societeId:
-          societeId
-            ? String(societeId)
-            : undefined
-      };
-
-    } catch {
-
-      return null;
-    }
+  if (!token) {
+    return null;
   }
+
+  try {
+
+    const payloadBase64 =
+      token.split('.')[1];
+
+    const decodedJson =
+      atob(payloadBase64);
+
+    const decoded =
+      JSON.parse(decodedJson);
+
+    /**
+     * Rôle.
+     */
+    const role =
+      decoded.role ??
+      decoded[
+        'http://schemas.microsoft.com/ws/2008/06/identity/claims/role'
+      ] ??
+      'Utilisateur';
+
+    /**
+     * Société.
+     */
+    const societeId =
+      decoded.societeId ??
+      decoded.SocieteId ??
+      undefined;
+
+    /**
+     * Téléphone.
+     *
+     * Plusieurs conventions sont acceptées :
+     * - telephone
+     * - Telephone
+     * - phone
+     * - phone_number
+     * - claim .NET MobilePhone
+     */
+    const telephone =
+      decoded.telephone ??
+      decoded.Telephone ??
+      decoded.phone ??
+      decoded.phone_number ??
+      decoded[
+        'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/mobilephone'
+      ] ??
+      decoded[
+        'http://schemas.microsoft.com/ws/2008/06/identity/claims/mobilephone'
+      ] ??
+      undefined;
+
+    return {
+
+      id:
+        decoded.sub ??
+        decoded.nameid ??
+        decoded[
+          'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'
+        ] ??
+        '',
+
+      nom:
+        decoded.family_name ??
+        decoded.Nom ??
+        '',
+
+      prenom:
+        decoded.given_name ??
+        decoded.Prenom ??
+        '',
+
+      email:
+        decoded.email ??
+        '',
+
+      role:
+        String(role),
+
+      telephone:
+        telephone
+          ? String(telephone)
+          : undefined,
+
+      societeId:
+        societeId
+          ? String(societeId)
+          : undefined
+    };
+
+  } catch {
+
+    return null;
+  }
+}
 
   // ==========================================
   // RÔLES

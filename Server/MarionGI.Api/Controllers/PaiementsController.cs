@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using MarionGI.Api.PaiementProvider;
+using MarionGI.Application.Dtos;
 using MarionGI.Domain.Entities;
 using MarionGI.Domain.Enums;
 using MarionGI.Infrastructure.Pdf;
@@ -10,6 +11,7 @@ using MarionGI.Persistence.Context;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace MarionGI.Api.Controllers;
@@ -24,6 +26,7 @@ public class PaiementsController : ControllerBase
     private readonly IConfiguration _configuration;
     private readonly ITimeLimitedDataProtector _retourProtector;
     private readonly IWebHostEnvironment _environment;
+    private readonly ILogger<FapshiPaiementProvider> _logger;
 
     private static readonly TimeSpan DureeValiditeJetonRetour =
         TimeSpan.FromMinutes(30);
@@ -32,7 +35,7 @@ public class PaiementsController : ControllerBase
         MarionDbContext context,
         IQuittancePdfService pdfService,
         IConfiguration configuration,
-        IDataProtectionProvider dataProtectionProvider, IWebHostEnvironment environment)
+        IDataProtectionProvider dataProtectionProvider, IWebHostEnvironment environment, ILogger<FapshiPaiementProvider> logger)
     {
         _context = context;
         _pdfService = pdfService;
@@ -42,6 +45,7 @@ public class PaiementsController : ControllerBase
             .CreateProtector("MarionGI.Paiements.Confirmation.v1")
             .ToTimeLimitedDataProtector();
         _environment = environment;
+        _logger = logger;
     }
 
     // ============================================================
@@ -58,6 +62,7 @@ public class PaiementsController : ControllerBase
         [FromServices] IPaiementProvider paiementProvider,
         CancellationToken cancellationToken)
     {
+        // 1. Validation de la requête.
         if (request == null ||
             request.ContratId == Guid.Empty ||
             request.Montant <= 0 ||
@@ -86,6 +91,7 @@ public class PaiementsController : ControllerBase
             });
         }
 
+        // 2. Identification de l'utilisateur.
         var utilisateurId = GetCurrentUserId();
 
         var societeId = await GetSocieteIdUtilisateurConnecteAsync(
@@ -110,6 +116,7 @@ public class PaiementsController : ControllerBase
             return Forbid();
         }
 
+        // 3. Récupération et vérification du contrat.
         var contrat = await _context.Contrats
             .AsNoTracking()
             .Include(c => c.Locataire)
@@ -148,6 +155,7 @@ public class PaiementsController : ControllerBase
             });
         }
 
+        // 4. Vérification des conditions financières.
         var erreurFinanciere = ValiderConditionsFinancieres(
             contrat,
             request.TypePaiement);
@@ -175,6 +183,7 @@ public class PaiementsController : ControllerBase
             ? NormaliserMoisLoyer(request.MoisLoyer.Value)
             : (DateTime?)null;
 
+        // 5. Calcul du montant exigible.
         var montantDu = CalculerMontantDu(
             contrat,
             request.TypePaiement,
@@ -216,6 +225,8 @@ public class PaiementsController : ControllerBase
             });
         }
 
+        // 6. Empêcher une nouvelle occurrence concurrente
+        // pour une échéance déjà en cours.
         var paiementEnAttente = await ExistePaiementEnAttenteAsync(
             contrat.Id,
             request.TypePaiement,
@@ -226,10 +237,11 @@ public class PaiementsController : ControllerBase
         {
             return Conflict(new
             {
-                Message = "Un paiement de ce type est déjà en cours pour ce contrat ou cette échéance."
+                Message = "Un paiement de ce type est déjà en cours pour ce contrat ou cette échéance. Consultez la liste des paiements pour reprendre cette occurrence."
             });
         }
 
+        // 7. Création de l'occurrence MarionGI.
         var maintenant = DateTime.UtcNow;
 
         var paiement = new Paiement
@@ -264,19 +276,42 @@ public class PaiementsController : ControllerBase
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        // Générer le jeton lié à ce paiement.
+        // 8. Création de la première tentative Fapshi.
+        var tentative = new TentativePaiement
+        {
+            Id = Guid.NewGuid(),
+            PaiementId = paiement.Id,
+
+            ReferenceExterne = Guid.NewGuid().ToString("N"),
+
+            ModePaiement = request.ModePaiement,
+            Telephone = request.Telephone.Trim(),
+
+            Statut = StatutTransaction.EnAttente,
+            DateInitiation = DateTime.UtcNow,
+            DateCreation = DateTime.UtcNow,
+            EstSupprime = false
+        };
+
+        _context.TentativesPaiement.Add(tentative);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        // 9. Génération du jeton de retour.
         var jetonRetour = GenererJetonRetour(paiement.Id);
+
+        var description = ConstruireDescriptionPaiement(
+            request.TypePaiement,
+            moisLoyer,
+            paiement.NumeroQuittance);
 
         try
         {
-            var description = ConstruireDescriptionPaiement(
-                request.TypePaiement,
-                moisLoyer,
-                paiement.NumeroQuittance);
-
+            // 10. Initialisation auprès de Fapshi.
             var resultat = await paiementProvider.InitierAsync(
                 new InitierPaiementContext(
                     PaiementId: paiement.Id,
+                    ReferenceExterne: tentative.ReferenceExterne,
                     Montant: paiement.Montant,
                     Telephone: request.Telephone.Trim(),
                     EmailClient: contrat.Locataire.Email.Trim(),
@@ -289,10 +324,24 @@ public class PaiementsController : ControllerBase
                 ),
                 cancellationToken);
 
+            // 11. Gestion d'un échec d'initialisation.
             if (!resultat.Succes)
             {
-                paiement.StatutTransaction = StatutTransaction.Echoue;
-                paiement.MotifEchec = resultat.MessageErreur;
+                tentative.TransIdFapshi = resultat.TransIdFapshi;
+
+                // Sans identifiant Fapshi, aucune transaction
+                // identifiable n'a été retournée.
+                if (string.IsNullOrWhiteSpace(
+                        resultat.TransIdFapshi))
+                {
+                    tentative.Statut = StatutTransaction.Echoue;
+                    tentative.MotifEchec = resultat.MessageErreur;
+
+                    paiement.StatutTransaction =
+                        StatutTransaction.Echoue;
+
+                    paiement.MotifEchec = resultat.MessageErreur;
+                }
 
                 await _context.SaveChangesAsync(cancellationToken);
 
@@ -303,15 +352,27 @@ public class PaiementsController : ControllerBase
                 });
             }
 
+            // 12. Enregistrement de la transaction Fapshi.
+            tentative.TransIdFapshi = resultat.TransIdFapshi;
+
+            // Compatibilité avec le code existant de MarionGI.
             paiement.ReferenceTransactionOperateur =
-                resultat.ReferenceExterne;
+                resultat.TransIdFapshi;
 
             await _context.SaveChangesAsync(cancellationToken);
+
+            // 13. Réponse au frontend Angular.
+            var tentativeId = tentative.Id;
+            var referenceExterne = tentative.ReferenceExterne;
+            var transIdFapshi = tentative.TransIdFapshi;
 
             return Ok(new
             {
                 Message = "Paiement initialisé. Redirection vers la page sécurisée Fapshi.",
-                paiement.Id,
+
+                PaiementId = paiement.Id,
+                TentativeId = tentativeId,
+
                 paiement.TypePaiement,
                 paiement.NumeroQuittance,
                 paiement.MoisLoyer,
@@ -319,26 +380,45 @@ public class PaiementsController : ControllerBase
                 paiement.MontantLoyerEncaisse,
                 paiement.MontantChargesLocativesEncaisse,
                 paiement.MontantDu,
+
                 MontantDejaConfirme = montantDejaConfirme,
+
                 MontantRestant = montantRestant.HasValue
                     ? montantRestant.Value - paiement.Montant
                     : (decimal?)null,
-                paiement.ReferenceTransactionOperateur,
+
+                ReferenceExterne = referenceExterne,
+                TransIdFapshi = transIdFapshi,
+
                 UrlPaiement = resultat.UrlPaiement,
+
                 Statut = paiement.StatutTransaction.ToString()
             });
         }
-        catch
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
         {
-            paiement.StatutTransaction = StatutTransaction.Echoue;
-            paiement.MotifEchec =
-                "Erreur lors de l'initialisation auprès du fournisseur.";
+            // Ne pas déclarer la transaction échouée :
+            // Fapshi a éventuellement pu la créer.
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Résultat incertain lors de l'initialisation Fapshi. Paiement : {PaiementId}, tentative : {TentativeId}.",
+                paiement.Id,
+                tentative.Id);
 
-            await _context.SaveChangesAsync(cancellationToken);
+            tentative.MotifEchec =
+                "Résultat de l'initialisation incertain. Vérification Fapshi nécessaire.";
+
+            await _context.SaveChangesAsync(CancellationToken.None);
 
             throw;
         }
     }
+
 
     // ============================================================
     // 2. ENREGISTRER UN PAIEMENT EN ESPÈCES
@@ -537,6 +617,117 @@ public class PaiementsController : ControllerBase
         });
     }
 
+    [HttpGet("solde")]
+    [Authorize(Roles =
+    $"{nameof(RoleUtilisateur.Locataire)}," +
+    $"{nameof(RoleUtilisateur.Administrateur)}," +
+    $"{nameof(RoleUtilisateur.Gestionnaire)}")]
+    public async Task<IActionResult> GetSoldePaiement(
+    [FromQuery] Guid contratId,
+    [FromQuery] TypePaiement typePaiement,
+    [FromQuery] DateTime? moisLoyer,
+    CancellationToken cancellationToken)
+    {
+        if (contratId == Guid.Empty)
+        {
+            return BadRequest(new
+            {
+                Message = "Le contrat est obligatoire."
+            });
+        }
+
+        if (!Enum.IsDefined(typeof(TypePaiement), typePaiement))
+        {
+            return BadRequest(new
+            {
+                Message = "Le type de paiement est invalide."
+            });
+        }
+
+        var utilisateurId = GetCurrentUserId();
+
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(
+            cancellationToken);
+
+        if (utilisateurId == null || societeId == null)
+        {
+            return Forbid();
+        }
+
+        var estLocataire = User.IsInRole(
+            nameof(RoleUtilisateur.Locataire));
+
+        var contrat = await _context.Contrats
+            .AsNoTracking()
+            .Include(c => c.UniteLocative)
+                .ThenInclude(u => u.BienImmobilier)
+            .FirstOrDefaultAsync(c =>
+                c.Id == contratId &&
+                c.UniteLocative.BienImmobilier.SocieteId == societeId.Value &&
+                (!estLocataire || c.LocataireId == utilisateurId.Value) &&
+                !c.EstSupprime &&
+                !c.UniteLocative.EstSupprime &&
+                !c.UniteLocative.BienImmobilier.EstSupprime,
+                cancellationToken);
+
+        if (contrat == null)
+        {
+            return NotFound(new
+            {
+                Message = "Contrat introuvable ou inaccessible."
+            });
+        }
+
+        if (contrat.Statut != StatutContrat.Actif)
+        {
+            return BadRequest(new
+            {
+                Message = "Le contrat n'est pas actif."
+            });
+        }
+
+        if (!MoisEtTypeValides(
+                contrat,
+                typePaiement,
+                moisLoyer))
+        {
+            return BadRequest(new
+            {
+                Message = "Le mois est invalide pour ce type de paiement."
+            });
+        }
+
+        var moisNormalise = moisLoyer.HasValue
+            ? NormaliserMoisLoyer(moisLoyer.Value)
+            : (DateTime?)null;
+
+        var montantDu = CalculerMontantDu(
+            contrat,
+            typePaiement,
+            0m);
+
+        var montantDejaConfirme =
+            await CalculerMontantDejaConfirmeAsync(
+                contrat.Id,
+                typePaiement,
+                moisNormalise,
+                cancellationToken);
+
+        var soldeRestant = Math.Max(
+            0m,
+            montantDu - montantDejaConfirme);
+
+        return Ok(new
+        {
+            ContratId = contrat.Id,
+            TypePaiement = typePaiement,
+            MoisLoyer = moisNormalise,
+            MontantDu = montantDu,
+            MontantDejaConfirme = montantDejaConfirme,
+            SoldeRestant = soldeRestant
+        });
+    }
+    
     // ============================================================
     // 3. CONSULTER LE STATUT D'UN PAIEMENT
     // ============================================================
@@ -811,7 +1002,7 @@ public class PaiementsController : ControllerBase
         [FromServices] IPaiementProvider paiementProvider,
         CancellationToken cancellationToken)
     {
-        // Valider le jeton avant toute consultation du paiement.
+        // 1. Valider le jeton avant toute consultation du paiement.
         if (!ValiderJetonRetour(paiementId, jeton))
         {
             return Unauthorized(new
@@ -833,19 +1024,115 @@ public class PaiementsController : ControllerBase
             return RedirigerVersConfirmation(paiementId, jeton!);
         }
 
-        // Idempotence : ne pas retraiter une transaction finalisée.
+        // 2. Idempotence : ne pas retraiter un paiement finalisé.
         if (paiement.StatutTransaction != StatutTransaction.EnAttente)
         {
             return RedirigerVersConfirmation(paiementId, jeton!);
         }
 
-        var reference = paiement.ReferenceTransactionOperateur;
+        // 3. Retrouver la dernière tentative encore en attente.
+        var tentative = await _context.TentativesPaiement
+            .AsNoTracking()
+            .Where(t =>
+                t.PaiementId == paiementId &&
+                !t.EstSupprime &&
+                t.Statut == StatutTransaction.EnAttente)
+            .OrderByDescending(t => t.DateInitiation)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (string.IsNullOrWhiteSpace(reference))
+        string? reference;
+
+        if (tentative != null)
         {
-            return RedirigerVersConfirmation(paiementId, jeton!);
+            // Une tentative existe : son identifiant Fapshi
+            // est indispensable pour vérifier son statut.
+            reference = tentative.TransIdFapshi;
+
+            if (string.IsNullOrWhiteSpace(reference))
+            {
+                return RedirigerVersConfirmation(paiementId, jeton!);
+            }
+        }
+        else
+        {
+            // Compatibilité avec les anciens paiements
+            // créés avant l'introduction de TentativePaiement.
+            reference = paiement.ReferenceTransactionOperateur;
+
+            if (string.IsNullOrWhiteSpace(reference))
+            {
+                return RedirigerVersConfirmation(paiementId, jeton!);
+            }
         }
 
+        // 4. Fonction locale pour enregistrer un échec.
+        async Task MarquerTentativeEchoueeAsync(string motif)
+        {
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(
+                    IsolationLevel.Serializable,
+                    cancellationToken);
+
+            var paiementAActualiser = await _context.Paiements
+                .FirstOrDefaultAsync(
+                    p => p.Id == paiementId && !p.EstSupprime,
+                    cancellationToken);
+
+            if (paiementAActualiser == null ||
+                paiementAActualiser.StatutTransaction !=
+                    StatutTransaction.EnAttente)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return;
+            }
+
+            if (tentative != null)
+            {
+                var tentativeAActualiser =
+                    await _context.TentativesPaiement
+                        .FirstOrDefaultAsync(
+                            t => t.Id == tentative.Id &&
+                                 !t.EstSupprime,
+                            cancellationToken);
+
+                if (tentativeAActualiser == null ||
+                    tentativeAActualiser.Statut !=
+                        StatutTransaction.EnAttente)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return;
+                }
+
+                tentativeAActualiser.Statut =
+                    StatutTransaction.Echoue;
+
+                tentativeAActualiser.MotifEchec = motif;
+            }
+
+            // Ne faire échouer l'occurrence que s'il
+            // ne reste aucune autre tentative en attente.
+            var autreTentativeEnAttente =
+                await _context.TentativesPaiement.AnyAsync(
+                    t =>
+                        t.PaiementId == paiementId &&
+                        !t.EstSupprime &&
+                        t.Statut == StatutTransaction.EnAttente &&
+                        (tentative == null || t.Id != tentative.Id),
+                    cancellationToken);
+
+            if (!autreTentativeEnAttente)
+            {
+                paiementAActualiser.StatutTransaction =
+                    StatutTransaction.Echoue;
+
+                paiementAActualiser.MotifEchec = motif;
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        // 5. Vérification du statut auprès de Fapshi.
         VerificationPaiementResult verification;
 
         try
@@ -857,8 +1144,14 @@ public class PaiementsController : ControllerBase
         catch (Exception ex)
             when (ex is not OperationCanceledException)
         {
-            // Une indisponibilité temporaire de Fapshi
-            // ne doit pas transformer le paiement en échec.
+            _logger.LogError(
+                ex,
+                "Erreur lors de la vérification Fapshi. Paiement : {PaiementId}, tentative : {TentativeId}.",
+                paiementId,
+                tentative?.Id);
+
+            // Une indisponibilité temporaire ne constitue
+            // pas une preuve d'échec de la transaction.
             return RedirigerVersConfirmation(paiementId, jeton!);
         }
 
@@ -871,6 +1164,7 @@ public class PaiementsController : ControllerBase
             .Trim()
             .ToUpperInvariant();
 
+        // 6. Transaction réussie selon Fapshi.
         if (statut == "SUCCESSFUL")
         {
             if (!verification.Montant.HasValue ||
@@ -881,10 +1175,8 @@ public class PaiementsController : ControllerBase
 
             if (verification.Montant.Value != paiement.Montant)
             {
-                await MarquerPaiementEchoueAsync(
-                    paiementId,
-                    "Le montant vérifié auprès de Fapshi ne correspond pas au montant attendu.",
-                    cancellationToken);
+                await MarquerTentativeEchoueeAsync(
+                    "Le montant vérifié auprès de Fapshi ne correspond pas au montant attendu.");
 
                 return RedirigerVersConfirmation(paiementId, jeton!);
             }
@@ -894,16 +1186,13 @@ public class PaiementsController : ControllerBase
                     "XAF",
                     StringComparison.OrdinalIgnoreCase))
             {
-                await MarquerPaiementEchoueAsync(
-                    paiementId,
-                    $"Devise incorrecte reçue de Fapshi : {verification.Devise}.",
-                    cancellationToken);
+                await MarquerTentativeEchoueeAsync(
+                    $"Devise incorrecte reçue de Fapshi : {verification.Devise}.");
 
                 return RedirigerVersConfirmation(paiementId, jeton!);
             }
 
-            // Confirmation du paiement et création de la notification
-            // dans une seule transaction SQL.
+            // 7. Confirmation dans une transaction SQL.
             await using var transaction =
                 await _context.Database.BeginTransactionAsync(
                     IsolationLevel.Serializable,
@@ -925,7 +1214,28 @@ public class PaiementsController : ControllerBase
                 return RedirigerVersConfirmation(paiementId, jeton!);
             }
 
-            // Vérification du montant exigible.
+            TentativePaiement? tentativeAConfirmer = null;
+
+            if (tentative != null)
+            {
+                tentativeAConfirmer =
+                    await _context.TentativesPaiement
+                        .FirstOrDefaultAsync(
+                            t => t.Id == tentative.Id &&
+                                 !t.EstSupprime,
+                            cancellationToken);
+
+                if (tentativeAConfirmer == null ||
+                    tentativeAConfirmer.Statut !=
+                        StatutTransaction.EnAttente)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+
+                    return RedirigerVersConfirmation(paiementId, jeton!);
+                }
+            }
+
+            // 8. Vérification du montant exigible.
             if (paiementAConfirmer.TypePaiement == null)
             {
                 var dejaConfirme = await _context.Paiements
@@ -943,6 +1253,15 @@ public class PaiementsController : ControllerBase
                 if (dejaConfirme + paiementAConfirmer.Montant >
                     paiementAConfirmer.MontantDu)
                 {
+                    if (tentativeAConfirmer != null)
+                    {
+                        tentativeAConfirmer.Statut =
+                            StatutTransaction.Echoue;
+
+                        tentativeAConfirmer.MotifEchec =
+                            "La confirmation dépasserait le montant exigible de l'ancienne échéance.";
+                    }
+
                     paiementAConfirmer.StatutTransaction =
                         StatutTransaction.Echoue;
 
@@ -968,6 +1287,15 @@ public class PaiementsController : ControllerBase
                 if (dejaConfirme + paiementAConfirmer.Montant >
                     paiementAConfirmer.MontantDu)
                 {
+                    if (tentativeAConfirmer != null)
+                    {
+                        tentativeAConfirmer.Statut =
+                            StatutTransaction.Echoue;
+
+                        tentativeAConfirmer.MotifEchec =
+                            "La confirmation dépasserait le montant exigible pour ce type de paiement.";
+                    }
+
                     paiementAConfirmer.StatutTransaction =
                         StatutTransaction.Echoue;
 
@@ -981,9 +1309,19 @@ public class PaiementsController : ControllerBase
                 }
             }
 
-            // Confirmation définitive.
+            // 9. Confirmation de la tentative.
             var maintenant = DateTime.UtcNow;
 
+            if (tentativeAConfirmer != null)
+            {
+                tentativeAConfirmer.Statut =
+                    StatutTransaction.Confirme;
+
+                tentativeAConfirmer.DateConfirmation = maintenant;
+                tentativeAConfirmer.MotifEchec = null;
+            }
+
+            // 10. Confirmation définitive de l'occurrence.
             paiementAConfirmer.StatutTransaction =
                 StatutTransaction.Confirme;
 
@@ -991,7 +1329,7 @@ public class PaiementsController : ControllerBase
             paiementAConfirmer.DatePaiement = maintenant;
             paiementAConfirmer.MotifEchec = null;
 
-            // Éviter plusieurs notifications pour le même paiement.
+            // 11. Création de la notification email.
             var notificationExiste =
                 await _context.NotificationsEmails
                     .IgnoreQueryFilters()
@@ -1028,20 +1366,20 @@ public class PaiementsController : ControllerBase
             await _context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
+        // 12. Transaction échouée ou expirée.
         else if (statut == "FAILED" || statut == "EXPIRED")
         {
             var motif = statut == "FAILED"
                 ? "Fapshi a confirmé l'échec de la transaction."
                 : "La transaction Fapshi a expiré.";
 
-            await MarquerPaiementEchoueAsync(
-                paiementId,
-                motif,
-                cancellationToken);
+            await MarquerTentativeEchoueeAsync(motif);
         }
 
+        // 13. Retour vers la page Angular.
         return RedirigerVersConfirmation(paiementId, jeton!);
     }
+
 
     // ============================================================
     // 8. CONSULTER UNE CONFIRMATION AVEC UN JETON SÉCURISÉ
@@ -1164,11 +1502,507 @@ public class PaiementsController : ControllerBase
         return Redirect(url);
     }
 
+    [HttpPost("ressayer")]
+    [Authorize(Roles =
+    $"{nameof(RoleUtilisateur.Locataire)}," +
+    $"{nameof(RoleUtilisateur.Administrateur)}," +
+    $"{nameof(RoleUtilisateur.Gestionnaire)}")]
+    public async Task<IActionResult> ReessayerPaiement(
+    [FromBody] ReessayerPaiementRequest request,
+    [FromServices] IPaiementProvider paiementProvider,
+    CancellationToken cancellationToken)
+    {
+        // 1. Validation de la requête.
+        if (request == null ||
+            request.PaiementId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(request.Telephone))
+        {
+            return BadRequest(new
+            {
+                Message = "Le paiement et le numéro de téléphone sont obligatoires."
+            });
+        }
+
+        if (request.ModePaiement != ModePaiement.OrangeMoney &&
+            request.ModePaiement != ModePaiement.MtnMoney)
+        {
+            return BadRequest(new
+            {
+                Message = "Le mode de paiement doit être Orange Money ou MTN Money."
+            });
+        }
+
+        // 2. Identification de l'utilisateur.
+        var utilisateurId = GetCurrentUserId();
+
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(
+            cancellationToken);
+
+        if (utilisateurId == null || societeId == null)
+        {
+            return Forbid();
+        }
+
+        var estLocataire = User.IsInRole(
+            nameof(RoleUtilisateur.Locataire));
+
+        var estAdministrateur = User.IsInRole(
+            nameof(RoleUtilisateur.Administrateur));
+
+        var estGestionnaire = User.IsInRole(
+            nameof(RoleUtilisateur.Gestionnaire));
+
+        if (!estLocataire && !estAdministrateur && !estGestionnaire)
+        {
+            return Forbid();
+        }
+
+        // 3. Récupération du paiement existant.
+        var paiement = await _context.Paiements
+            .Include(p => p.Contrat)
+                .ThenInclude(c => c.Locataire)
+            .Include(p => p.Contrat)
+                .ThenInclude(c => c.UniteLocative)
+                    .ThenInclude(u => u.BienImmobilier)
+            .Include(p => p.Tentatives)
+            .FirstOrDefaultAsync(p =>
+                p.Id == request.PaiementId &&
+                !p.EstSupprime &&
+                p.Contrat.UniteLocative.BienImmobilier.SocieteId
+                    == societeId.Value &&
+                (!estLocataire ||
+                    p.Contrat.LocataireId == utilisateurId.Value) &&
+                !p.Contrat.EstSupprime &&
+                !p.Contrat.UniteLocative.EstSupprime &&
+                !p.Contrat.UniteLocative.BienImmobilier.EstSupprime,
+                cancellationToken);
+
+        if (paiement == null)
+        {
+            return NotFound(new
+            {
+                Message = "Paiement introuvable ou inaccessible."
+            });
+        }
+
+        var contrat = paiement.Contrat;
+
+        if (contrat.Statut != StatutContrat.Actif)
+        {
+            return BadRequest(new
+            {
+                Message = "Le contrat associé à ce paiement n'est plus actif."
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(contrat.Locataire?.Email))
+        {
+            return BadRequest(new
+            {
+                Message = "Le locataire doit disposer d'une adresse email valide."
+            });
+        }
+
+        // 4. Vérifier que le paiement n'est pas déjà confirmé.
+        if (paiement.StatutTransaction == StatutTransaction.Confirme ||
+            paiement.Tentatives.Any(t =>
+                !t.EstSupprime &&
+                t.Statut == StatutTransaction.Confirme))
+        {
+            return Conflict(new
+            {
+                Message = "Ce paiement est déjà confirmé. Aucun nouvel essai n'est autorisé."
+            });
+        }
+
+        // 5. Récupérer les tentatives existantes.
+        var tentatives = paiement.Tentatives
+            .Where(t => !t.EstSupprime)
+            .OrderByDescending(t => t.DateInitiation)
+            .ToList();
+
+        var tentativesEnAttente = tentatives
+            .Where(t => t.Statut == StatutTransaction.EnAttente)
+            .ToList();
+
+        if (tentativesEnAttente.Count > 1)
+        {
+            return Conflict(new
+            {
+                Message = "Plusieurs tentatives sont encore en attente. Une vérification manuelle est nécessaire."
+            });
+        }
+
+        var derniereTentative = tentatives.FirstOrDefault();
+
+        // 6. Vérifier auprès de Fapshi toute tentative encore en attente.
+        if (tentativesEnAttente.Count == 1)
+        {
+            var tentativeEnAttente = tentativesEnAttente[0];
+
+            if (string.IsNullOrWhiteSpace(
+                    tentativeEnAttente.TransIdFapshi))
+            {
+                return Conflict(new
+                {
+                    Message = "La précédente tentative n'a pas encore de référence Fapshi exploitable. Vérification nécessaire avant de réessayer."
+                });
+            }
+
+            VerificationPaiementResult verification;
+
+            try
+            {
+                verification = await paiementProvider.VerifierAsync(
+                    tentativeEnAttente.TransIdFapshi,
+                    cancellationToken);
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Erreur lors de la vérification de la tentative {TentativeId}.",
+                    tentativeEnAttente.Id);
+
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                {
+                    Message = "Impossible de vérifier la précédente tentative auprès de Fapshi. Veuillez réessayer ultérieurement."
+                });
+            }
+
+            if (!verification.Succes ||
+                string.IsNullOrWhiteSpace(verification.Statut))
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                {
+                    Message = verification.MessageErreur ??
+                        "La vérification de la précédente tentative a échoué. Aucun nouvel essai ne peut être lancé pour le moment."
+                });
+            }
+
+            var statutFapshi = verification.Statut.Trim().ToUpperInvariant();
+
+            if (statutFapshi == "SUCCESSFUL")
+            {
+                return Conflict(new
+                {
+                    Message = "Fapshi indique que le paiement a été effectué. La confirmation de cette transaction doit être traitée avant tout nouvel essai."
+                });
+            }
+
+            if (statutFapshi != "FAILED" &&
+                statutFapshi != "EXPIRED")
+            {
+                return Conflict(new
+                {
+                    Message = "La précédente transaction est toujours en cours ou son statut n'est pas définitif. Veuillez patienter avant de réessayer.",
+                    StatutFapshi = verification.Statut
+                });
+            }
+
+            // La tentative précédente est réellement échouée ou expirée.
+            tentativeEnAttente.Statut = StatutTransaction.Echoue;
+            tentativeEnAttente.MotifEchec =
+                $"Transaction Fapshi : {statutFapshi}.";
+
+            paiement.StatutTransaction = StatutTransaction.Echoue;
+            paiement.MotifEchec = tentativeEnAttente.MotifEchec;
+
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        else if (derniereTentative == null &&
+                 paiement.StatutTransaction == StatutTransaction.EnAttente &&
+                 !string.IsNullOrWhiteSpace(
+                     paiement.ReferenceTransactionOperateur))
+        {
+            // Compatibilité avec les anciens paiements sans TentativePaiement.
+            var verification = await paiementProvider.VerifierAsync(
+                paiement.ReferenceTransactionOperateur,
+                cancellationToken);
+
+            if (!verification.Succes ||
+                string.IsNullOrWhiteSpace(verification.Statut))
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                {
+                    Message = "Impossible de vérifier l'ancienne transaction auprès de Fapshi."
+                });
+            }
+
+            var statutFapshi = verification.Statut.Trim().ToUpperInvariant();
+
+            if (statutFapshi == "SUCCESSFUL")
+            {
+                return Conflict(new
+                {
+                    Message = "Fapshi indique que l'ancien paiement a été effectué. Aucun nouvel essai n'est autorisé."
+                });
+            }
+
+            if (statutFapshi != "FAILED" &&
+                statutFapshi != "EXPIRED")
+            {
+                return Conflict(new
+                {
+                    Message = "L'ancienne transaction n'a pas encore un statut définitif.",
+                    StatutFapshi = verification.Statut
+                });
+            }
+
+            paiement.StatutTransaction = StatutTransaction.Echoue;
+            paiement.MotifEchec = $"Transaction Fapshi : {statutFapshi}.";
+
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        else if (derniereTentative != null &&
+                 derniereTentative.Statut != StatutTransaction.Echoue)
+        {
+            return Conflict(new
+            {
+                Message = "La dernière tentative n'est pas dans un état permettant un nouvel essai."
+            });
+        }
+
+        // 7. Vérifier les conditions financières actuelles.
+        var erreurFinanciere = ValiderConditionsFinancieres(
+            contrat,
+            paiement.TypePaiement);
+
+        if (erreurFinanciere != null)
+        {
+            return BadRequest(new
+            {
+                Message = erreurFinanciere
+            });
+        }
+
+        var montantDu = CalculerMontantDu(
+            contrat,
+            paiement.TypePaiement,
+            paiement.Montant);
+
+        var montantDejaConfirme =
+            await CalculerMontantDejaConfirmeAsync(
+                contrat.Id,
+                paiement.TypePaiement,
+                paiement.MoisLoyer,
+                cancellationToken);
+
+        var montantRestant = paiement.TypePaiement == TypePaiement.Autre
+            ? (decimal?)null
+            : montantDu - montantDejaConfirme;
+
+        if (montantRestant.HasValue &&
+            montantRestant.Value <= 0)
+        {
+            return Conflict(new
+            {
+                Message = "Ce montant exigible est déjà intégralement réglé.",
+                MontantDu = montantDu,
+                MontantDejaConfirme = montantDejaConfirme
+            });
+        }
+
+        if (montantRestant.HasValue &&
+            paiement.Montant > montantRestant.Value)
+        {
+            return Conflict(new
+            {
+                Message = "Le solde restant est maintenant inférieur au montant de ce paiement. Une nouvelle opération doit être créée pour le montant restant.",
+                MontantDu = montantDu,
+                MontantDejaConfirme = montantDejaConfirme,
+                MontantRestant = montantRestant.Value,
+                MontantPaiementInitial = paiement.Montant
+            });
+        }
+
+        // 8. Créer une nouvelle tentative sur le même paiement.
+        var maintenant = DateTime.UtcNow;
+
+        var nouvelleTentative = new TentativePaiement
+        {
+            Id = Guid.NewGuid(),
+            PaiementId = paiement.Id,
+
+            ReferenceExterne = Guid.NewGuid().ToString("N"),
+
+            ModePaiement = request.ModePaiement,
+            Telephone = request.Telephone.Trim(),
+
+            Statut = StatutTransaction.EnAttente,
+            DateInitiation = maintenant,
+            DateCreation = maintenant,
+            EstSupprime = false
+        };
+
+        _context.TentativesPaiement.Add(nouvelleTentative);
+
+        paiement.StatutTransaction = StatutTransaction.EnAttente;
+        paiement.MotifEchec = null;
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        {
+            // SQL Server : 2601 = index unique,
+            // 2627 = contrainte de clé unique.
+            if (ex.GetBaseException() is SqlException sqlException &&
+                (sqlException.Number == 2601 ||
+                 sqlException.Number == 2627))
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Une tentative active existe déjà pour le paiement {PaiementId}.",
+                    paiement.Id);
+
+                return Conflict(new
+                {
+                    Message = "Une autre tentative de paiement vient d'être lancée. Veuillez actualiser la page avant de réessayer."
+                });
+            }
+
+            throw;
+        }
+
+        // 9. Génération du jeton et de la description.
+        var jetonRetour = GenererJetonRetour(paiement.Id);
+
+        var description = ConstruireDescriptionPaiement(
+            paiement.TypePaiement,
+            paiement.MoisLoyer,
+            paiement.NumeroQuittance);
+
+        try
+        {
+            // 10. Initialisation de la nouvelle tentative auprès de Fapshi.
+            var resultat = await paiementProvider.InitierAsync(
+                new InitierPaiementContext(
+                    PaiementId: paiement.Id,
+                    ReferenceExterne: nouvelleTentative.ReferenceExterne,
+                    Montant: paiement.Montant,
+                    Telephone: nouvelleTentative.Telephone,
+                    EmailClient: contrat.Locataire.Email.Trim(),
+                    NomClient: (
+                        contrat.Locataire.Nom + " " +
+                        contrat.Locataire.Prenom).Trim(),
+                    ModePaiement: nouvelleTentative.ModePaiement,
+                    Description: description,
+                    JetonRetour: jetonRetour
+                ),
+                cancellationToken);
+
+            // 11. Gestion d'un échec d'initialisation.
+            if (!resultat.Succes)
+            {
+                nouvelleTentative.TransIdFapshi =
+                    resultat.TransIdFapshi;
+
+                if (string.IsNullOrWhiteSpace(
+                        resultat.TransIdFapshi))
+                {
+                    nouvelleTentative.Statut =
+                        StatutTransaction.Echoue;
+
+                    nouvelleTentative.MotifEchec =
+                        resultat.MessageErreur;
+
+                    paiement.StatutTransaction =
+                        StatutTransaction.Echoue;
+
+                    paiement.MotifEchec =
+                        resultat.MessageErreur;
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                return BadRequest(new
+                {
+                    Message = resultat.MessageErreur ??
+                        "Impossible d'initialiser la nouvelle tentative."
+                });
+            }
+
+            // 12. Enregistrement de la référence Fapshi.
+            nouvelleTentative.TransIdFapshi =
+                resultat.TransIdFapshi;
+
+            // Compatibilité avec les anciennes fonctionnalités.
+            paiement.ReferenceTransactionOperateur =
+                resultat.TransIdFapshi;
+
+            paiement.ModePaiement = request.ModePaiement;
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            // 13. Réponse à Angular.
+            var tentativeId = nouvelleTentative.Id;
+            var referenceExterne = nouvelleTentative.ReferenceExterne;
+            var transIdFapshi = nouvelleTentative.TransIdFapshi;
+
+            return Ok(new
+            {
+                Message = "Nouvelle tentative initialisée. Redirection vers Fapshi.",
+
+                PaiementId = paiement.Id,
+                TentativeId = tentativeId,
+
+                paiement.TypePaiement,
+                paiement.NumeroQuittance,
+                paiement.MoisLoyer,
+                paiement.Montant,
+                paiement.MontantDu,
+
+                MontantDejaConfirme = montantDejaConfirme,
+
+                MontantRestant = montantRestant.HasValue
+                    ? montantRestant.Value - paiement.Montant
+                    : (decimal?)null,
+
+                ModePaiement = nouvelleTentative.ModePaiement,
+                Telephone = nouvelleTentative.Telephone,
+
+                ReferenceExterne = referenceExterne,
+                TransIdFapshi = transIdFapshi,
+
+                UrlPaiement = resultat.UrlPaiement,
+
+                Statut = paiement.StatutTransaction.ToString()
+            });
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            // Ne pas déclarer la tentative échouée :
+            // Fapshi a éventuellement pu la créer.
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Résultat incertain lors de la reprise Fapshi. Paiement : {PaiementId}, tentative : {TentativeId}.",
+                paiement.Id,
+                nouvelleTentative.Id);
+
+            nouvelleTentative.MotifEchec =
+                "Résultat de l'initialisation incertain. Vérification Fapshi nécessaire.";
+
+            await _context.SaveChangesAsync(CancellationToken.None);
+
+            throw;
+        }
+    }
 
     // ============================================================
     // 10. GÉNÉRER UN JETON DE RETOUR
     // ============================================================
-
     private string GenererJetonRetour(Guid paiementId)
     {
         return _retourProtector.Protect(
@@ -1209,6 +2043,62 @@ public class PaiementsController : ControllerBase
     // ============================================================
     // 12. MARQUER UN PAIEMENT COMME ÉCHOUÉ
     // ============================================================
+
+
+    private async Task MarquerTentativeEchoueeAsync(
+        Guid tentativeId,
+        string motif,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
+
+        var tentative = await _context.TentativesPaiement
+            .FirstOrDefaultAsync(
+                t => t.Id == tentativeId &&
+                     !t.EstSupprime &&
+                     t.Statut == StatutTransaction.EnAttente,
+                cancellationToken);
+
+        if (tentative == null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return;
+        }
+
+        tentative.Statut = StatutTransaction.Echoue;
+        tentative.MotifEchec = motif;
+
+        var autreTentativeEnAttente =
+            await _context.TentativesPaiement.AnyAsync(
+                t => t.PaiementId == tentative.PaiementId &&
+                     t.Id != tentative.Id &&
+                     !t.EstSupprime &&
+                     t.Statut == StatutTransaction.EnAttente,
+                cancellationToken);
+
+        if (!autreTentativeEnAttente)
+        {
+            var paiement = await _context.Paiements
+                .FirstOrDefaultAsync(
+                    p => p.Id == tentative.PaiementId &&
+                         !p.EstSupprime &&
+                         p.StatutTransaction == StatutTransaction.EnAttente,
+                    cancellationToken);
+
+            if (paiement != null)
+            {
+                paiement.StatutTransaction = StatutTransaction.Echoue;
+                paiement.MotifEchec = motif;
+            }
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
 
     private async Task MarquerPaiementEchoueAsync(
         Guid paiementId,
@@ -1345,7 +2235,7 @@ public class PaiementsController : ControllerBase
 
     private static decimal CalculerMontantDu(
         Contrat contrat,
-        TypePaiement typePaiement,
+        TypePaiement? typePaiement,
         decimal montantAutre)
     {
         return typePaiement switch
@@ -1372,7 +2262,7 @@ public class PaiementsController : ControllerBase
 
     private static string? ValiderConditionsFinancieres(
         Contrat contrat,
-        TypePaiement typePaiement)
+        TypePaiement? typePaiement)
     {
         return typePaiement switch
         {
@@ -1427,7 +2317,6 @@ public class PaiementsController : ControllerBase
     // ============================================================
     // 18. CALCULER LE TOTAL DÉJÀ CONFIRMÉ
     // ============================================================
-
 
     private async Task<decimal> CalculerMontantDejaConfirmeAsync(
         Guid contratId,
@@ -1522,7 +2411,7 @@ public class PaiementsController : ControllerBase
     // ============================================================
 
     private static string ConstruireDescriptionPaiement(
-        TypePaiement typePaiement,
+        TypePaiement? typePaiement,
         DateTime? moisLoyer,
         string numeroQuittance)
     {

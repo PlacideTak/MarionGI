@@ -62,6 +62,7 @@ public class FapshiPaiementProvider : IPaiementProvider
     // INITIALISATION DU PAIEMENT
     // =============================================================
 
+
     public async Task<InitierPaiementResult> InitierAsync(
         InitierPaiementContext context,
         CancellationToken ct = default)
@@ -87,6 +88,15 @@ public class FapshiPaiementProvider : IPaiementProvider
                     "L'adresse email du client est obligatoire.");
             }
 
+            if (string.IsNullOrWhiteSpace(context.ReferenceExterne))
+            {
+                return new InitierPaiementResult(
+                    false,
+                    null,
+                    null,
+                    "La référence externe est obligatoire.");
+            }
+
             if (!Uri.TryCreate(
                     _options.RedirectUrl,
                     UriKind.Absolute,
@@ -99,15 +109,6 @@ public class FapshiPaiementProvider : IPaiementProvider
                     null,
                     "L'URL de redirection Fapshi est invalide.");
             }
-
-            // Référence unique MarionGI.
-            // Format compatible avec les contraintes Fapshi.
-
-            string reference = context.PaiementId.ToString("N");
-
-            // Transmission du choix initial du locataire.
-            // Ce choix est informatif : Fapshi ne garantit pas
-            // la présélection du canal sur sa page de paiement.
 
             string modeSelectionne = context.ModePaiement switch
             {
@@ -122,17 +123,16 @@ public class FapshiPaiementProvider : IPaiementProvider
                 $"Préférence initiale MarionGI : {modeSelectionne}. " +
                 "Le client peut choisir un autre moyen de paiement.";
 
-            // Données envoyées à Fapshi.
-
             var payload = new
             {
                 amount = (int)context.Montant,
                 email = context.EmailClient.Trim(),
                 redirectUrl =
-                $"{_options.RedirectUrl}" +
-                $"?paiementId={context.PaiementId}" +
-                $"&jeton={Uri.EscapeDataString(context.JetonRetour)}",
-                externalId = reference,
+                    $"{_options.RedirectUrl}" +
+                    $"?paiementId={context.PaiementId}" +
+                    $"&jeton={Uri.EscapeDataString(context.JetonRetour)}",
+                externalId = context.ReferenceExterne,
+                name = context.NomClient,
                 message
             };
 
@@ -205,8 +205,10 @@ public class FapshiPaiementProvider : IPaiementProvider
             }
 
             _logger.LogInformation(
-                "Paiement Fapshi initialisé. Référence MarionGI : {Reference}.",
-                reference);
+                "Tentative Fapshi initialisée. Paiement : {PaiementId}, référence externe : {Reference}, transaction : {TransId}.",
+                context.PaiementId,
+                context.ReferenceExterne,
+                transId);
 
             return new InitierPaiementResult(
                 true,
@@ -214,7 +216,8 @@ public class FapshiPaiementProvider : IPaiementProvider
                 paymentLink,
                 null);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (ct.IsCancellationRequested)
         {
             throw;
         }
@@ -243,6 +246,7 @@ public class FapshiPaiementProvider : IPaiementProvider
                 "La réponse du prestataire Fapshi est invalide.");
         }
     }
+
 
     // =============================================================
     // VÉRIFICATION DU PAIEMENT

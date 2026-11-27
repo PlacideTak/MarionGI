@@ -1089,7 +1089,8 @@
         optionLabel="label"
         optionValue="value"
         placeholder="Sélectionner le mois"
-        [disabled]="paiementEnCours"
+        [disabled]="paiementEnCours || soldeCalculEnCours"
+        (onChange)="onMoisLoyerChange($event.value)"
         styleClass="w-full"
         appendTo="body">
       </p-select>
@@ -1124,9 +1125,15 @@
 
     <!-- MONTANT -->
     <div class="paiement-amount-section">
+
       <label for="montantPaiement">
         Montant à payer *
       </label>
+
+      <div *ngIf="soldeCalculEnCours" class="paiement-info">
+        <i class="pi pi-spin pi-spinner"></i>
+        <span>Calcul du solde restant...</span>
+      </div>
 
       <p-inputNumber
         inputId="montantPaiement"
@@ -1137,57 +1144,62 @@
         [minFractionDigits]="0"
         [maxFractionDigits]="0"
         suffix=" FCFA"
-        [disabled]="paiementEnCours"
+        [disabled]="paiementEnCours || soldeCalculEnCours"
         styleClass="w-full"
         inputStyleClass="w-full">
       </p-inputNumber>
 
-      <small>
-        Paiement partiel autorisé dans la limite du solde restant.
+      <small *ngIf="!soldeCalculEnCours">
+        Le montant proposé correspond au solde restant.
+        Vous pouvez effectuer un versement partiel.
       </small>
+
     </div>
 
-<!-- MODE DE PAIEMENT -->
-<div *ngIf="canAccessPaiement" class="paiement-field">
-  <label for="modePaiement">Mode de paiement *</label>
 
-  <p-select
-    inputId="modePaiement"
-    [options]="modesPaiement"
-    [(ngModel)]="modePaiementSelectionne"
-    [ngModelOptions]="{ standalone: true }"
-    optionLabel="label"
-    optionValue="value"
-    placeholder="Sélectionner le mode"
-    [disabled]="paiementEnCours"
-    styleClass="w-full"
-    appendTo="body">
-  </p-select>
+  <!-- MODE DE PAIEMENT -->
+  <div *ngIf="canAccessPaiement" class="paiement-field">
+    <label for="modePaiement">Mode de paiement *</label>
 
-  <!-- Paiement électronique : redirection vers Fapshi -->
-  <div
-    *ngIf="
-      modePaiementSelectionne === ModePaiement.OrangeMoney ||
-      modePaiementSelectionne === ModePaiement.MtnMoney
-    "
-    class="paiement-info paiement-info--online">
-    <i class="pi pi-shield"></i>
-    <span>
-      Vous serez redirigé vers la page sécurisée de Fapshi
-      pour finaliser le paiement avec l'opérateur sélectionné.
-    </span>
+    <p-select
+      inputId="modePaiement"
+      [options]="modesPaiement"
+      [(ngModel)]="modePaiementSelectionne"
+      (onChange)="onModePaiementChange($event.value)"
+      [ngModelOptions]="{ standalone: true }"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Sélectionner le mode"
+      [disabled]="paiementEnCours"
+      styleClass="w-full"
+      appendTo="body">
+    </p-select>
+
+    <!-- Paiement électronique : redirection vers Fapshi -->
+    <div
+      *ngIf="
+        modePaiementSelectionne === ModePaiement.OrangeMoney ||
+        modePaiementSelectionne === ModePaiement.MtnMoney
+      "
+      class="paiement-info paiement-info--online">
+      <i class="pi pi-shield"></i>
+      <span>
+        Vous serez redirigé vers la page sécurisée de Fapshi
+        pour finaliser le paiement avec l'opérateur sélectionné.
+      </span>
+    </div>
+
+    <!-- Paiement manuel : administrateur uniquement -->
+    <div
+      *ngIf="modePaiementSelectionne === ModePaiement.Especes && canPayCash"
+      class="paiement-info">
+      <i class="pi pi-info-circle"></i>
+      <span>
+        Le paiement en espèces sera enregistré immédiatement par l'administrateur.
+      </span>
+    </div>
   </div>
 
-  <!-- Paiement manuel : administrateur uniquement -->
-  <div
-    *ngIf="modePaiementSelectionne === ModePaiement.Especes && canPayCash"
-    class="paiement-info">
-    <i class="pi pi-info-circle"></i>
-    <span>
-      Le paiement en espèces sera enregistré immédiatement par l'administrateur.
-    </span>
-  </div>
-</div>
 
 <!-- TÉLÉPHONE POUR LE PAIEMENT ÉLECTRONIQUE -->
 <div

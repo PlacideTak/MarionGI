@@ -150,6 +150,7 @@ export interface UserPayload {
   prenom: string;
   email: string;
   role: string;
+  telephone?: string;
   societeId?: string;
 }
 

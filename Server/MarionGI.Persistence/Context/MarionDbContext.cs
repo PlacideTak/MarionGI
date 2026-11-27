@@ -35,6 +35,7 @@ public class MarionDbContext : DbContext
     public DbSet<TicketPhoto> TicketsPhotos => Set<TicketPhoto>();
     public DbSet<Prestataire> Prestataires => Set<Prestataire>();
 
+    public DbSet<TentativePaiement> TentativesPaiement => Set<TentativePaiement>();
     // Fiscalité
 
     public DbSet<DossierFiscal> DossiersFiscaux =>
@@ -1337,6 +1338,49 @@ public class MarionDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        // ========================================================
+        // 3.23. TENTATIVE PAIEMENT
+        // ========================================================
+
+        modelBuilder.Entity<TentativePaiement>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+
+            entity.HasOne(t => t.Paiement)
+                .WithMany(p => p.Tentatives)
+                .HasForeignKey(t => t.PaiementId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(t => t.ReferenceExterne)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.Property(t => t.TransIdFapshi)
+                .HasMaxLength(150);
+
+            entity.Property(t => t.MotifEchec)
+                .HasMaxLength(500);
+
+            entity.HasIndex(t => t.ReferenceExterne)
+                .IsUnique();
+
+            entity.Property(t => t.Telephone)
+                .IsRequired()
+                .HasMaxLength(30);
+
+            entity.Property(t => t.ModePaiement)
+                .IsRequired();
+
+            entity.HasIndex(t => t.TransIdFapshi)
+                .IsUnique()
+                .HasFilter("[TransIdFapshi] IS NOT NULL");
+
+            // Un seul essai actif (EnAttente) par paiement.
+            entity.HasIndex(t => t.PaiementId)
+                .IsUnique()
+                .HasDatabaseName("IX_TentativesPaiement_PaiementId_EnAttente")
+                .HasFilter("[EstSupprime] = 0 AND [Statut] = 1");
+        });
 
         // ========================================================
         // 4. COMPORTEMENT GLOBAL DES CLES ETRANGERES

@@ -3,10 +3,13 @@ using MarionGI.Api.Middlewares;
 using MarionGI.Api.PaiementProvider;
 using MarionGI.Application;
 using MarionGI.Application.Interfaces;
+using MarionGI.Application.Interfaces.Rapports;
 using MarionGI.Application.Services;
 using MarionGI.Infrastructure.Identity;
 using MarionGI.Infrastructure.Pdf;
+using MarionGI.Infrastructure.Repositories.Rapports;
 using MarionGI.Infrastructure.Services;
+using MarionGI.Infrastructure.Services.Rapports;
 using MarionGI.Infrastructure.Sms;
 using MarionGI.Persistence.Context;
 using MarionGI.Persistence.Repositories;
@@ -47,13 +50,12 @@ builder.Services.AddScoped<ICalculFiscalRepository, CalculFiscalRepository>();
 builder.Services.AddScoped<ICalculFiscalService, CalculFiscalService>();
 builder.Services.AddScoped<IDossierFiscalRepository, DossierFiscalRepository>();
 builder.Services.AddScoped<IDossierFiscalService, DossierFiscalService>();
-builder.Services.AddScoped<
-    IDeclarationFiscaleRepository,
-    DeclarationFiscaleRepository>();
-
-builder.Services.AddScoped<
-    IDeclarationFiscaleVerificationService,
-    DeclarationFiscaleVerificationService>();
+builder.Services.AddScoped<IDeclarationFiscaleRepository,  DeclarationFiscaleRepository>();
+builder.Services.AddScoped<IRapportRentabiliteService, RapportRentabiliteService>();
+builder.Services.AddScoped<IRapportRentabiliteRepository, RapportRentabiliteRepository>();
+builder.Services.AddScoped<IRapportEtatLocatifService, RapportEtatLocatifService>();
+builder.Services.AddScoped<IRapportEtatLocatifRepository, RapportEtatLocatifRepository>();
+builder.Services.AddScoped<IDeclarationFiscaleVerificationService,  DeclarationFiscaleVerificationService>();
 // 🎯 AJOUT: Service métier pour les Contrats
 //builder.Services.AddScoped<IContratService, ContratService>();
 

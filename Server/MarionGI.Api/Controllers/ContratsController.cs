@@ -476,9 +476,20 @@ public class ContratsController : ControllerBase
             NettoyerTexte(request.CheminDocumentContrat);
         contrat.Observations = NettoyerTexte(request.Observations);
 
+        var ancienStatutContrat = contrat.Statut;
+
         contrat.Statut = request.Statut;
 
-        SynchroniserStatutUnite(contrat);
+        // Enregistrer la date effective de résiliation.
+        if (ancienStatutContrat != StatutContrat.Resilie &&
+            request.Statut == StatutContrat.Resilie)
+        {
+            contrat.DateResiliation = DateTime.UtcNow;
+        }
+
+        await SynchroniserStatutUniteAsync(
+            contrat,
+            cancellationToken);
 
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -547,18 +558,28 @@ public class ContratsController : ControllerBase
 
         if (contrat.Statut == StatutContrat.Actif)
         {
-            var autreContratActif = await _context.Contrats.AnyAsync(c =>
-                c.Id != contrat.Id &&
-                !c.EstSupprime &&
-                c.UniteLocativeId == contrat.UniteLocativeId &&
-                c.Statut == StatutContrat.Actif,
-                cancellationToken);
+            var autreContratActif = await _context.Contrats
+                .AsNoTracking()
+                .AnyAsync(c =>
+                    c.Id != contrat.Id &&
+                    !c.EstSupprime &&
+                    c.UniteLocativeId == contrat.UniteLocativeId &&
+                    c.Statut == StatutContrat.Actif,
+                    cancellationToken);
+
+            var ancienStatut = contrat.UniteLocative.Statut;
 
             if (!autreContratActif &&
-                contrat.UniteLocative.Statut == StatutDisponibilite.Loue)
+                ancienStatut == StatutDisponibilite.Loue)
             {
                 contrat.UniteLocative.Statut =
                     StatutDisponibilite.Disponible;
+
+                AjouterHistoriqueStatutUnite(
+                    contrat.UniteLocative,
+                    ancienStatut,
+                    StatutDisponibilite.Disponible,
+                    $"Libération de l'unité après suppression logique du contrat {contrat.Reference}.");
             }
         }
 
@@ -601,40 +622,52 @@ public class ContratsController : ControllerBase
     // SYNCHRONISATION DU STATUT DE L'UNITÉ
     // =========================================================
 
-    private void SynchroniserStatutUnite(Contrat contrat)
+    private async Task SynchroniserStatutUniteAsync(
+      Contrat contrat,
+      CancellationToken cancellationToken)
     {
+        var unite = contrat.UniteLocative;
+        var ancienStatut = unite.Statut;
+
+        StatutDisponibilite? nouveauStatut = null;
+
         if (contrat.Statut == StatutContrat.Actif)
         {
-            contrat.UniteLocative.Statut = StatutDisponibilite.Loue;
-            return;
+            nouveauStatut = StatutDisponibilite.Loue;
         }
-
-        var statutSignifieFin =
+        else if (
             contrat.Statut == StatutContrat.Resilie ||
-            contrat.Statut == StatutContrat.Expire ||
-            contrat.Statut == StatutContrat.EnAttente;
-
-        if (!statutSignifieFin)
-            return;
-
-        // Ne jamais remplacer EnTravaux ou Réservé par Disponible.
-        // Ne libérer l'unité que si elle est actuellement marquée Loué.
-        if (contrat.UniteLocative.Statut != StatutDisponibilite.Loue)
-            return;
-
-        var autreContratActif = _context.Contrats.Local.Any(c =>
-            c.Id != contrat.Id &&
-            !c.EstSupprime &&
-            c.UniteLocativeId == contrat.UniteLocativeId &&
-            c.Statut == StatutContrat.Actif);
-
-        if (!autreContratActif)
+            contrat.Statut == StatutContrat.Expire)
         {
-            // La vérification locale ne couvre que les entités suivies.
-            // Une vérification en base est effectuée dans Modifier avant
-            // de libérer l'unité, pour tenir compte des autres contrats.
-            contrat.UniteLocative.Statut = StatutDisponibilite.Disponible;
+            var autreContratActif = await _context.Contrats
+                .AsNoTracking()
+                .AnyAsync(c =>
+                    c.Id != contrat.Id &&
+                    !c.EstSupprime &&
+                    c.UniteLocativeId == unite.Id &&
+                    c.Statut == StatutContrat.Actif,
+                    cancellationToken);
+
+            if (!autreContratActif &&
+                ancienStatut == StatutDisponibilite.Loue)
+            {
+                nouveauStatut = StatutDisponibilite.Disponible;
+            }
         }
+
+        if (!nouveauStatut.HasValue ||
+            ancienStatut == nouveauStatut.Value)
+        {
+            return;
+        }
+
+        unite.Statut = nouveauStatut.Value;
+
+        AjouterHistoriqueStatutUnite(
+            unite,
+            ancienStatut,
+            nouveauStatut.Value,
+            $"Changement automatique consécutif au statut {contrat.Statut} du contrat {contrat.Reference}.");
     }
 
     // =========================================================
@@ -664,6 +697,30 @@ public class ContratsController : ControllerBase
 
             _ => false
         };
+    }
+
+
+    private void AjouterHistoriqueStatutUnite(
+    UniteLocative unite,
+    StatutDisponibilite ancienStatut,
+    StatutDisponibilite nouveauStatut,
+    string observations)
+    {
+        var maintenant = DateTime.UtcNow;
+
+        _context.HistoriquesStatutsUnitesLocatives.Add(
+            new HistoriqueStatutUniteLocative
+            {
+                Id = Guid.NewGuid(),
+                UniteLocativeId = unite.Id,
+                AncienStatut = ancienStatut,
+                NouveauStatut = nouveauStatut,
+                DateChangement = maintenant,
+                EstEtatInitial = false,
+                Observations = observations,
+                DateCreation = maintenant,
+                EstSupprime = false
+            });
     }
 
     // =========================================================

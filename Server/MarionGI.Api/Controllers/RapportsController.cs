@@ -1,6 +1,6 @@
 ﻿using MarionGI.Application.Dtos;
+using MarionGI.Application.Interfaces.Rapports;
 using MarionGI.Domain.Enums;
-using MarionGI.Infrastructure.Pdf;
 using MarionGI.Persistence.Context;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

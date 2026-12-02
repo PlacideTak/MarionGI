@@ -3,9 +3,9 @@ $line: #e2e8f0;
 $text: #334155;
 $bg-soft: #f8f9fa;
 
-// ==========================================
-// CONTENEUR
-// ==========================================
+// ============================================================
+// CONTENEUR PRINCIPAL
+// ============================================================
 
 .rapports-container {
   padding: 1.5rem;
@@ -21,11 +21,16 @@ $bg-soft: #f8f9fa;
   }
 }
 
-// Boutons de sélection : grille qui s'adapte toute seule
-// (4 par ligne sur grand écran, 2 sur tablette, 1 sur mobile)
+// ============================================================
+// BOUTONS DE SÉLECTION
+// ============================================================
+
 .grid-rapports-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(220px, 100%), 1fr)
+  );
   gap: 1rem;
   margin-bottom: 2rem;
 
@@ -35,17 +40,17 @@ $bg-soft: #f8f9fa;
   }
 }
 
-// ==========================================
+// ============================================================
 // ZONE DU RAPPORT
-// ==========================================
+// ============================================================
 
 .rapport-result-section {
+  min-width: 0;
+  padding: 1.5rem;
   background: #ffffff;
   border: 1px solid $border;
-  border-radius: 6px;
-  padding: 1.5rem;
+  border-radius: 10px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-  min-width: 0;
 
   .rapport-header-action {
     display: flex;
@@ -61,11 +66,11 @@ $bg-soft: #f8f9fa;
   }
 
   .groupe-card {
-    margin-bottom: 1.5rem;
-    background: $bg-soft;
-    padding: 1rem;
-    border-radius: 4px;
     min-width: 0;
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    background: $bg-soft;
+    border-radius: 8px;
 
     h4 {
       margin: 0 0 0.75rem;
@@ -73,6 +78,15 @@ $bg-soft: #f8f9fa;
       line-height: 1.4;
     }
   }
+}
+
+.groupe-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
 }
 
 .nowrap {
@@ -83,14 +97,65 @@ $bg-soft: #f8f9fa;
   display: none;
 }
 
-// ==========================================
-// TABLEAUX (écran uniquement)
-// ==========================================
+.empty-report {
+  padding: 1.5rem;
+  margin-top: 1rem;
+  text-align: center;
+  color: #64748b;
+  background: #f8fafc;
+  border: 1px dashed $line;
+  border-radius: 8px;
+}
+
+// ============================================================
+// SYNTHÈSES DES RAPPORTS
+// ============================================================
+
+.rapport-summary {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(180px, 1fr)
+  );
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 1rem;
+  background: #f8fafc;
+  border: 1px solid $line;
+  border-radius: 10px;
+}
+
+.summary-label {
+  color: #64748b;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.summary-value,
+.summary-item strong {
+  color: #334155;
+  font-size: 1.15rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+// ============================================================
+// TABLEAUX
+// ============================================================
 
 :host ::ng-deep .p-datatable {
+
   .p-datatable-table-container,
   .p-datatable-wrapper {
-    overflow-x: auto; // défilement de secours
+    overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }
 
@@ -101,11 +166,9 @@ $bg-soft: #f8f9fa;
   }
 }
 
-// ==========================================
+// ============================================================
 // MODALE DE PARAMÈTRES
-// (styles fusionnés : le bloc était dupliqué ; les !important ne sont
-//  plus nécessaires car ces éléments appartiennent au template)
-// ==========================================
+// ============================================================
 
 .param-form {
   display: flex;
@@ -131,8 +194,8 @@ $bg-soft: #f8f9fa;
   height: 42px;
   box-sizing: border-box;
   padding: 0 0.75rem;
-  border-radius: 7px;
   border: 1px solid #cbd5e1;
+  border-radius: 7px;
   font-size: 0.95rem;
   background-color: #f8fafc;
   color: #1f2937;
@@ -167,11 +230,632 @@ select.unified-input-select {
   }
 }
 
-// ==========================================
-// TABLETTE (≤ 768px) — écran uniquement
-// ==========================================
+// ============================================================
+// RAPPORT DE RENTABILITÉ
+// ============================================================
+
+.rentabilite-periode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+  background: #f8fafc;
+  border: 1px solid $line;
+  border-radius: 8px;
+
+  span {
+    color: #64748b;
+  }
+
+  strong {
+    color: #334155;
+    font-weight: 700;
+  }
+}
+
+.rentabilite-synthese {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(190px, 1fr)
+  );
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.rentabilite-indicateur {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem;
+  background: #f8fafc;
+  border: 1px solid $line;
+  border-radius: 10px;
+
+  span {
+    color: #64748b;
+    font-size: 0.875rem;
+  }
+
+  strong {
+    color: #334155;
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+  }
+
+  &.resultat {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+
+    strong {
+      color: #047857;
+    }
+  }
+}
+
+.rentabilite-encaissements {
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid $line;
+  border-radius: 10px;
+
+  h4 {
+    margin: 0 0 1rem;
+  }
+}
+
+.rentabilite-detail {
+  margin-top: 1.5rem;
+
+  > h3 {
+    margin: 0 0 1rem;
+  }
+}
+
+.rentabilite-bien-card {
+  min-width: 0;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+  background: #ffffff;
+  border: 1px solid $border;
+  border-radius: 10px;
+  break-inside: avoid;
+}
+
+.rentabilite-bien-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid $line;
+
+  h3,
+  h4 {
+    margin: 0 0 0.35rem;
+  }
+
+  span {
+    color: #64748b;
+    font-size: 0.875rem;
+  }
+
+  > strong {
+    color: #047857;
+    font-size: 1.2rem;
+    text-align: right;
+  }
+}
+
+.rentabilite-reference {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+
+  span {
+    color: #64748b;
+    font-size: 0.875rem;
+  }
+}
+
+.rentabilite-bien-grid,
+.rentabilite-valeurs {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(180px, 1fr)
+  );
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.rentabilite-bien-grid > div {
+  min-width: 0;
+}
+
+.rentabilite-valeurs {
+  padding: 1rem;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+
+.rentabilite-occupation,
+.rentabilite-valeurs,
+.rentabilite-ventilation {
+  margin-top: 1.25rem;
+
+  h5 {
+    margin: 0 0 0.85rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+}
+
+.rentabilite-ventilation {
+  margin-top: 1.25rem;
+}
+
+.rentabilite-resultats-bien {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 230px;
+}
+
+.resultat-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.7rem 0.85rem;
+  background: #f8fafc;
+  border: 1px solid $line;
+  border-radius: 8px;
+
+  span {
+    color: #64748b;
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+
+  strong {
+    font-size: 1.05rem;
+    overflow-wrap: anywhere;
+  }
+
+  &.tresorerie strong {
+    color: #047857;
+  }
+
+  &.engage strong {
+    color: #1d4ed8;
+  }
+}
+
+.rentabilite-resultat-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 1.25rem;
+  background: #ffffff;
+  border: 1px solid $line;
+  border-radius: 12px;
+
+  .resultat-label {
+    color: #475569;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  strong {
+    font-size: clamp(1.25rem, 2vw, 1.8rem);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    color: #64748b;
+    line-height: 1.5;
+  }
+
+  &.tresorerie {
+    border-left: 4px solid #059669;
+
+    strong {
+      color: #047857;
+    }
+  }
+
+  &.engage {
+    border-left: 4px solid #2563eb;
+
+    strong {
+      color: #1d4ed8;
+    }
+  }
+}
+
+// ============================================================
+// SYNTHÈSE DU RAPPORT D'ÉTAT LOCATIF
+// ============================================================
+
+.etat-locatif-synthese {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  min-width: 0;
+  padding: 1.25rem;
+  margin: 1.5rem 0 2rem;
+  box-sizing: border-box;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+}
+
+// DATE DE RÉFÉRENCE
+
+.etat-locatif-date {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: #ffffff;
+  border: 1px solid $line;
+  border-radius: 12px;
+}
+
+.etat-locatif-date-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 10px;
+  font-size: 1.25rem;
+}
+
+.etat-locatif-date-contenu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  strong {
+    color: #1e293b;
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+}
+
+.etat-locatif-label {
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+// INDICATEURS PRINCIPAUX
+
+.etat-locatif-indicateurs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  width: 100%;
+}
+
+.etat-indicateur-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1.25rem;
+  background: #ffffff;
+  border: 1px solid $line;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+.etat-indicateur-contenu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+
+  span {
+    color: #64748b;
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+
+  strong {
+    color: #1e293b;
+    font-size: 1.5rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+}
+
+.etat-indicateur-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  color: #475569;
+  background: #f1f5f9;
+  border-radius: 12px;
+  font-size: 1.25rem;
+
+  &.loue {
+    color: #16a34a;
+    background: #dcfce7;
+  }
+
+  &.occupation {
+    color: #2563eb;
+    background: #dbeafe;
+  }
+}
+
+// SECTIONS DE LA SYNTHÈSE
+
+.etat-locatif-section {
+  min-width: 0;
+  padding: 1.25rem;
+  background: #ffffff;
+  border: 1px solid $line;
+  border-radius: 12px;
+
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin: 0 0 1.25rem;
+    color: #1e293b;
+    font-size: 1.05rem;
+    font-weight: 700;
+
+    i {
+      color: #2563eb;
+    }
+  }
+}
+
+// RÉPARTITION DES UNITÉS
+
+.etat-repartition-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.etat-repartition-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.9rem;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+
+  span:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.9rem;
+  }
+
+  strong {
+    font-size: 1.15rem;
+  }
+}
+
+.etat-repartition-dot {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+
+  &.loue {
+    background: #16a34a;
+  }
+
+  &.disponible {
+    background: #2563eb;
+  }
+
+  &.reserve {
+    background: #d97706;
+  }
+
+  &.travaux {
+    background: #64748b;
+  }
+}
+
+// ANOMALIES
+
+.etat-anomalies {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  color: #9a3412;
+  background: #fff7ed;
+  border: 1px solid #f5c26b;
+  border-radius: 10px;
+
+  .etat-anomalies-icon {
+    flex: 0 0 auto;
+    font-size: 1.5rem;
+  }
+
+  .etat-anomalies-contenu {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 1;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  span {
+    font-weight: 600;
+  }
+
+  strong {
+    font-size: 1.35rem;
+  }
+
+  &.aucune-anomalie {
+    color: #166534;
+    background: #f0fdf4;
+    border-color: #86efac;
+  }
+}
+
+// SITUATION FINANCIÈRE
+
+.etat-finances-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.etat-finance-card {
+  min-width: 0;
+  padding: 1.25rem;
+  background: #f8fafc;
+  border: 1px solid $line;
+  border-radius: 10px;
+
+  &.contractuel {
+    border-top: 4px solid #16a34a;
+  }
+
+  &.potentiel {
+    border-top: 4px solid #2563eb;
+  }
+}
+
+.etat-finance-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+
+  h5 {
+    margin: 0.3rem 0 0;
+    color: #1e293b;
+    font-size: 1.05rem;
+  }
+
+  > i {
+    color: #2563eb;
+    font-size: 1.4rem;
+  }
+}
+
+.etat-finance-sous-titre {
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.etat-finance-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid $line;
+
+  span {
+    color: #64748b;
+    font-size: 0.9rem;
+  }
+
+  strong {
+    color: #334155;
+    text-align: right;
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.etat-finance-total {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 1rem;
+
+  span {
+    color: #64748b;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  strong {
+    color: #1e293b;
+    font-size: 1.35rem;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+}
+
+// ============================================================
+// STATUTS ET BADGES
+// ============================================================
+
+.badge-retard {
+  display: inline-block;
+  padding: 0.3rem 0.6rem;
+  color: #b91c1c;
+  background: #fee2e2;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.statut-loue {
+  color: #047857;
+  font-weight: 700;
+}
+
+.statut-anomalie {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+// ============================================================
+// TABLETTES
+// ============================================================
+
+@media screen and (max-width: 992px) {
+
+  .etat-locatif-indicateurs,
+  .etat-repartition-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+}
+
+// ============================================================
+// TABLETTES ET MOBILES
+// ============================================================
 
 @media screen and (max-width: 768px) {
+
   .rapports-container {
     padding: 1rem;
   }
@@ -188,15 +872,24 @@ select.unified-input-select {
       padding: 0.6rem 0.75rem;
     }
   }
+
+  .rentabilite-bien-header {
+    flex-direction: column;
+  }
+
+  .rentabilite-resultats-bien {
+    width: 100%;
+    min-width: 0;
+  }
+
 }
 
-// ==========================================
-// MOBILE (≤ 600px) : tableaux -> cartes
-// "screen" est indispensable : sans lui, ces règles s'appliqueraient
-// aussi à l'impression et casseraient la mise en page du PDF.
-// ==========================================
+// ============================================================
+// MOBILE
+// ============================================================
 
 @media screen and (max-width: 600px) {
+
   .rapports-container {
     padding: 0.5rem;
 
@@ -236,7 +929,10 @@ select.unified-input-select {
     }
   }
 
+  // TABLEAUX RESPONSIVE STACK
+
   :host ::ng-deep .table-responsive-stack {
+
     .p-datatable-table-container,
     .p-datatable-wrapper {
       overflow-x: visible;
@@ -246,21 +942,20 @@ select.unified-input-select {
     .p-datatable-tbody {
       display: block;
       width: 100%;
-      min-width: 0 !important; // annule [tableStyle] min-width inline éventuel
+      min-width: 0 !important;
     }
 
-    // En-tête masqué : libellés fournis par data-label
     .p-datatable-thead {
       display: none;
     }
 
     .p-datatable-tbody > tr {
       display: block;
-      background: #fff;
-      border: 1px solid $line;
-      border-radius: 10px;
       margin-bottom: 0.75rem;
       padding: 0.25rem 0;
+      background: #ffffff;
+      border: 1px solid $line;
+      border-radius: 10px;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
     }
 
@@ -280,9 +975,9 @@ select.unified-input-select {
       &::before {
         content: attr(data-label);
         flex: 0 0 40%;
-        font-weight: 600;
-        font-size: 0.8rem;
         color: $text;
+        font-size: 0.8rem;
+        font-weight: 600;
         text-align: left;
       }
 
@@ -301,7 +996,8 @@ select.unified-input-select {
     }
   }
 
-  // Modale : champs à 16px (évite le zoom automatique d'iOS)
+  // FORMULAIRE
+
   .unified-input-select {
     font-size: 1rem;
   }
@@ -314,23 +1010,116 @@ select.unified-input-select {
       justify-content: center;
     }
   }
+
+  // RENTABILITÉ
+
+  .rentabilite-synthese {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .rentabilite-indicateur {
+    padding: 0.75rem;
+
+    strong {
+      font-size: 1rem;
+    }
+  }
+
+  .rentabilite-bien-card {
+    padding: 0.85rem;
+  }
+
+  .rentabilite-bien-header {
+    flex-direction: column;
+
+    > strong {
+      text-align: left;
+    }
+  }
+
+  .rentabilite-detail {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.25rem;
+
+    strong {
+      text-align: left;
+    }
+  }
+
+  // ÉTAT LOCATIF
+
+  .etat-locatif-synthese {
+    gap: 1rem;
+    padding: 0.75rem;
+  }
+
+  .etat-locatif-indicateurs,
+  .etat-repartition-grid,
+  .etat-finances-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .etat-indicateur-card {
+    padding: 1rem;
+  }
+
+  .etat-locatif-section {
+    padding: 1rem;
+  }
+
+  .etat-repartition-item {
+    padding: 0.75rem;
+  }
+
+  .etat-finance-card {
+    padding: 1rem;
+  }
+
+  .etat-finance-total strong {
+    font-size: 1.2rem;
+  }
+
+  .etat-anomalies {
+    align-items: flex-start;
+
+    .etat-anomalies-contenu {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+  }
+
 }
 
+// ============================================================
+// PETITS ÉCRANS
+// ============================================================
+
 @media screen and (max-width: 400px) {
-  :host ::ng-deep .table-responsive-stack .p-datatable-tbody > tr > td {
+
+  :host ::ng-deep .table-responsive-stack
+    .p-datatable-tbody > tr > td {
     padding: 0.4rem 0.75rem;
 
     &::before {
       flex-basis: 35%;
     }
   }
+
+  .etat-indicateur-contenu strong {
+    font-size: 1.25rem;
+  }
+
 }
 
-// ==========================================
-// IMPRESSION (PDF via window.print)
-// ==========================================
+// ============================================================
+// IMPRESSION
+// ============================================================
 
 @media print {
+
   .noprint,
   .grid-rapports-actions,
   header,
@@ -339,13 +1128,13 @@ select.unified-input-select {
   }
 
   :host ::ng-deep {
+
     .p-dialog,
     .p-dialog-mask,
     .p-toast {
       display: none !important;
     }
 
-    // Pas de défilement ni de pagination sur papier
     .p-datatable-table-container,
     .p-datatable-wrapper {
       overflow: visible !important;
@@ -354,12 +1143,13 @@ select.unified-input-select {
     .p-paginator {
       display: none !important;
     }
+
   }
 
   .print-only-header {
     display: block;
-    text-align: center;
     margin-bottom: 20px;
+    text-align: center;
   }
 
   .rapports-container {
@@ -367,8 +1157,36 @@ select.unified-input-select {
   }
 
   .rapport-result-section {
+    padding: 0;
     border: none;
     box-shadow: none;
-    padding: 0;
   }
+
+  .rentabilite-bien-card {
+    border: 1px solid #ccc;
+    break-inside: avoid;
+  }
+
+  .rentabilite-indicateur,
+  .rentabilite-valeurs,
+  .etat-locatif-synthese,
+  .etat-locatif-section,
+  .etat-finance-card {
+    background: #ffffff !important;
+    print-color-adjust: exact;
+  }
+
+  .etat-locatif-synthese,
+  .etat-locatif-section,
+  .etat-finance-card,
+  .etat-indicateur-card {
+    break-inside: avoid;
+  }
+
+  .rentabilite-resultat-card,
+  .resultat-mini {
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+
 }

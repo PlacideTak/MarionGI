@@ -2156,3 +2156,4 @@ export enum StatutVerificationDeclarationFiscale {
   Validee = 5,
   Rejetee = 6
 }
+

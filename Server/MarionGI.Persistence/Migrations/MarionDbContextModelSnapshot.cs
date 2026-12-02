@@ -261,6 +261,9 @@ namespace MarionGI.Persistence.Migrations
                     b.Property<DateTime?>("DateProchaineRevisionLoyer")
                         .HasColumnType("datetime");
 
+                    b.Property<DateTime?>("DateResiliation")
+                        .HasColumnType("datetime");
+
                     b.Property<DateTime?>("DateSignature")
                         .HasColumnType("datetime");
 
@@ -637,6 +640,47 @@ namespace MarionGI.Persistence.Migrations
                         .HasFilter("[EstSupprime] = 0");
 
                     b.ToTable("DossiersFiscaux", (string)null);
+                });
+
+            modelBuilder.Entity("MarionGI.Domain.Entities.HistoriqueStatutUniteLocative", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("AncienStatut")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("DateChangement")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateSuppression")
+                        .HasColumnType("datetime");
+
+                    b.Property<bool>("EstEtatInitial")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("NouveauStatut")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observations")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("UniteLocativeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UniteLocativeId", "DateChangement");
+
+                    b.ToTable("HistoriquesStatutsUnitesLocatives");
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.JournalAudit", b =>
@@ -2014,6 +2058,17 @@ namespace MarionGI.Persistence.Migrations
                     b.Navigation("Societe");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.HistoriqueStatutUniteLocative", b =>
+                {
+                    b.HasOne("MarionGI.Domain.Entities.UniteLocative", "UniteLocative")
+                        .WithMany("HistoriquesStatuts")
+                        .HasForeignKey("UniteLocativeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("UniteLocative");
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.Notification", b =>
                 {
                     b.HasOne("MarionGI.Domain.Entities.Utilisateur", "Utilisateur")
@@ -2274,6 +2329,8 @@ namespace MarionGI.Persistence.Migrations
                     b.Navigation("Contrats");
 
                     b.Navigation("DemandesVisite");
+
+                    b.Navigation("HistoriquesStatuts");
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.Utilisateur", b =>

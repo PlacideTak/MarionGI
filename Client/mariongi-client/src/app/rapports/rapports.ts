@@ -38,7 +38,6 @@ import {
   RoleUtilisateur
 } from '../models/gestimmo.models';
 
-
 // ============================================================
 // COMPOSANT
 // ============================================================
@@ -73,9 +72,11 @@ export class Rapports implements OnInit {
   // SERVICES
   // ==========================================================
 
-  private readonly rapportsService = inject(RapportsService);
+  private readonly rapportsService =
+    inject(RapportsService);
 
-  private readonly messageService = inject(MessageService);
+  private readonly messageService =
+    inject(MessageService);
 
   private readonly utilisateurService =
     inject(UtilisateursService);
@@ -83,6 +84,7 @@ export class Rapports implements OnInit {
   private readonly cdr =
     inject(ChangeDetectorRef);
 
+  paramDateRapport?: string;
 
   // ==========================================================
   // ÉTAT
@@ -90,43 +92,21 @@ export class Rapports implements OnInit {
 
   readonly isLoading = signal<boolean>(false);
 
-  /**
-   * Titre affiché au-dessus du rapport.
-   */
   rapportActifTitre = '';
 
   /**
-   * Type du rapport actuellement affiché.
-   *
-   * Exemples :
-   * - encaissements
-   * - historique-locataire
-   * - contrats
-   * - impayes
-   */
+ * Types :
+ * - encaissements
+ * - historique-locataire
+ * - contrats
+ * - impayes
+ * - rentabilite
+ * - etat-locatif
+ */
   typeRapportActif = '';
 
-
-  /**
-   * Données effectivement utilisées par les tableaux.
-   */
   donneesRapport: any[] = [];
 
-
-  /**
-   * Données complètes retournées par l'API.
-   *
-   * Utilisées notamment pour l'export PDF.
-   *
-   * Exemple :
-   *
-   * historique-locataire :
-   * {
-   *   locataire: {...},
-   *   totalVersements: ...,
-   *   historique: [...]
-   * }
-   */
   donneesBrutesGlobales: any = null;
 
 
@@ -164,13 +144,6 @@ export class Rapports implements OnInit {
   // ==========================================================
 
   ngOnInit(): void {
-
-    /**
-     * Les locataires sont chargés dès l'ouverture
-     * de la page afin qu'ils soient disponibles
-     * lorsque l'utilisateur sélectionne le rapport
-     * "Historique locataire".
-     */
     this.chargerLocataires();
   }
 
@@ -238,15 +211,11 @@ export class Rapports implements OnInit {
     }
 
     const recherche =
-      this.filtreLocataire
-        .trim()
-        .toLowerCase();
+      this.filtreLocataire.trim().toLowerCase();
 
     return this.locataires.filter(
       loc =>
-        loc.label
-          .toLowerCase()
-          .includes(recherche)
+        loc.label.toLowerCase().includes(recherche)
     );
   }
 
@@ -257,10 +226,6 @@ export class Rapports implements OnInit {
 
   executerRapport(type: string): void {
 
-    // --------------------------------------------------------
-    // Réinitialisation
-    // --------------------------------------------------------
-
     this.typeRapportActif = type;
 
     this.rapportActifTitre = '';
@@ -269,12 +234,11 @@ export class Rapports implements OnInit {
 
     this.donneesBrutesGlobales = null;
 
-
-    // --------------------------------------------------------
-    // Rapport encaissements
-    // --------------------------------------------------------
-
     switch (type) {
+
+      // --------------------------------------------------------
+      // ENCAISSEMENTS
+      // --------------------------------------------------------
 
       case 'encaissements':
 
@@ -284,21 +248,17 @@ export class Rapports implements OnInit {
         this.rapportCibleParametres =
           'encaissements';
 
-        this.paramDateDebut =
-          undefined;
+        this.paramDateDebut = undefined;
+        this.paramDateFin = undefined;
 
-        this.paramDateFin =
-          undefined;
-
-        this.displayModalParametres =
-          true;
+        this.displayModalParametres = true;
 
         break;
 
 
-      // ------------------------------------------------------
-      // Historique locataire
-      // ------------------------------------------------------
+      // --------------------------------------------------------
+      // HISTORIQUE LOCATAIRE
+      // --------------------------------------------------------
 
       case 'historique-locataire':
 
@@ -308,21 +268,18 @@ export class Rapports implements OnInit {
         this.rapportCibleParametres =
           'historique-locataire';
 
-        this.LocataireId =
-          null;
+        this.LocataireId = null;
 
-        this.filtreLocataire =
-          '';
+        this.filtreLocataire = '';
 
-        this.displayModalParametres =
-          true;
+        this.displayModalParametres = true;
 
         break;
 
 
-      // ------------------------------------------------------
-      // Contrats
-      // ------------------------------------------------------
+      // --------------------------------------------------------
+      // CONTRATS
+      // --------------------------------------------------------
 
       case 'contrats':
 
@@ -331,9 +288,9 @@ export class Rapports implements OnInit {
         break;
 
 
-      // ------------------------------------------------------
-      // Impayés
-      // ------------------------------------------------------
+      // --------------------------------------------------------
+      // IMPAYÉS
+      // --------------------------------------------------------
 
       case 'impayes':
 
@@ -342,9 +299,46 @@ export class Rapports implements OnInit {
         break;
 
 
-      // ------------------------------------------------------
-      // Rapport inconnu
-      // ------------------------------------------------------
+      // --------------------------------------------------------
+      // RENTABILITÉ DES BIENS
+      // --------------------------------------------------------
+
+      case 'rentabilite':
+
+        this.titreModalParametres =
+          'Période du rapport de rentabilité';
+
+        this.rapportCibleParametres =
+          'rentabilite';
+
+        this.paramDateDebut = undefined;
+        this.paramDateFin = undefined;
+
+        this.displayModalParametres = true;
+      break;
+        // --------------------------------------------------------
+      // ÉTAT LOCATIF DES BIENS
+      // --------------------------------------------------------
+
+      case 'etat-locatif':
+
+        this.titreModalParametres =
+          'Date du rapport d’état locatif';
+
+        this.rapportCibleParametres =
+          'etat-locatif';
+
+        this.paramDateRapport =
+          this.getDateFichier();
+
+        this.displayModalParametres = true;
+
+        break;
+
+
+      // --------------------------------------------------------
+      // RAPPORT INCONNU
+      // --------------------------------------------------------
 
       default:
 
@@ -359,6 +353,63 @@ export class Rapports implements OnInit {
 
 
   // ==========================================================
+  // VALIDATION DES DATES
+  // ==========================================================
+
+  private datesValides(): boolean {
+
+    if (
+      !this.paramDateDebut ||
+      !this.paramDateFin
+    ) {
+
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Champs requis',
+        detail:
+          'Veuillez renseigner la date de début et la date de fin.'
+      });
+
+      return false;
+    }
+
+    const dateRegex =
+      /^\d{4}-\d{2}-\d{2}$/;
+
+    if (
+      !dateRegex.test(this.paramDateDebut) ||
+      !dateRegex.test(this.paramDateFin)
+    ) {
+
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Format invalide',
+        detail:
+          'Les dates doivent être au format AAAA-MM-JJ.'
+      });
+
+      return false;
+    }
+
+    if (
+      this.paramDateDebut > this.paramDateFin
+    ) {
+
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Dates incohérentes',
+        detail:
+          'La date de début ne peut pas être supérieure à la date de fin.'
+      });
+
+      return false;
+    }
+
+    return true;
+  }
+
+
+  // ==========================================================
   // VALIDATION DE LA MODALE
   // ==========================================================
 
@@ -369,105 +420,19 @@ export class Rapports implements OnInit {
     // ========================================================
 
     if (
-      this.rapportCibleParametres ===
-      'encaissements'
+      this.rapportCibleParametres === 'encaissements'
     ) {
 
-      // ------------------------------------------------------
-      // Vérification des dates
-      // ------------------------------------------------------
-
-      if (
-        !this.paramDateDebut ||
-        !this.paramDateFin
-      ) {
-
-        this.messageService.add({
-          severity: 'warn',
-          summary: 'Champs requis',
-          detail:
-            'Veuillez renseigner la date de début et la date de fin.'
-        });
-
+      if (!this.datesValides()) {
         return;
       }
 
-
-      // ------------------------------------------------------
-      // Validation du format
-      // ------------------------------------------------------
-
-      const dateRegex =
-        /^\d{4}-\d{2}-\d{2}$/;
-
-      if (
-        !dateRegex.test(this.paramDateDebut) ||
-        !dateRegex.test(this.paramDateFin)
-      ) {
-
-        this.messageService.add({
-          severity: 'warn',
-          summary: 'Format invalide',
-          detail:
-            'Les dates doivent être au format AAAA-MM-JJ.'
-        });
-
-        return;
-      }
-
-
-      // ------------------------------------------------------
-      // Comparaison des dates
-      // ------------------------------------------------------
-
-      if (
-        this.paramDateDebut >
-        this.paramDateFin
-      ) {
-
-        this.messageService.add({
-          severity: 'warn',
-          summary: 'Dates incohérentes',
-          detail:
-            'La date de début ne peut pas être supérieure à la date de fin.'
-        });
-
-        return;
-      }
-
-
-      // ------------------------------------------------------
-      // Fermeture de la modale
-      // ------------------------------------------------------
-
-      this.displayModalParametres =
-        false;
+      this.displayModalParametres = false;
 
       this.isLoading.set(true);
 
-
-      // IMPORTANT :
-      //
-      // On transmet directement YYYY-MM-DD.
-      //
-      // On évite :
-      //
-      // new Date(...).toISOString()
-      //
-      // qui peut provoquer un décalage de date
-      // à cause du fuseau horaire.
-      //
-
-      const dateDebut =
-        this.paramDateDebut;
-
-      const dateFin =
-        this.paramDateFin;
-
-
-      // ------------------------------------------------------
-      // Appel API
-      // ------------------------------------------------------
+      const dateDebut = this.paramDateDebut!;
+      const dateFin = this.paramDateFin!;
 
       this.rapportsService
         .getEncaissementsParMode(
@@ -478,30 +443,13 @@ export class Rapports implements OnInit {
 
           next: (data) => {
 
-            this.donneesBrutesGlobales =
-              data;
+            this.donneesBrutesGlobales = data;
 
-            /**
-             * Les détails sont affichés
-             * dans le tableau.
-             *
-             * La réponse API est :
-             *
-             * {
-             *   total,
-             *   nombreTransactions,
-             *   parMode: [...]
-             * }
-             *
-             * On conserve cependant l'objet complet
-             * dans donneesBrutesGlobales pour le PDF.
-             */
             this.donneesRapport =
               data?.parMode ?? [];
 
             this.rapportActifTitre =
               'Encaissements par mode de paiement';
-
 
             this.isLoading.set(false);
 
@@ -531,6 +479,7 @@ export class Rapports implements OnInit {
           }
         });
 
+        
       return;
     }
 
@@ -543,10 +492,6 @@ export class Rapports implements OnInit {
       this.rapportCibleParametres ===
       'historique-locataire'
     ) {
-
-      // ------------------------------------------------------
-      // Vérification du locataire
-      // ------------------------------------------------------
 
       if (
         !this.LocataireId ||
@@ -563,16 +508,9 @@ export class Rapports implements OnInit {
         return;
       }
 
-
-      // ------------------------------------------------------
-      // Fermeture + chargement
-      // ------------------------------------------------------
-
-      this.displayModalParametres =
-        false;
+      this.displayModalParametres = false;
 
       this.isLoading.set(true);
-
 
       this.rapportsService
         .getHistoriquePaiementsLocataire(
@@ -582,25 +520,10 @@ export class Rapports implements OnInit {
 
           next: (data) => {
 
-            // ------------------------------------------------
-            // Conservation de la réponse complète
-            // ------------------------------------------------
-
-            this.donneesBrutesGlobales =
-              data;
-
-
-            // ------------------------------------------------
-            // Données du tableau
-            // ------------------------------------------------
+            this.donneesBrutesGlobales = data;
 
             this.donneesRapport =
               data?.historique ?? [];
-
-
-            // ------------------------------------------------
-            // Nom du locataire
-            // ------------------------------------------------
 
             const nomLocataire =
               [
@@ -610,12 +533,10 @@ export class Rapports implements OnInit {
                 .filter(Boolean)
                 .join(' ');
 
-
             this.rapportActifTitre =
               `Historique des paiements - ${
                 nomLocataire || 'Locataire'
               }`;
-
 
             this.isLoading.set(false);
 
@@ -647,8 +568,163 @@ export class Rapports implements OnInit {
 
       return;
     }
+
+
+    // ========================================================
+    // 3. RENTABILITÉ DES BIENS
+    // ========================================================
+
+    if (
+      this.rapportCibleParametres === 'rentabilite'
+    ) {
+
+      if (!this.datesValides()) {
+        return;
+      }
+
+      this.displayModalParametres = false;
+
+      this.isLoading.set(true);
+
+      const dateDebut = this.paramDateDebut!;
+      const dateFin = this.paramDateFin!;
+
+      this.rapportsService
+        .getRapportRentabilite(
+          dateDebut,
+          dateFin
+        )
+        .subscribe({
+
+          next: (data) => {
+
+            this.donneesBrutesGlobales = data;
+
+            this.donneesRapport =
+              data?.biens ?? [];
+
+            this.rapportActifTitre =
+              'Rapport de rentabilité des biens immobiliers';
+
+            this.isLoading.set(false);
+
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Rapport généré',
+              detail:
+                'Le rapport de rentabilité a été chargé avec succès.'
+            });
+          },
+
+          error: (err: unknown) => {
+
+            console.error(
+              'Erreur rapport rentabilité :',
+              err
+            );
+
+            this.isLoading.set(false);
+
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Erreur',
+              detail:
+                'Impossible de charger le rapport de rentabilité.'
+            });
+          }
+        });
+
+      return;
+    }
+ 
+
+    // ========================================================
+// 4. RAPPORT D'ÉTAT LOCATIF
+// ========================================================
+
+if (
+  this.rapportCibleParametres === 'etat-locatif'
+) {
+
+  if (!this.paramDateRapport) {
+
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Date requise',
+      detail: 'Veuillez sélectionner la date du rapport.'
+    });
+
+    return;
   }
 
+  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (!dateRegex.test(this.paramDateRapport)) {
+
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Format invalide',
+      detail: 'La date doit être au format AAAA-MM-JJ.'
+    });
+
+    return;
+  }
+
+  this.displayModalParametres = false;
+
+  this.isLoading.set(true);
+
+  this.rapportsService
+    .getRapportEtatLocatif(this.paramDateRapport)
+    .subscribe({
+
+      next: (data) => {
+
+        this.donneesBrutesGlobales = data;
+
+        this.donneesRapport = data?.biens ?? [];
+
+        this.rapportActifTitre =
+          'Rapport d’état locatif des biens immobiliers';
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Rapport généré',
+          detail:
+            'Le rapport d’état locatif a été chargé avec succès.'
+        });
+
+        this.cdr.detectChanges();
+      },
+
+      error: (err: unknown) => {
+
+        console.error(
+          'Erreur rapport état locatif :',
+          err
+        );
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail:
+            'Impossible de charger le rapport d’état locatif.'
+        });
+
+        this.cdr.detectChanges();
+      }
+    });
+
+  return;
+}
+  }
+
+
+  
 
   // ==========================================================
   // RAPPORT DES CONTRATS
@@ -664,15 +740,12 @@ export class Rapports implements OnInit {
 
         next: (data) => {
 
-          this.donneesRapport =
-            data ?? [];
+          this.donneesRapport = data ?? [];
 
-          this.donneesBrutesGlobales =
-            data ?? [];
+          this.donneesBrutesGlobales = data ?? [];
 
           this.rapportActifTitre =
             'Tableau de tous les contrats';
-
 
           this.isLoading.set(false);
 
@@ -718,39 +791,14 @@ export class Rapports implements OnInit {
 
         next: (data) => {
 
-          /**
-           * IMPORTANT :
-           *
-           * L'API retourne maintenant :
-           *
-           * {
-           *   nombreImpayes,
-           *   montantTotalImpayes,
-           *   impayes: [...]
-           * }
-           *
-           * Le tableau doit donc recevoir :
-           *
-           * data.impayes
-           *
-           * et non data directement.
-           */
-
           this.donneesRapport =
             data?.impayes ?? [];
 
-
-          /**
-           * On conserve la réponse complète
-           * pour l'export PDF.
-           */
           this.donneesBrutesGlobales =
             data;
 
-
           this.rapportActifTitre =
             'Liste des impayés après expiration du délai de tolérance';
-
 
           this.isLoading.set(false);
 
@@ -786,97 +834,81 @@ export class Rapports implements OnInit {
   // EXPORT PDF
   // ==========================================================
 
-  telechargerPdf(): void {
 
-    // --------------------------------------------------------
-    // Vérification du rapport
-    // --------------------------------------------------------
+telechargerPdf(): void {
+
+  if (!this.typeRapportActif) {
+
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Attention',
+      detail:
+        'Veuillez d’abord générer un rapport.'
+    });
+
+    return;
+  }
+
+  const payload =
+    this.donneesBrutesGlobales ??
+    this.donneesRapport;
+
+  if (
+    payload === null ||
+    payload === undefined
+  ) {
+
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Attention',
+      detail:
+        'Aucune donnée à exporter.'
+    });
+
+    return;
+  }
+
+  this.isLoading.set(true);
+
+
+  // ========================================================
+  // PDF SPÉCIFIQUE : RENTABILITÉ
+  // ========================================================
+
+  if (
+    this.typeRapportActif === 'rentabilite'
+  ) {
 
     if (
-      !this.typeRapportActif
+      !this.paramDateDebut ||
+      !this.paramDateFin
     ) {
+
+      this.isLoading.set(false);
 
       this.messageService.add({
         severity: 'warn',
-        summary: 'Attention',
+        summary: 'Période manquante',
         detail:
-          'Veuillez d’abord générer un rapport.'
+          'Les dates du rapport de rentabilité sont introuvables.'
       });
 
       return;
     }
-
-
-    // --------------------------------------------------------
-    // Sélection des données à envoyer
-    // --------------------------------------------------------
-
-    const payload =
-      this.donneesBrutesGlobales ??
-      this.donneesRapport;
-
-
-    if (
-      payload === null ||
-      payload === undefined
-    ) {
-
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Attention',
-        detail:
-          'Aucune donnée à exporter.'
-      });
-
-      return;
-    }
-
-
-    // --------------------------------------------------------
-    // Chargement
-    // --------------------------------------------------------
-
-    this.isLoading.set(true);
-
-
-    // --------------------------------------------------------
-    // Appel API PDF
-    // --------------------------------------------------------
 
     this.rapportsService
-      .telechargerRapportPdf(
-        this.typeRapportActif,
-        this.rapportActifTitre,
-        payload
+      .telechargerRapportRentabilitePdf(
+        this.paramDateDebut,
+        this.paramDateFin
       )
       .subscribe({
 
         next: (blob: Blob) => {
 
-          // --------------------------------------------------
-          // Création du téléchargement
-          // --------------------------------------------------
-
-          const url =
-            window.URL.createObjectURL(blob);
-
-          const link =
-            document.createElement('a');
-
-          link.href = url;
-
-          link.download =
-            `Rapport_${this.typeRapportActif}_${this.getDateFichier()}.pdf`;
-
-
-          document.body.appendChild(link);
-
-          link.click();
-
-          document.body.removeChild(link);
-
-          window.URL.revokeObjectURL(url);
-
+          this.telechargerBlob(
+            blob,
+            `Rapport_Rentabilite_${this.getDateFichier()}.pdf`
+          );
 
           this.isLoading.set(false);
 
@@ -884,14 +916,14 @@ export class Rapports implements OnInit {
             severity: 'success',
             summary: 'Export terminé',
             detail:
-              'Le rapport PDF a été généré avec succès.'
+              'Le rapport de rentabilité PDF a été généré avec succès.'
           });
         },
 
         error: (err: unknown) => {
 
           console.error(
-            'Erreur téléchargement PDF :',
+            'Erreur téléchargement PDF rentabilité :',
             err
           );
 
@@ -901,10 +933,160 @@ export class Rapports implements OnInit {
             severity: 'error',
             summary: 'Erreur',
             detail:
-              'Impossible de générer le fichier PDF.'
+              'Impossible de générer le PDF de rentabilité.'
           });
         }
       });
+
+    return;
+  }
+
+
+  // ========================================================
+  // PDF SPÉCIFIQUE : ÉTAT LOCATIF
+  // ========================================================
+
+  if (
+    this.typeRapportActif === 'etat-locatif'
+  ) {
+
+    if (
+      !this.paramDateRapport ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(this.paramDateRapport)
+    ) {
+
+      this.isLoading.set(false);
+
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Date manquante',
+        detail:
+          'La date du rapport d’état locatif est introuvable.'
+      });
+
+      return;
+    }
+
+    this.rapportsService
+      .telechargerRapportEtatLocatifPdf(
+        this.paramDateRapport
+      )
+      .subscribe({
+
+        next: (blob: Blob) => {
+
+          this.telechargerBlob(
+            blob,
+            `Etat_Locatif_${this.paramDateRapport}.pdf`
+          );
+
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Export terminé',
+            detail:
+              'Le rapport d’état locatif PDF a été généré avec succès.'
+          });
+        },
+
+        error: (err: unknown) => {
+
+          console.error(
+            'Erreur téléchargement PDF état locatif :',
+            err
+          );
+
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail:
+              'Impossible de générer le PDF de l’état locatif.'
+          });
+        }
+      });
+
+    return;
+  }
+
+
+  // ========================================================
+  // EXPORT PDF DES AUTRES RAPPORTS
+  // ========================================================
+
+  this.rapportsService
+    .telechargerRapportPdf(
+      this.typeRapportActif,
+      this.rapportActifTitre,
+      payload
+    )
+    .subscribe({
+
+      next: (blob: Blob) => {
+
+        this.telechargerBlob(
+          blob,
+          `Rapport_${this.typeRapportActif}_${this.getDateFichier()}.pdf`
+        );
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Export terminé',
+          detail:
+            'Le rapport PDF a été généré avec succès.'
+        });
+      },
+
+      error: (err: unknown) => {
+
+        console.error(
+          'Erreur téléchargement PDF :',
+          err
+        );
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail:
+            'Impossible de générer le fichier PDF.'
+        });
+      }
+    });
+}
+
+
+  // ==========================================================
+  // TÉLÉCHARGEMENT DU BLOB
+  // ==========================================================
+
+  private telechargerBlob(
+    blob: Blob,
+    nomFichier: string
+  ): void {
+
+    const url =
+      window.URL.createObjectURL(blob);
+
+    const link =
+      document.createElement('a');
+
+    link.href = url;
+
+    link.download = nomFichier;
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    document.body.removeChild(link);
+
+    window.URL.revokeObjectURL(url);
   }
 
 
@@ -914,8 +1096,7 @@ export class Rapports implements OnInit {
 
   private getDateFichier(): string {
 
-    const maintenant =
-      new Date();
+    const maintenant = new Date();
 
     const annee =
       maintenant.getFullYear();

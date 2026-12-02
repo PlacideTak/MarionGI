@@ -1,8 +1,11 @@
+
 import { Injectable, inject } from '@angular/core';
+
 import {
   HttpClient,
   HttpParams
 } from '@angular/common/http';
+
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment.development';
@@ -24,24 +27,19 @@ export interface AlerteRapportDto {
   message: string;
   severite: 'danger' | 'warning' | 'info';
   type: string;
-
   contratId?: string;
-
   uniteReference?: string;
   bienNom?: string;
-
   dateFin?: string;
-
   joursDepuisExpiration?: number;
   joursAvantExpiration?: number;
-
   montantLoyer?: number;
   montantPaye?: number;
   solde?: number;
-
   dateLimite?: string;
   joursDeRetard?: number;
 }
+
 
 export interface DerniereUniteDto {
   id: string;
@@ -51,7 +49,6 @@ export interface DerniereUniteDto {
   loyer: number;
   statut: number;
   dateCreation: string;
-
   bien: {
     id: string;
     reference: string;
@@ -62,27 +59,16 @@ export interface DerniereUniteDto {
 
 export interface ImpayeDto {
   contratId: string;
-
   uniteReference: string;
-
   bienNom: string;
-
   bienReference: string;
-
   locataireNom: string;
-
   locataireTelephone: string;
-
   montantLoyer: number;
-
   montantPaye: number;
-
   solde: number;
-
   delaiToleranceJours: number;
-
   dateLimite: string;
-
   joursDeRetard: number;
 }
 
@@ -92,33 +78,19 @@ export interface ImpayeDto {
 // ============================================================
 
 export interface DashboardKpiDto {
-
   totalBiens: number;
-
   totalUnites: number;
-
   unitesLouees: number;
-
   unitesDisponibles: number;
-
   tauxOccupation: number;
-
   encaissementsMois: number;
-
   encaissementsGraph: EncaissementsGraphDto;
-
   contratsActifs: number;
-
   contratsExpires: number;
-
   nombreImpayes: number;
-
   montantImpayes: number;
-
   alertes: AlerteRapportDto[];
-
   impayes: ImpayeDto[];
-
   dernieresUnites: DerniereUniteDto[];
 }
 
@@ -128,47 +100,30 @@ export interface DashboardKpiDto {
 // ============================================================
 
 export interface EncaissementDetailDto {
-
   id: string;
-
   datePaiement: string;
-
   montant: number;
-
   modePaiement: string;
-
   uniteReference: string;
-
   bienNom: string;
-
   bienReference: string;
-
   locataireNom: string;
 }
 
 
 export interface EncaissementParModeDto {
-
   modePaiement: string;
-
   totalRecette: number;
-
   nombreTransactions: number;
-
   details: EncaissementDetailDto[];
 }
 
 
 export interface EncaissementsParModeResponseDto {
-
   dateDebut?: string;
-
   dateFin?: string;
-
   total: number;
-
   nombreTransactions: number;
-
   parMode: EncaissementParModeDto[];
 }
 
@@ -178,29 +133,19 @@ export interface EncaissementsParModeResponseDto {
 // ============================================================
 
 export interface HistoriquePaiementDto {
-
   id: string;
-
   datePaiement: string;
-
   montant: number;
-
   statut: string;
-
   modePaiement: string;
-
   numeroQuittance: string;
-
   uniteReference: string;
-
   bienNom: string;
-
   bienReference: string;
 }
 
 
 export interface HistoriqueLocataireDto {
-
   locataire: {
     id: string;
     prenom: string;
@@ -208,11 +153,8 @@ export interface HistoriqueLocataireDto {
     email?: string;
     telephone?: string;
   };
-
   totalVersements: number;
-
   nombrePaiements: number;
-
   historique: HistoriquePaiementDto[];
 }
 
@@ -222,33 +164,19 @@ export interface HistoriqueLocataireDto {
 // ============================================================
 
 export interface RapportContratDto {
-
   id: string;
-
   uniteReference: string;
-
   bienNom: string;
-
   bienReference: string;
-
   bienAdresse: string;
-
   locataireNom: string;
-
   dateDebut: string;
-
   dateFin: string;
-
   montantLoyer: number;
-
   montantCaution: number;
-
   statutContrat: string;
-
   estExpire: boolean;
-
   joursAvantExpiration: number;
-
   delaiJoursTolerance: number;
 }
 
@@ -258,12 +186,144 @@ export interface RapportContratDto {
 // ============================================================
 
 export interface RapportImpayesResponseDto {
-
   nombreImpayes: number;
-
   montantTotalImpayes: number;
-
   impayes: ImpayeDto[];
+}
+
+
+// ============================================================
+// RAPPORT DE RENTABILITÉ
+// ============================================================
+
+export interface VentilationChargeRentabiliteDto {
+  typeCharge: number;
+  montantEngage: number;
+  montantPaye: number;
+  nombreDepenses: number;
+}
+
+
+export interface RentabiliteBienDto {
+  bienImmobilierId: string;
+  reference: string;
+  nom: string;
+  ville: string;
+  quartier: string;
+  totalLoyersEncaisse: number;
+  totalChargesLocativesEncaisse: number;
+  totalCautionsEncaisse: number;
+  totalAutresEncaissements: number;
+  totalDepensesEngagees: number;
+  totalDepensesPayees: number;
+  totalFraisTransaction: number;
+  resultatNetOperationnel: number;
+  valeurAcquisition: number | null;
+  valeurEstimee: number | null;
+  rendementSurAcquisition: number | null;
+  rendementSurValeurEstimee: number | null;
+  nombreUnites: number;
+  nombreUnitesOccupees: number;
+  nombreUnitesDisponibles: number;
+  nombreUnitesEnTravaux: number;
+  tauxOccupation: number;
+  ventilationCharges: VentilationChargeRentabiliteDto[];
+}
+
+
+export interface SyntheseRentabiliteDto {
+  totalLoyersEncaisse: number;
+  totalChargesLocativesEncaisse: number;
+  totalCautionsEncaisse: number;
+  totalAutresEncaissements: number;
+  totalDepensesEngagees: number;
+  totalDepensesPayees: number;
+  totalFraisTransaction: number;
+  resultatNetOperationnel: number;
+  nombreBiens: number;
+  nombreUnites: number;
+  nombreUnitesOccupees: number;
+  nombreUnitesDisponibles: number;
+  nombreUnitesEnTravaux: number;
+  tauxOccupation: number;
+}
+
+
+export interface RapportRentabiliteDto {
+  dateDebut: string;
+  dateFin: string;
+  synthese: SyntheseRentabiliteDto;
+  biens: RentabiliteBienDto[];
+}
+
+
+// ============================================================
+// RAPPORT D'ÉTAT LOCATIF
+// ============================================================
+
+export interface UniteEtatLocatifDto {
+  uniteLocativeId: string;
+  reference: string;
+  typeUnite: string;
+  superficie: number;
+  nombrePieces: number | null;
+  etage: number | null;
+  statut: string;
+  estLouee: boolean;
+  estEnAnomalie: boolean;
+  descriptionAnomalie: string | null;
+  loyerMensuelPotentiel: number;
+  chargesLocativesMensuellesPotentielles: number;
+  contratId: string | null;
+  referenceContrat: string | null;
+  locataireId: string | null;
+  nomLocataire: string | null;
+  dateDebutContrat: string | null;
+  dateFinContrat: string | null;
+  dateResiliation: string | null;
+  loyerMensuelContractuel: number | null;
+  chargesLocativesMensuellesContractuelles: number | null;
+}
+
+
+export interface BienEtatLocatifDto {
+  bienImmobilierId: string;
+  reference: string;
+  nom: string;
+  adresse: string;
+  ville: string;
+  quartier: string;
+  typeBien: string;
+  nombreUnites: number;
+  nombreUnitesLouees: number;
+  nombreUnitesDisponibles: number;
+  nombreUnitesReservees: number;
+  nombreUnitesEnTravaux: number;
+  nombreAnomalies: number;
+  tauxOccupation: number;
+  totalLoyersMensuelsContractuels: number;
+  totalChargesLocativesMensuellesContractuelles: number;
+  totalLoyersMensuelsPotentiels: number;
+  totalChargesLocativesMensuellesPotentielles: number;
+  unites: UniteEtatLocatifDto[];
+}
+
+
+export interface RapportEtatLocatifDto {
+  dateRapport: string;
+  nombreBiens: number;
+  nombreUnites: number;
+  nombreUnitesLouees: number;
+  nombreUnitesDisponibles: number;
+  nombreUnitesReservees: number;
+  nombreUnitesEnTravaux: number;
+  nombreAnomalies: number;
+  tauxOccupation: number;
+  totalLoyersMensuelsContractuels: number;
+  totalChargesLocativesMensuellesContractuelles: number;
+  totalLoyersMensuelsPotentiels: number;
+  totalChargesLocativesMensuellesPotentielles: number;
+  biens: BienEtatLocatifDto[];
 }
 
 
@@ -280,6 +340,12 @@ export class RapportsService {
 
   private readonly apiUrl =
     `${environment.apiUrl}/Rapports`;
+
+  private readonly apiUrlRentabilite =
+    `${environment.apiUrl}/RapportRentabilite`;
+
+  private readonly apiUrlEtatLocatif =
+    `${environment.apiUrl}/RapportEtatLocatif`;
 
 
   // ==========================================================
@@ -307,17 +373,11 @@ export class RapportsService {
     let params = new HttpParams();
 
     if (dateDebut) {
-      params = params.set(
-        'dateDebut',
-        dateDebut
-      );
+      params = params.set('dateDebut', dateDebut);
     }
 
     if (dateFin) {
-      params = params.set(
-        'dateFin',
-        dateFin
-      );
+      params = params.set('dateFin', dateFin);
     }
 
     return this.http.get<EncaissementsParModeResponseDto>(
@@ -352,10 +412,7 @@ export class RapportsService {
     let params = new HttpParams();
 
     if (statut) {
-      params = params.set(
-        'statut',
-        statut
-      );
+      params = params.set('statut', statut);
     }
 
     return this.http.get<RapportContratDto[]>(
@@ -420,24 +477,107 @@ export class RapportsService {
   }
 
 
-telechargerRapportPdf(
-  typeRapport: string,
-  titreRapport: string,
-  donnees: unknown
-): Observable<Blob> {
+  // ==========================================================
+  // 9. RAPPORT DE RENTABILITÉ - DONNÉES JSON
+  // ==========================================================
 
-  const payload = {
-    typeRapport,
-    titreRapport,
-    donnees
-  };
+  getRapportRentabilite(
+    dateDebut: string,
+    dateFin: string
+  ): Observable<RapportRentabiliteDto> {
 
-  return this.http.post(
-    `${this.apiUrl}/export-pdf`,
-    payload,
-    {
-      responseType: 'blob'
-    }
-  );
-}
+    const params = new HttpParams()
+      .set('dateDebut', dateDebut)
+      .set('dateFin', dateFin);
+
+    return this.http.get<RapportRentabiliteDto>(
+      `${this.apiUrlRentabilite}/donnees`,
+      { params }
+    );
+  }
+
+
+  // ==========================================================
+  // 10. TÉLÉCHARGEMENT DU PDF DE RENTABILITÉ
+  // ==========================================================
+
+  telechargerRapportRentabilitePdf(
+    dateDebut: string,
+    dateFin: string
+  ): Observable<Blob> {
+
+    const params = new HttpParams()
+      .set('dateDebut', dateDebut)
+      .set('dateFin', dateFin);
+
+    return this.http.get(
+      this.apiUrlRentabilite,
+      {
+        params,
+        responseType: 'blob'
+      }
+    );
+  }
+
+
+  // ==========================================================
+  // 11. RAPPORT D'ÉTAT LOCATIF - DONNÉES JSON
+  // ==========================================================
+
+  getRapportEtatLocatif(
+    dateRapport: string
+  ): Observable<RapportEtatLocatifDto> {
+
+    const params = new HttpParams()
+      .set('dateRapport', dateRapport);
+
+    return this.http.get<RapportEtatLocatifDto>(
+      `${this.apiUrlEtatLocatif}/donnees`,
+      { params }
+    );
+  }
+
+  // ==========================================================
+  // 12. TÉLÉCHARGEMENT DU PDF DE L'ÉTAT LOCATIF
+  // ==========================================================
+
+  telechargerRapportEtatLocatifPdf(
+    dateRapport: string
+  ): Observable<Blob> {
+
+    const params = new HttpParams()
+      .set('dateRapport', dateRapport);
+
+    return this.http.get(
+      `${this.apiUrlEtatLocatif}/pdf`,
+      {
+        params,
+        responseType: 'blob'
+      }
+    );
+  }
+  // ==========================================================
+  // 13. EXPORT PDF GÉNÉRIQUE
+  // ==========================================================
+
+  telechargerRapportPdf(
+    typeRapport: string,
+    titreRapport: string,
+    donnees: unknown
+  ): Observable<Blob> {
+
+    const payload = {
+      typeRapport,
+      titreRapport,
+      donnees
+    };
+
+    return this.http.post(
+      `${this.apiUrl}/export-pdf`,
+      payload,
+      {
+        responseType: 'blob'
+      }
+    );
+  }
 }

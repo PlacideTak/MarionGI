@@ -12,16 +12,11 @@
   }">
 </p-toast>
 
-
 <!-- ============================================================
      CONTENEUR PRINCIPAL
      ============================================================ -->
 
 <div class="rapports-container">
-
-  <!-- ==========================================================
-       EN-TÊTE
-       ========================================================== -->
 
   <h2>Centre des Rapports Immobiliers</h2>
 
@@ -29,14 +24,12 @@
     Sélectionnez un rapport ci-dessous pour l'analyser et l'exporter.
   </p>
 
-
   <!-- ==========================================================
        BOUTONS DE RAPPORTS
        ========================================================== -->
 
   <div class="grid-rapports-actions">
 
-    <!-- Encaissements -->
     <button
       pButton
       type="button"
@@ -46,8 +39,6 @@
       (click)="executerRapport('encaissements')">
     </button>
 
-
-    <!-- Historique locataire -->
     <button
       pButton
       type="button"
@@ -57,8 +48,6 @@
       (click)="executerRapport('historique-locataire')">
     </button>
 
-
-    <!-- Contrats -->
     <button
       pButton
       type="button"
@@ -68,8 +57,6 @@
       (click)="executerRapport('contrats')">
     </button>
 
-
-    <!-- Impayés -->
     <button
       pButton
       type="button"
@@ -79,8 +66,25 @@
       (click)="executerRapport('impayes')">
     </button>
 
-  </div>
+    <button
+      pButton
+      type="button"
+      label="Rentabilité des biens"
+      icon="pi pi-chart-line"
+      class="p-button-raised p-button-help"
+      (click)="executerRapport('rentabilite')">
+    </button>
 
+    <button
+      pButton
+      type="button"
+      label="État locatif des biens"
+      icon="pi pi-building"
+      class="p-button-raised p-button-info"
+      (click)="executerRapport('etat-locatif')">
+    </button>
+
+  </div>
 
   <!-- ==========================================================
        ZONE DU RAPPORT
@@ -90,30 +94,21 @@
     class="rapport-result-section"
     *ngIf="rapportActifTitre">
 
-
-    <!-- ========================================================
-         EN-TÊTE DU RAPPORT
-         ======================================================== -->
-
     <div class="rapport-header-action noprint">
 
-      <h3>
-        {{ rapportActifTitre }}
-      </h3>
+      <h3>{{ rapportActifTitre }}</h3>
 
-
-      <button
-        pButton
-        type="button"
-        label="Exporter en PDF"
-        icon="pi pi-file-pdf"
-        class="p-button-danger btn-export"
-        [disabled]="isLoading()"
-        (click)="telechargerPdf()">
-      </button>
+    <button
+      pButton
+      type="button"
+      label="Exporter en PDF"
+      icon="pi pi-file-pdf"
+      class="p-button-danger btn-export"
+      [disabled]="isLoading()"
+      (click)="telechargerPdf()">
+    </button>
 
     </div>
-
 
     <!-- ========================================================
          ZONE IMPRIMABLE
@@ -121,267 +116,114 @@
 
     <div class="printable-area">
 
-
-      <!-- ======================================================
-           EN-TÊTE PDF / IMPRESSION
-           ====================================================== -->
-
       <div class="print-only-header">
-
-        <h2>
-          MarionGI - Rapport Officiel
-        </h2>
-
-        <h1>
-          {{ rapportActifTitre }}
-        </h1>
-
+        <h2>MarionGI - Rapport Officiel</h2>
+        <h1>{{ rapportActifTitre }}</h1>
         <hr />
-
       </div>
-
 
       <!-- ======================================================
            CAS 1 : ENCAISSEMENTS PAR MODE
            ====================================================== -->
 
-      <div
-        *ngIf="typeRapportActif === 'encaissements'">
-
-
-        <!-- ----------------------------------------------------
-             RÉSUMÉ GLOBAL
-             ---------------------------------------------------- -->
+      <div *ngIf="typeRapportActif === 'encaissements'">
 
         <div
           class="rapport-summary"
           *ngIf="donneesBrutesGlobales">
 
           <div class="summary-item">
-
-            <span class="summary-label">
-              Total encaissé
-            </span>
-
+            <span class="summary-label">Total encaissé</span>
             <strong class="summary-value">
-              {{
-                donneesBrutesGlobales.total
-                  | currency
-              }}
+              {{ donneesBrutesGlobales.total | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
             </strong>
-
           </div>
-
 
           <div class="summary-item">
-
-            <span class="summary-label">
-              Nombre de transactions
-            </span>
-
+            <span class="summary-label">Nombre de transactions</span>
             <strong class="summary-value">
-              {{
-                donneesBrutesGlobales.nombreTransactions
-              }}
+              {{ donneesBrutesGlobales.nombreTransactions }}
             </strong>
-
           </div>
-
 
           <div
             class="summary-item"
-            *ngIf="
-              donneesBrutesGlobales.dateDebut ||
-              donneesBrutesGlobales.dateFin
-            ">
+            *ngIf="donneesBrutesGlobales.dateDebut || donneesBrutesGlobales.dateFin">
 
-            <span class="summary-label">
-              Période
-            </span>
-
+            <span class="summary-label">Période</span>
             <strong class="summary-value">
-
-              {{
-                donneesBrutesGlobales.dateDebut
-                  | date:'dd/MM/yyyy'
-              }}
-
+              {{ donneesBrutesGlobales.dateDebut | date:'dd/MM/yyyy' }}
               -
-
-              {{
-                donneesBrutesGlobales.dateFin
-                  | date:'dd/MM/yyyy'
-              }}
-
+              {{ donneesBrutesGlobales.dateFin | date:'dd/MM/yyyy' }}
             </strong>
-
           </div>
 
         </div>
 
-
-        <!-- ----------------------------------------------------
-             GROUPES PAR MODE
-             ---------------------------------------------------- -->
-
         <div
-          *ngFor="
-            let groupe
-            of (donneesBrutesGlobales?.parMode || [])
-          "
+          *ngFor="let groupe of (donneesBrutesGlobales?.parMode || [])"
           class="groupe-card">
 
-
-          <!-- --------------------------------------------------
-               EN-TÊTE DU GROUPE
-               -------------------------------------------------- -->
-
           <div class="groupe-header">
-
-            <h4>
-              Mode de paiement :
-              {{ groupe.modePaiement }}
-            </h4>
-
+            <h4>Mode de paiement : {{ groupe.modePaiement }}</h4>
             <strong>
-              {{ groupe.totalRecette | currency }}
+              {{ groupe.totalRecette | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
             </strong>
-
           </div>
-
-
-          <!-- --------------------------------------------------
-               TABLEAU DES DÉTAILS
-               -------------------------------------------------- -->
 
           <p-table
             [value]="groupe.details || []"
             styleClass="table-responsive-stack">
 
-
             <ng-template pTemplate="header">
-
               <tr>
-
-                <th>
-                  Date
-                </th>
-
-                <th>
-                  Bien / Unité locative
-                </th>
-
-                <th>
-                  Locataire
-                </th>
-
-                <th>
-                  Montant
-                </th>
-
+                <th>Date</th>
+                <th>Bien / Unité locative</th>
+                <th>Locataire</th>
+                <th>Montant</th>
               </tr>
-
             </ng-template>
 
-
-            <ng-template
-              pTemplate="body"
-              let-p>
-
+            <ng-template pTemplate="body" let-p>
               <tr>
-
-                <!-- Date -->
                 <td data-label="Date">
-
-                  {{
-                    p.datePaiement
-                      | date:'dd/MM/yyyy'
-                  }}
-
+                  {{ p.datePaiement | date:'dd/MM/yyyy' }}
                 </td>
 
-
-                <!-- Bien + unité -->
                 <td data-label="Bien / Unité locative">
-
                   <div class="flex flex-column">
-
                     <span class="font-medium">
-
-                      {{
-                        p.bienNom ||
-                        p.bienReference ||
-                        'N/A'
-                      }}
-
+                      {{ p.bienNom || p.bienReference || 'N/A' }}
                     </span>
-
-
                     <small
                       *ngIf="p.uniteReference"
                       class="text-color-secondary">
-
-                      Unité :
-                      {{ p.uniteReference }}
-
+                      Unité : {{ p.uniteReference }}
                     </small>
-
                   </div>
-
                 </td>
 
-
-                <!-- Locataire -->
                 <td data-label="Locataire">
-
-                  {{
-                    p.locataireNom ||
-                    'N/A'
-                  }}
-
+                  {{ p.locataireNom || 'N/A' }}
                 </td>
 
-
-                <!-- Montant -->
-                <td
-                  data-label="Montant"
-                  class="nowrap">
-
-                  {{
-                    p.montant
-                      | currency
-                  }}
-
+                <td data-label="Montant" class="nowrap">
+                  {{ p.montant | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
                 </td>
-
               </tr>
-
             </ng-template>
 
-
-            <!-- Aucun résultat -->
             <ng-template pTemplate="emptymessage">
-
               <tr>
-
-                <td
-                  colspan="4"
-                  class="text-center">
-
+                <td colspan="4" class="text-center">
                   Aucun encaissement pour ce mode de paiement.
-
                 </td>
-
               </tr>
-
             </ng-template>
 
           </p-table>
-
         </div>
 
-
-        <!-- Aucun groupe -->
         <div
           *ngIf="
             donneesBrutesGlobales &&
@@ -389,21 +231,16 @@
              donneesBrutesGlobales.parMode.length === 0)
           "
           class="empty-report">
-
           Aucun encaissement trouvé pour la période sélectionnée.
-
         </div>
 
       </div>
-
 
       <!-- ======================================================
            CAS 2 : CONTRATS
            ====================================================== -->
 
-      <div
-        *ngIf="typeRapportActif === 'contrats'">
-
+      <div *ngIf="typeRapportActif === 'contrats'">
 
         <p-table
           styleClass="table-responsive-stack"
@@ -412,250 +249,103 @@
           [rows]="10"
           [loading]="isLoading()">
 
-
-          <!-- --------------------------------------------------
-               EN-TÊTE
-               -------------------------------------------------- -->
-
           <ng-template pTemplate="header">
-
             <tr>
-
-              <th>
-                Bien
-              </th>
-
-              <th>
-                Unité
-              </th>
-
-              <th>
-                Locataire
-              </th>
-
-              <th>
-                Début
-              </th>
-
-              <th>
-                Fin
-              </th>
-
-              <th>
-                Loyer
-              </th>
-
-              <th>
-                Statut
-              </th>
-
+              <th>Bien</th>
+              <th>Unité</th>
+              <th>Locataire</th>
+              <th>Début</th>
+              <th>Fin</th>
+              <th>Loyer</th>
+              <th>Statut</th>
             </tr>
-
           </ng-template>
 
-
-          <!-- --------------------------------------------------
-               CORPS
-               -------------------------------------------------- -->
-
-          <ng-template
-            pTemplate="body"
-            let-row>
-
+          <ng-template pTemplate="body" let-row>
             <tr>
 
-              <!-- Bien -->
               <td data-label="Bien">
-
                 <div class="flex flex-column">
-
                   <span class="font-medium">
-
-                    {{
-                      row.bienNom ||
-                      row.bienReference ||
-                      'N/A'
-                    }}
-
+                    {{ row.bienNom || row.bienReference || 'N/A' }}
                   </span>
-
-
                   <small
                     *ngIf="row.bienReference"
                     class="text-color-secondary">
-
-                    Réf. :
-                    {{ row.bienReference }}
-
+                    Réf. : {{ row.bienReference }}
                   </small>
-
                 </div>
-
               </td>
 
-
-              <!-- Unité -->
               <td data-label="Unité">
-
-                {{
-                  row.uniteReference ||
-                  'N/A'
-                }}
-
+                {{ row.uniteReference || 'N/A' }}
               </td>
 
-
-              <!-- Locataire -->
               <td data-label="Locataire">
-
-                {{
-                  row.locataireNom ||
-                  'N/A'
-                }}
-
+                {{ row.locataireNom || 'N/A' }}
               </td>
 
-
-              <!-- Date début -->
-              <td
-                data-label="Début"
-                class="nowrap">
-
-                {{
-                  row.dateDebut
-                    | date:'dd/MM/yyyy'
-                }}
-
+              <td data-label="Début" class="nowrap">
+                {{ row.dateDebut | date:'dd/MM/yyyy' }}
               </td>
 
-
-              <!-- Date fin -->
-              <td
-                data-label="Fin"
-                class="nowrap">
-
-                {{
-                  row.dateFin
-                    | date:'dd/MM/yyyy'
-                }}
-
+              <td data-label="Fin" class="nowrap">
+                {{ row.dateFin | date:'dd/MM/yyyy' }}
               </td>
 
-
-              <!-- Loyer -->
-              <td
-                data-label="Loyer"
-                class="nowrap">
-
-                {{
-                  row.montantLoyer
-                    | currency
-                }}
-
+              <td data-label="Loyer" class="nowrap">
+                {{ row.montantLoyer | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
               </td>
 
-
-              <!-- Statut -->
               <td data-label="Statut">
-
-                <span
-                  [class]="'statut-' + row.statutContrat">
-
-                  {{
-                    row.statutContrat
-                  }}
-
+                <span [class]="'statut-' + row.statutContrat">
+                  {{ row.statutContrat }}
                 </span>
-
               </td>
 
             </tr>
-
           </ng-template>
 
-
-          <!-- --------------------------------------------------
-               AUCUN RÉSULTAT
-               -------------------------------------------------- -->
-
           <ng-template pTemplate="emptymessage">
-
             <tr>
-
-              <td
-                colspan="7"
-                class="text-center">
-
+              <td colspan="7" class="text-center">
                 Aucun contrat trouvé.
-
               </td>
-
             </tr>
-
           </ng-template>
 
         </p-table>
 
       </div>
-
 
       <!-- ======================================================
            CAS 3 : IMPAYÉS
            ====================================================== -->
 
-      <div
-        *ngIf="typeRapportActif === 'impayes'">
-
-
-        <!-- ----------------------------------------------------
-             RÉSUMÉ DES IMPAYÉS
-             ---------------------------------------------------- -->
+      <div *ngIf="typeRapportActif === 'impayes'">
 
         <div
           class="rapport-summary"
           *ngIf="donneesBrutesGlobales">
 
           <div class="summary-item">
-
-            <span class="summary-label">
-              Nombre d'impayés
-            </span>
-
+            <span class="summary-label">Nombre d'impayés</span>
             <strong class="summary-value">
-
               {{
                 donneesBrutesGlobales.nombreImpayes ??
                 donneesRapport.length
               }}
-
             </strong>
-
           </div>
 
-
           <div class="summary-item">
-
-            <span class="summary-label">
-              Montant total impayé
-            </span>
-
+            <span class="summary-label">Montant total impayé</span>
             <strong class="summary-value">
-
-              {{
-                donneesBrutesGlobales.montantTotalImpayes
-                  | currency
-              }}
-
+              {{ donneesBrutesGlobales.montantTotalImpayes | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
             </strong>
-
           </div>
 
         </div>
-
-
-        <!-- ----------------------------------------------------
-             TABLEAU
-             ---------------------------------------------------- -->
 
         <p-table
           styleClass="table-responsive-stack"
@@ -664,291 +354,126 @@
           [rows]="10"
           [loading]="isLoading()">
 
-
-          <!-- --------------------------------------------------
-               EN-TÊTE
-               -------------------------------------------------- -->
-
           <ng-template pTemplate="header">
-
             <tr>
-
-              <th>
-                Bien
-              </th>
-
-              <th>
-                Unité
-              </th>
-
-              <th>
-                Locataire
-              </th>
-
-              <th>
-                Téléphone
-              </th>
-
-              <th>
-                Loyer
-              </th>
-
-              <th>
-                Payé
-              </th>
-
-              <th>
-                Solde
-              </th>
-
-              <th>
-                Retard
-              </th>
-
+              <th>Bien</th>
+              <th>Unité</th>
+              <th>Locataire</th>
+              <th>Téléphone</th>
+              <th>Loyer</th>
+              <th>Payé</th>
+              <th>Solde</th>
+              <th>Retard</th>
             </tr>
-
           </ng-template>
 
-
-          <!-- --------------------------------------------------
-               CORPS
-               -------------------------------------------------- -->
-
-          <ng-template
-            pTemplate="body"
-            let-row>
-
+          <ng-template pTemplate="body" let-row>
             <tr>
 
-              <!-- Bien -->
               <td data-label="Bien">
-
                 <div class="flex flex-column">
-
                   <span class="font-medium">
-
-                    {{
-                      row.bienNom ||
-                      row.bienReference ||
-                      'N/A'
-                    }}
-
+                    {{ row.bienNom || row.bienReference || 'N/A' }}
                   </span>
-
-
                   <small
                     *ngIf="row.bienReference"
                     class="text-color-secondary">
-
-                    Réf. :
-                    {{ row.bienReference }}
-
+                    Réf. : {{ row.bienReference }}
                   </small>
-
                 </div>
-
               </td>
 
-
-              <!-- Unité -->
               <td data-label="Unité">
-
-                {{
-                  row.uniteReference ||
-                  'N/A'
-                }}
-
+                {{ row.uniteReference || 'N/A' }}
               </td>
 
-
-              <!-- Locataire -->
               <td data-label="Locataire">
-
-                {{
-                  row.locataireNom ||
-                  'N/A'
-                }}
-
+                {{ row.locataireNom || 'N/A' }}
               </td>
 
-
-              <!-- Téléphone -->
-              <td
-                data-label="Téléphone"
-                class="nowrap">
-
-                {{
-                  row.locataireTelephone ||
-                  'N/A'
-                }}
-
+              <td data-label="Téléphone" class="nowrap">
+                {{ row.locataireTelephone || 'N/A' }}
               </td>
 
-
-              <!-- Loyer -->
-              <td
-                data-label="Loyer"
-                class="nowrap">
-
-                {{
-                  row.montantLoyer
-                    | currency
-                }}
-
+              <td data-label="Loyer" class="nowrap">
+                {{ row.montantLoyer | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
               </td>
 
-
-              <!-- Montant payé -->
-              <td
-                data-label="Payé"
-                class="nowrap">
-
-                {{
-                  row.montantPaye
-                    | currency
-                }}
-
+              <td data-label="Payé" class="nowrap">
+                {{ row.montantPaye | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
               </td>
 
-
-              <!-- Solde -->
-              <td
-                data-label="Solde"
-                class="nowrap">
-
+              <td data-label="Solde" class="nowrap">
                 <strong class="text-danger">
-
-                  {{
-                    row.solde
-                      | currency
-                  }}
-
+                  {{ row.solde | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
                 </strong>
-
               </td>
 
-
-              <!-- Retard -->
               <td data-label="Retard">
-
                 <span class="badge-retard">
-
-                  {{
-                    row.joursDeRetard
-                  }}
-                  jours
-
+                  {{ row.joursDeRetard }} jours
                 </span>
-
               </td>
 
             </tr>
-
           </ng-template>
 
-
-          <!-- --------------------------------------------------
-               AUCUN RÉSULTAT
-               -------------------------------------------------- -->
-
           <ng-template pTemplate="emptymessage">
-
             <tr>
-
-              <td
-                colspan="8"
-                class="text-center">
-
+              <td colspan="8" class="text-center">
                 Aucun impayé trouvé.
-
               </td>
-
             </tr>
-
           </ng-template>
 
         </p-table>
 
       </div>
 
-
       <!-- ======================================================
            CAS 4 : HISTORIQUE LOCATAIRE
            ====================================================== -->
 
-      <div
-        *ngIf="typeRapportActif === 'historique-locataire'">
-
-
-        <!-- ----------------------------------------------------
-             RÉSUMÉ
-             ---------------------------------------------------- -->
+      <div *ngIf="typeRapportActif === 'historique-locataire'">
 
         <div
           class="rapport-summary"
           *ngIf="donneesBrutesGlobales">
 
           <div class="summary-item">
+            <span class="summary-label">Locataire</span>
+            <strong class="summary-value">
+              {{ donneesBrutesGlobales.locataire?.prenom || '' }}
+              {{ donneesBrutesGlobales.locataire?.nom || '' }}
 
-            <span class="summary-label">
-              Locataire
-            </span>
-
-          <strong class="summary-value">
-            {{
-              [
-                donneesBrutesGlobales?.locataire?.prenom,
-                donneesBrutesGlobales?.locataire?.nom
-              ]
-                .filter(v => !!v)
-                .join(' ') || 'N/A'
-            }}
-          </strong>
-
+              <ng-container
+                *ngIf="
+                  !donneesBrutesGlobales.locataire?.prenom &&
+                  !donneesBrutesGlobales.locataire?.nom
+                ">
+                N/A
+              </ng-container>
+            </strong>
           </div>
 
-
           <div class="summary-item">
-
-            <span class="summary-label">
-              Nombre de paiements
-            </span>
-
+            <span class="summary-label">Nombre de paiements</span>
             <strong class="summary-value">
-
               {{
                 donneesBrutesGlobales.nombrePaiements ??
                 donneesRapport.length
               }}
-
             </strong>
-
           </div>
 
-
           <div class="summary-item">
-
-            <span class="summary-label">
-              Total versé
-            </span>
-
+            <span class="summary-label">Total versé</span>
             <strong class="summary-value">
-
-              {{
-                donneesBrutesGlobales.totalVersements
-                  | currency
-              }}
-
+              {{ donneesBrutesGlobales.totalVersements | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
             </strong>
-
           </div>
 
         </div>
-
-
-        <!-- ----------------------------------------------------
-             TABLEAU
-             ---------------------------------------------------- -->
 
         <p-table
           styleClass="table-responsive-stack"
@@ -957,183 +482,851 @@
           [rows]="10"
           [loading]="isLoading()">
 
-
-          <!-- --------------------------------------------------
-               EN-TÊTE
-               -------------------------------------------------- -->
-
           <ng-template pTemplate="header">
-
             <tr>
-
-              <th>
-                Date
-              </th>
-
-              <th>
-                Bien
-              </th>
-
-              <th>
-                Unité
-              </th>
-
-              <th>
-                Mode
-              </th>
-
-              <th>
-                Montant
-              </th>
-
-              <th>
-                Quittance
-              </th>
-
-              <th>
-                Statut
-              </th>
-
+              <th>Date</th>
+              <th>Bien</th>
+              <th>Unité</th>
+              <th>Mode</th>
+              <th>Montant</th>
+              <th>Quittance</th>
+              <th>Statut</th>
             </tr>
-
           </ng-template>
 
-
-          <!-- --------------------------------------------------
-               CORPS
-               -------------------------------------------------- -->
-
-          <ng-template
-            pTemplate="body"
-            let-row>
-
+          <ng-template pTemplate="body" let-row>
             <tr>
 
-              <!-- Date -->
-              <td
-                data-label="Date"
-                class="nowrap">
-
-                {{
-                  row.datePaiement
-                    | date:'dd/MM/yyyy'
-                }}
-
+              <td data-label="Date" class="nowrap">
+                {{ row.datePaiement | date:'dd/MM/yyyy' }}
               </td>
 
-
-              <!-- Bien -->
               <td data-label="Bien">
-
                 <div class="flex flex-column">
-
                   <span class="font-medium">
-
-                    {{
-                      row.bienNom ||
-                      row.bienReference ||
-                      'N/A'
-                    }}
-
+                    {{ row.bienNom || row.bienReference || 'N/A' }}
                   </span>
-
-
                   <small
                     *ngIf="row.bienReference"
                     class="text-color-secondary">
-
-                    Réf. :
-                    {{ row.bienReference }}
-
+                    Réf. : {{ row.bienReference }}
                   </small>
-
                 </div>
-
               </td>
 
-
-              <!-- Unité -->
               <td data-label="Unité">
-
-                {{
-                  row.uniteReference ||
-                  'N/A'
-                }}
-
+                {{ row.uniteReference || 'N/A' }}
               </td>
 
-
-              <!-- Mode -->
               <td data-label="Mode">
-
-                {{
-                  row.modePaiement ||
-                  'N/A'
-                }}
-
+                {{ row.modePaiement || 'N/A' }}
               </td>
 
-
-              <!-- Montant -->
-              <td
-                data-label="Montant"
-                class="nowrap">
-
-                {{
-                  row.montant
-                    | currency
-                }}
-
+              <td data-label="Montant" class="nowrap">
+                {{ row.montant | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
               </td>
 
-
-              <!-- Quittance -->
               <td data-label="Quittance">
-
-                {{
-                  row.numeroQuittance ||
-                  'N/A'
-                }}
-
+                {{ row.numeroQuittance || 'N/A' }}
               </td>
 
-
-              <!-- Statut -->
               <td data-label="Statut">
-
-                {{
-                  row.statut ||
-                  'N/A'
-                }}
-
+                {{ row.statut || 'N/A' }}
               </td>
 
             </tr>
-
           </ng-template>
 
-
-          <!-- --------------------------------------------------
-               AUCUN RÉSULTAT
-               -------------------------------------------------- -->
-
           <ng-template pTemplate="emptymessage">
-
             <tr>
-
-              <td
-                colspan="7"
-                class="text-center">
-
+              <td colspan="7" class="text-center">
                 Aucun paiement trouvé pour ce locataire.
-
               </td>
-
             </tr>
-
           </ng-template>
 
         </p-table>
+
+      </div>
+
+      <!-- ======================================================
+           CAS 5 : RENTABILITÉ DES BIENS
+           ====================================================== -->
+
+      <div *ngIf="typeRapportActif === 'rentabilite'">
+
+        <!-- PÉRIODE -->
+
+        <div
+          class="rentabilite-periode"
+          *ngIf="donneesBrutesGlobales">
+
+          <span>Période analysée :</span>
+
+          <strong>
+            {{ donneesBrutesGlobales.dateDebut | date:'dd/MM/yyyy' }}
+            -
+            {{ donneesBrutesGlobales.dateFin | date:'dd/MM/yyyy' }}
+          </strong>
+
+        </div>
+
+        <!-- DÉTAIL PAR BIEN -->
+
+        <div
+          class="rentabilite-detail"
+          *ngIf="donneesBrutesGlobales">
+
+          <h3>Rentabilité par bien immobilier</h3>
+
+          <div
+            class="rentabilite-bien-card"
+            *ngFor="let bien of (donneesBrutesGlobales.biens || [])">
+
+            <div class="rentabilite-bien-header">
+
+              <div>
+                <h4>{{ bien.nom || 'Bien immobilier' }}</h4>
+
+                <div class="rentabilite-reference">
+                  <span *ngIf="bien.reference">
+                    Référence : {{ bien.reference }}
+                  </span>
+                  <span *ngIf="bien.ville">{{ bien.ville }}</span>
+                  <span *ngIf="bien.quartier">{{ bien.quartier }}</span>
+                </div>
+              </div>
+
+              <div class="rentabilite-resultats-bien">
+
+                <div class="resultat-mini tresorerie">
+                  <span>Résultat de trésorerie</span>
+                  <strong>
+                    {{ bien.resultatOperationnelTresorerie | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                  </strong>
+                </div>
+
+                <div class="resultat-mini engage">
+                  <span>Résultat engagé</span>
+                  <strong>
+                    {{ bien.resultatOperationnelEngage | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                  </strong>
+                </div>
+
+              </div>
+
+            </div>
+
+            <!-- INDICATEURS FINANCIERS -->
+
+            <div class="rentabilite-bien-grid">
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Loyers encaissés</span>
+                <strong>{{ bien.totalLoyersEncaisse | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Charges locatives encaissées</span>
+                <strong>{{ bien.totalChargesLocativesEncaisse | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Cautions encaissées</span>
+                <strong>{{ bien.totalCautionsEncaisse | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Autres encaissements</span>
+                <strong>{{ bien.totalAutresEncaissements | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Dépenses engagées</span>
+                <strong>{{ bien.totalDepensesEngagees | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Dépenses payées</span>
+                <strong>{{ bien.totalDepensesPayees | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Frais de transaction</span>
+                <strong>{{ bien.totalFraisTransaction | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}</strong>
+              </div>
+
+            </div>
+
+            <!-- OCCUPATION DES UNITÉS -->
+
+            <div class="rentabilite-occupation">
+
+              <h5>Occupation des unités locatives</h5>
+
+              <div class="rentabilite-bien-grid">
+
+                <div class="rentabilite-indicateur">
+                  <span class="summary-label">Nombre total d'unités</span>
+                  <strong>{{ bien.nombreUnites }}</strong>
+                </div>
+
+                <div class="rentabilite-indicateur">
+                  <span class="summary-label">Unités occupées</span>
+                  <strong>{{ bien.nombreUnitesOccupees }}</strong>
+                </div>
+
+                <div class="rentabilite-indicateur">
+                  <span class="summary-label">Unités disponibles</span>
+                  <strong>{{ bien.nombreUnitesDisponibles }}</strong>
+                </div>
+
+                <div class="rentabilite-indicateur">
+                  <span class="summary-label">Unités en travaux</span>
+                  <strong>{{ bien.nombreUnitesEnTravaux }}</strong>
+                </div>
+
+                <div class="rentabilite-indicateur">
+                  <span class="summary-label">Taux d'occupation</span>
+                  <strong>{{ bien.tauxOccupation | number:'1.2-2' }} %</strong>
+                </div>
+
+              </div>
+
+            </div>
+
+            <!-- VALEUR ET RENDEMENT IMMOBILIER -->
+
+            <div class="rentabilite-valeurs">
+
+              <h5>Valeur et rendement immobilier</h5>
+
+              <div class="rentabilite-bien-grid">
+
+                <div class="rentabilite-indicateur">
+                  <span class="summary-label">Valeur d'acquisition</span>
+                  <strong>
+                    <ng-container
+                      *ngIf="
+                        bien.valeurAcquisition !== null &&
+                        bien.valeurAcquisition !== undefined;
+                        else acquisitionAbsente
+                      ">
+                      {{ bien.valeurAcquisition | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                    </ng-container>
+                    <ng-template #acquisitionAbsente>
+                      Non renseignée
+                    </ng-template>
+                  </strong>
+                </div>
+
+                <div class="rentabilite-indicateur">
+                  <span class="summary-label">Valeur estimée</span>
+                  <strong>
+                    <ng-container
+                      *ngIf="
+                        bien.valeurEstimee !== null &&
+                        bien.valeurEstimee !== undefined;
+                        else estimationAbsente
+                      ">
+                      {{ bien.valeurEstimee | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                    </ng-container>
+                    <ng-template #estimationAbsente>
+                      Non renseignée
+                    </ng-template>
+                  </strong>
+                </div>
+
+                <div class="rentabilite-indicateur">
+                  <span class="summary-label">Rendement sur acquisition</span>
+                  <strong>
+                    <ng-container
+                      *ngIf="
+                        bien.rendementSurAcquisition !== null &&
+                        bien.rendementSurAcquisition !== undefined;
+                        else rendementAcquisitionAbsent
+                      ">
+                      {{ bien.rendementSurAcquisition | number:'1.2-2' }} %
+                    </ng-container>
+                    <ng-template #rendementAcquisitionAbsent>
+                      Non calculable
+                    </ng-template>
+                  </strong>
+                </div>
+
+                <div class="rentabilite-indicateur">
+                  <span class="summary-label">Rendement sur valeur estimée</span>
+                  <strong>
+                    <ng-container
+                      *ngIf="
+                        bien.rendementSurValeurEstimee !== null &&
+                        bien.rendementSurValeurEstimee !== undefined;
+                        else rendementEstimeAbsent
+                      ">
+                      {{ bien.rendementSurValeurEstimee | number:'1.2-2' }} %
+                    </ng-container>
+                    <ng-template #rendementEstimeAbsent>
+                      Non calculable
+                    </ng-template>
+                  </strong>
+                </div>
+
+              </div>
+
+            </div>
+
+            <!-- VENTILATION DES CHARGES -->
+
+            <div class="rentabilite-ventilation">
+
+              <h5>Ventilation des charges</h5>
+
+              <p-table
+                styleClass="table-responsive-stack"
+                [value]="bien.ventilationCharges || []">
+
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th>Type de charge</th>
+                    <th>Montant engagé</th>
+                    <th>Montant payé</th>
+                    <th>Nombre de dépenses</th>
+                  </tr>
+                </ng-template>
+
+                <ng-template pTemplate="body" let-charge>
+                  <tr>
+                    <td data-label="Type de charge">
+                      {{ charge.typeCharge }}
+                    </td>
+                    <td data-label="Montant engagé" class="nowrap">
+                      {{ charge.montantEngage | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                    </td>
+                    <td data-label="Montant payé" class="nowrap">
+                      {{ charge.montantPaye | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                    </td>
+                    <td data-label="Nombre de dépenses">
+                      {{ charge.nombreDepenses }}
+                    </td>
+                  </tr>
+                </ng-template>
+
+                <ng-template pTemplate="emptymessage">
+                  <tr>
+                    <td colspan="4" class="text-center">
+                      Aucune charge enregistrée pour ce bien sur la période.
+                    </td>
+                  </tr>
+                </ng-template>
+
+              </p-table>
+
+            </div>
+
+          </div>
+
+          <div
+            *ngIf="
+              !donneesBrutesGlobales.biens ||
+              donneesBrutesGlobales.biens.length === 0
+            "
+            class="empty-report">
+            Aucun bien immobilier trouvé pour la période sélectionnée.
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- ======================================================
+           CAS 6 : ÉTAT LOCATIF DES BIENS
+           ====================================================== -->
+
+      <div *ngIf="typeRapportActif === 'etat-locatif'">
+
+        <!-- SYNTHÈSE GLOBALE -->
+
+        <div
+          class="etat-locatif-synthese"
+          *ngIf="donneesBrutesGlobales">
+
+          <!-- DATE DE RÉFÉRENCE -->
+
+          <div class="etat-locatif-date">
+
+            <div class="etat-locatif-date-icon">
+              <i class="pi pi-calendar"></i>
+            </div>
+
+            <div class="etat-locatif-date-contenu">
+              <span class="etat-locatif-label">Date de référence</span>
+              <strong>
+                {{ donneesBrutesGlobales.dateRapport | date:'dd/MM/yyyy' }}
+              </strong>
+            </div>
+
+          </div>
+
+          <!-- INDICATEURS PRINCIPAUX -->
+
+          <div class="etat-locatif-indicateurs">
+
+            <div class="etat-indicateur-card">
+              <div class="etat-indicateur-icon">
+                <i class="pi pi-building"></i>
+              </div>
+              <div class="etat-indicateur-contenu">
+                <span>Biens immobiliers</span>
+                <strong>{{ donneesBrutesGlobales.nombreBiens }}</strong>
+              </div>
+            </div>
+
+            <div class="etat-indicateur-card">
+              <div class="etat-indicateur-icon">
+                <i class="pi pi-th-large"></i>
+              </div>
+              <div class="etat-indicateur-contenu">
+                <span>Unités locatives</span>
+                <strong>{{ donneesBrutesGlobales.nombreUnites }}</strong>
+              </div>
+            </div>
+
+            <div class="etat-indicateur-card">
+              <div class="etat-indicateur-icon loue">
+                <i class="pi pi-home"></i>
+              </div>
+              <div class="etat-indicateur-contenu">
+                <span>Unités louées</span>
+                <strong>{{ donneesBrutesGlobales.nombreUnitesLouees }}</strong>
+              </div>
+            </div>
+
+            <div class="etat-indicateur-card">
+              <div class="etat-indicateur-icon occupation">
+                <i class="pi pi-chart-pie"></i>
+              </div>
+              <div class="etat-indicateur-contenu">
+                <span>Taux d'occupation</span>
+                <strong>
+                  {{ donneesBrutesGlobales.tauxOccupation | number:'1.2-2' }} %
+                </strong>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- RÉPARTITION DES UNITÉS -->
+
+          <div class="etat-locatif-section">
+
+            <h4>
+              <i class="pi pi-chart-bar"></i>
+              Répartition des unités
+            </h4>
+
+            <div class="etat-repartition-grid">
+
+              <div class="etat-repartition-item">
+                <span class="etat-repartition-dot loue"></span>
+                <span>Louées</span>
+                <strong>{{ donneesBrutesGlobales.nombreUnitesLouees }}</strong>
+              </div>
+
+              <div class="etat-repartition-item">
+                <span class="etat-repartition-dot disponible"></span>
+                <span>Disponibles</span>
+                <strong>{{ donneesBrutesGlobales.nombreUnitesDisponibles }}</strong>
+              </div>
+
+              <div class="etat-repartition-item">
+                <span class="etat-repartition-dot reserve"></span>
+                <span>Réservées</span>
+                <strong>{{ donneesBrutesGlobales.nombreUnitesReservees }}</strong>
+              </div>
+
+              <div class="etat-repartition-item">
+                <span class="etat-repartition-dot travaux"></span>
+                <span>En travaux</span>
+                <strong>{{ donneesBrutesGlobales.nombreUnitesEnTravaux }}</strong>
+              </div>
+
+            </div>
+
+          </div>
+
+          <!-- ANOMALIES -->
+
+          <div
+            class="etat-anomalies"
+            [class.aucune-anomalie]="donneesBrutesGlobales.nombreAnomalies === 0">
+
+            <div class="etat-anomalies-icon">
+              <i
+                class="pi"
+                [class.pi-exclamation-triangle]="donneesBrutesGlobales.nombreAnomalies > 0"
+                [class.pi-check-circle]="donneesBrutesGlobales.nombreAnomalies === 0">
+              </i>
+            </div>
+
+            <div class="etat-anomalies-contenu">
+              <span>
+                {{
+                  donneesBrutesGlobales.nombreAnomalies > 0
+                    ? 'Anomalies détectées'
+                    : 'Aucune anomalie détectée'
+                }}
+              </span>
+              <strong>{{ donneesBrutesGlobales.nombreAnomalies }}</strong>
+            </div>
+
+          </div>
+
+          <!-- SITUATION FINANCIÈRE -->
+
+          <div class="etat-locatif-section">
+
+            <h4>
+              <i class="pi pi-wallet"></i>
+              Situation financière mensuelle
+            </h4>
+
+            <div class="etat-finances-grid">
+
+              <!-- MONTANTS CONTRACTUELS -->
+
+              <div class="etat-finance-card contractuel">
+
+                <div class="etat-finance-header">
+                  <div>
+                    <span class="etat-finance-sous-titre">REVENUS ACTUELS</span>
+                    <h5>Montants contractuels</h5>
+                  </div>
+                  <i class="pi pi-file-edit"></i>
+                </div>
+
+                <div class="etat-finance-ligne">
+                  <span>Loyers mensuels</span>
+                  <strong>
+                    {{ donneesBrutesGlobales.totalLoyersMensuelsContractuels | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                  </strong>
+                </div>
+
+                <div class="etat-finance-ligne">
+                  <span>Charges locatives</span>
+                  <strong>
+                    {{ donneesBrutesGlobales.totalChargesLocativesMensuellesContractuelles | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                  </strong>
+                </div>
+
+                <div class="etat-finance-total">
+                  <span>Total mensuel contractuel</span>
+                  <strong>
+                    {{
+                      (
+                        (donneesBrutesGlobales.totalLoyersMensuelsContractuels || 0) +
+                        (donneesBrutesGlobales.totalChargesLocativesMensuellesContractuelles || 0)
+                      ) | currency:'XAF':'symbol':'1.0-0':'fr-FR'
+                    }}
+                  </strong>
+                </div>
+
+              </div>
+
+              <!-- MONTANTS POTENTIELS -->
+
+              <div class="etat-finance-card potentiel">
+
+                <div class="etat-finance-header">
+                  <div>
+                    <span class="etat-finance-sous-titre">CAPACITÉ LOCATIVE</span>
+                    <h5>Montants potentiels</h5>
+                  </div>
+                  <i class="pi pi-chart-line"></i>
+                </div>
+
+                <div class="etat-finance-ligne">
+                  <span>Loyers mensuels</span>
+                  <strong>
+                    {{ donneesBrutesGlobales.totalLoyersMensuelsPotentiels | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                  </strong>
+                </div>
+
+                <div class="etat-finance-ligne">
+                  <span>Charges locatives</span>
+                  <strong>
+                    {{ donneesBrutesGlobales.totalChargesLocativesMensuellesPotentielles | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                  </strong>
+                </div>
+
+                <div class="etat-finance-total">
+                  <span>Total mensuel potentiel</span>
+                  <strong>
+                    {{
+                      (
+                        (donneesBrutesGlobales.totalLoyersMensuelsPotentiels || 0) +
+                        (donneesBrutesGlobales.totalChargesLocativesMensuellesPotentielles || 0)
+                      ) | currency:'XAF':'symbol':'1.0-0':'fr-FR'
+                    }}
+                  </strong>
+                </div>
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- DÉTAIL PAR BIEN IMMOBILIER -->
+
+        <div
+          class="rentabilite-detail etat-locatif-detail"
+          *ngIf="donneesBrutesGlobales">
+
+          <h3>Détail par bien immobilier</h3>
+
+          <div
+            class="rentabilite-bien-card"
+            *ngFor="let bien of (donneesBrutesGlobales.biens || [])">
+
+            <!-- EN-TÊTE DU BIEN -->
+
+            <div class="rentabilite-bien-header">
+
+              <div>
+                <h4>{{ bien.nom || 'Bien immobilier' }}</h4>
+
+                <div class="rentabilite-reference">
+
+                  <span *ngIf="bien.reference">
+                    Référence : {{ bien.reference }}
+                  </span>
+
+                  <span *ngIf="bien.typeBien">
+                    Type : {{ bien.typeBien }}
+                  </span>
+
+                  <span *ngIf="bien.adresse">{{ bien.adresse }}</span>
+                  <span *ngIf="bien.ville">{{ bien.ville }}</span>
+                  <span *ngIf="bien.quartier">{{ bien.quartier }}</span>
+
+                </div>
+              </div>
+
+            </div>
+
+            <!-- INDICATEURS DU BIEN -->
+
+            <div class="rentabilite-bien-grid">
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Unités totales</span>
+                <strong>{{ bien.nombreUnites }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Unités louées</span>
+                <strong>{{ bien.nombreUnitesLouees }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Unités disponibles</span>
+                <strong>{{ bien.nombreUnitesDisponibles }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Unités réservées</span>
+                <strong>{{ bien.nombreUnitesReservees }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Unités en travaux</span>
+                <strong>{{ bien.nombreUnitesEnTravaux }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Taux d'occupation</span>
+                <strong>{{ bien.tauxOccupation | number:'1.2-2' }} %</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Anomalies</span>
+                <strong>{{ bien.nombreAnomalies }}</strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Loyers mensuels contractuels</span>
+                <strong>
+                  {{ bien.totalLoyersMensuelsContractuels | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                </strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Charges mensuelles contractuelles</span>
+                <strong>
+                  {{ bien.totalChargesLocativesMensuellesContractuelles | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                </strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Loyers mensuels potentiels</span>
+                <strong>
+                  {{ bien.totalLoyersMensuelsPotentiels | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                </strong>
+              </div>
+
+              <div class="rentabilite-indicateur">
+                <span class="summary-label">Charges mensuelles potentielles</span>
+                <strong>
+                  {{ bien.totalChargesLocativesMensuellesPotentielles | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                </strong>
+              </div>
+
+            </div>
+
+            <!-- TABLEAU DES UNITÉS LOCATIVES -->
+
+            <div class="rentabilite-ventilation">
+
+              <h5>État des unités locatives</h5>
+
+              <p-table
+                styleClass="table-responsive-stack"
+                [value]="bien.unites || []"
+                [paginator]="(bien.unites?.length || 0) > 10"
+                [rows]="10"
+                [responsiveLayout]="'scroll'">
+
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th>Référence</th>
+                    <th>Type</th>
+                    <th>Statut</th>
+                    <th>Locataire</th>
+                    <th>Contrat</th>
+                    <th>Début</th>
+                    <th>Fin</th>
+                    <th>Loyer mensuel</th>
+                    <th>Charges mensuelles</th>
+                  </tr>
+                </ng-template>
+
+                <ng-template pTemplate="body" let-unite>
+                  <tr [class.text-danger]="unite.estEnAnomalie">
+
+                    <td data-label="Référence">
+                      <strong>{{ unite.reference }}</strong>
+
+                      <div
+                        *ngIf="unite.estEnAnomalie"
+                        class="text-danger">
+                        <small>
+                          <i class="pi pi-exclamation-triangle"></i>
+                          {{ unite.descriptionAnomalie }}
+                        </small>
+                      </div>
+                    </td>
+
+                    <td data-label="Type">
+                      {{ unite.typeUnite }}
+                    </td>
+
+                    <td data-label="Statut">
+                      <span
+                        [class.statut-loue]="unite.estLouee"
+                        [class.statut-anomalie]="unite.estEnAnomalie">
+                        {{ unite.statut }}
+                      </span>
+                    </td>
+
+                    <td data-label="Locataire">
+                      {{ unite.nomLocataire || '—' }}
+                    </td>
+
+                    <td data-label="Contrat">
+                      {{ unite.referenceContrat || '—' }}
+                    </td>
+
+                    <td data-label="Début" class="nowrap">
+                      {{
+                        unite.dateDebutContrat
+                          ? (unite.dateDebutContrat | date:'dd/MM/yyyy')
+                          : '—'
+                      }}
+                    </td>
+
+                    <td data-label="Fin" class="nowrap">
+                      {{
+                        unite.dateFinContrat
+                          ? (unite.dateFinContrat | date:'dd/MM/yyyy')
+                          : '—'
+                      }}
+                    </td>
+
+                    <td data-label="Loyer mensuel" class="nowrap">
+
+                      <ng-container
+                        *ngIf="
+                          unite.loyerMensuelContractuel !== null &&
+                          unite.loyerMensuelContractuel !== undefined;
+                          else loyerPotentiel
+                        ">
+                        {{ unite.loyerMensuelContractuel | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                      </ng-container>
+
+                      <ng-template #loyerPotentiel>
+                        {{ unite.loyerMensuelPotentiel | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                        <small class="text-color-secondary">Potentiel</small>
+                      </ng-template>
+
+                    </td>
+
+                    <td data-label="Charges mensuelles" class="nowrap">
+
+                      <ng-container
+                        *ngIf="
+                          unite.chargesLocativesMensuellesContractuelles !== null &&
+                          unite.chargesLocativesMensuellesContractuelles !== undefined;
+                          else chargesPotentielles
+                        ">
+                        {{ unite.chargesLocativesMensuellesContractuelles | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                      </ng-container>
+
+                      <ng-template #chargesPotentielles>
+                        {{ unite.chargesLocativesMensuellesPotentielles | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                        <small class="text-color-secondary">Potentielles</small>
+                      </ng-template>
+
+                    </td>
+
+                  </tr>
+                </ng-template>
+
+                <ng-template pTemplate="emptymessage">
+                  <tr>
+                    <td colspan="9" class="text-center">
+                      Aucune unité locative trouvée pour ce bien.
+                    </td>
+                  </tr>
+                </ng-template>
+
+              </p-table>
+
+            </div>
+
+          </div>
+
+          <div
+            *ngIf="
+              !donneesBrutesGlobales.biens ||
+              donneesBrutesGlobales.biens.length === 0
+            "
+            class="empty-report">
+            Aucun bien immobilier trouvé à la date sélectionnée.
+          </div>
+
+        </div>
 
       </div>
 
@@ -1141,55 +1334,32 @@
   </div>
 </div>
 
-
 <!-- ============================================================
      MODALE DE PARAMÈTRES
      ============================================================ -->
 
 <p-dialog
   [(visible)]="displayModalParametres"
-
   [header]="titreModalParametres"
-
   [modal]="true"
-
   [draggable]="false"
-
   [resizable]="false"
-
   [closable]="true"
-
-  [style]="{
-    width: '480px'
-  }"
-
+  [style]="{ width: '480px' }"
   [breakpoints]="{
     '768px': '85vw',
     '480px': '95vw'
   }"
-
   styleClass="rapport-param-dialog">
 
-
-  <!-- ==========================================================
-       FORMULAIRE ENCAISSEMENTS
-       ========================================================== -->
+  <!-- FORMULAIRE ENCAISSEMENTS -->
 
   <div
     class="param-form"
-    *ngIf="
-      rapportCibleParametres ===
-      'encaissements'
-    ">
+    *ngIf="rapportCibleParametres === 'encaissements'">
 
-
-    <!-- Date début -->
     <div class="field">
-
-      <label for="dateDebut">
-        Date de début *
-      </label>
-
+      <label for="dateDebut">Date de début *</label>
       <input
         id="dateDebut"
         type="date"
@@ -1197,17 +1367,10 @@
         [(ngModel)]="paramDateDebut"
         required
         class="unified-input-select" />
-
     </div>
 
-
-    <!-- Date fin -->
     <div class="field">
-
-      <label for="dateFin">
-        Date de fin *
-      </label>
-
+      <label for="dateFin">Date de fin *</label>
       <input
         id="dateFin"
         type="date"
@@ -1216,34 +1379,74 @@
         [min]="paramDateDebut"
         required
         class="unified-input-select" />
-
     </div>
 
   </div>
 
-
-  <!-- ==========================================================
-       FORMULAIRE HISTORIQUE LOCATAIRE
-       ========================================================== -->
+  <!-- FORMULAIRE RENTABILITÉ -->
 
   <div
     class="param-form"
-    *ngIf="
-      rapportCibleParametres ===
-      'historique-locataire'
-    ">
-
+    *ngIf="rapportCibleParametres === 'rentabilite'">
 
     <div class="field">
+      <label for="rentabiliteDateDebut">Date de début *</label>
+      <input
+        id="rentabiliteDateDebut"
+        type="date"
+        pInputText
+        [(ngModel)]="paramDateDebut"
+        required
+        class="unified-input-select" />
+    </div>
 
-      <label for="filtreLocataire">
-        Locataire
-      </label>
+    <div class="field">
+      <label for="rentabiliteDateFin">Date de fin *</label>
+      <input
+        id="rentabiliteDateFin"
+        type="date"
+        pInputText
+        [(ngModel)]="paramDateFin"
+        [min]="paramDateDebut"
+        required
+        class="unified-input-select" />
+    </div>
 
+  </div>
 
-      <!-- ------------------------------------------------------
-           RECHERCHE
-           ------------------------------------------------------ -->
+  <!-- FORMULAIRE ÉTAT LOCATIF -->
+
+  <div
+    class="param-form"
+    *ngIf="rapportCibleParametres === 'etat-locatif'">
+
+    <div class="field">
+      <label for="dateRapport">Date du rapport *</label>
+
+      <input
+        id="dateRapport"
+        type="date"
+        pInputText
+        [(ngModel)]="paramDateRapport"
+        required
+        class="unified-input-select" />
+
+      <small class="text-color-secondary">
+        Le rapport présentera la situation locative des biens et des unités
+        à la date sélectionnée.
+      </small>
+    </div>
+
+  </div>
+
+  <!-- FORMULAIRE HISTORIQUE LOCATAIRE -->
+
+  <div
+    class="param-form"
+    *ngIf="rapportCibleParametres === 'historique-locataire'">
+
+    <div class="field">
+      <label for="filtreLocataire">Locataire</label>
 
       <input
         id="filtreLocataire"
@@ -1253,53 +1456,33 @@
         placeholder="Rechercher par nom, prénom..."
         class="unified-input-select" />
 
-
-      <!-- ------------------------------------------------------
-           SÉLECTION
-           ------------------------------------------------------ -->
-
       <select
         id="locataireId"
         aria-label="Locataire"
         [(ngModel)]="LocataireId"
         class="unified-input-select">
 
-        <option
-          [ngValue]="null"
-          disabled>
-
+        <option [ngValue]="null" disabled>
           Sélectionner un locataire dans la liste
-
         </option>
 
-
         <option
-          *ngFor="
-            let loc
-            of locatairesFiltres
-          "
-          [value]="loc.value">
-
+          *ngFor="let loc of locatairesFiltres"
+          [ngValue]="loc.value">
           {{ loc.label }}
-
         </option>
 
       </select>
-
     </div>
 
   </div>
 
-
-  <!-- ==========================================================
-       FOOTER DE LA MODALE
-       ========================================================== -->
+  <!-- FOOTER -->
 
   <ng-template pTemplate="footer">
 
     <div class="dialog-actions">
 
-      <!-- Annuler -->
       <button
         pButton
         label="Annuler"
@@ -1308,8 +1491,6 @@
         (click)="displayModalParametres = false">
       </button>
 
-
-      <!-- Générer -->
       <button
         pButton
         label="Générer"

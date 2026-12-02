@@ -53,5 +53,7 @@ public class UniteLocative : BaseEntity
 
     // Charges directement affectées à cette unité.
     public ICollection<ChargeBien> Charges { get; set; } = [];
+
+    public ICollection<HistoriqueStatutUniteLocative> HistoriquesStatuts { get; set; } = [];
 }
 

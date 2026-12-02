@@ -1,4 +1,6 @@
-﻿using MarionGI.Infrastructure.Pdf;
+﻿using MarionGI.Application.Dtos.Rapports;
+using MarionGI.Application.Interfaces.Rapports;
+using MarionGI.Infrastructure.Pdf;
 using Microsoft.AspNetCore.Hosting;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -243,6 +245,12 @@ public class RapportPdfService : IRapportPdfService
         });
 
         return document.GeneratePdf();
+    }
+
+    public byte[] GenererRapportRentabilitePdf(
+    RapportRentabiliteDto rapport)
+    {
+        return RapportRentabilitePdfBuilder.Generer(rapport);
     }
 
     // =========================================================
@@ -1763,4 +1771,16 @@ public class RapportPdfService : IRapportPdfService
             Email = string.Empty
         };
     }
+
+
+    public byte[] GenererRapportEtatLocatifPdf(
+        RapportEtatLocatifDto rapport)
+    {
+        ArgumentNullException.ThrowIfNull(rapport);
+
+        QuestPDF.Settings.License = LicenseType.Community;
+
+        return RapportEtatLocatifPdfBuilder.Generer(rapport);
+    }
+
 }

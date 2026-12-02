@@ -1,8 +1,21 @@
-﻿using System.Text.Json;
+﻿using MarionGI.Application.Dtos.Rapports;
+using System.Text.Json;
 
-namespace MarionGI.Infrastructure.Pdf;
+namespace MarionGI.Application.Interfaces.Rapports;
 
 public interface IRapportPdfService
 {
-    byte[] GenererRapportPdf(string typeRapport, string titreRapport, JsonElement donneesBrutes);
+    // Génération générique des rapports.
+    byte[] GenererRapportPdf(
+        string typeRapport,
+        string titreRapport,
+        JsonElement donneesBrutes);
+
+    // Génération spécialisée du rapport de rentabilité.
+    byte[] GenererRapportRentabilitePdf(
+        RapportRentabiliteDto rapport);
+
+    // Génération spécialisée du rapport d'état locatif.
+    byte[] GenererRapportEtatLocatifPdf(
+        RapportEtatLocatifDto rapport);
 }

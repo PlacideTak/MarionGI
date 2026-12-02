@@ -57,9 +57,11 @@ public class MarionDbContext : DbContext
     public DbSet<DeclarationFiscale> DeclarationsFiscales =>
         Set<DeclarationFiscale>();
 
-
     public DbSet<NotificationEmail> NotificationsEmails =>
         Set<NotificationEmail>();
+
+    public DbSet<HistoriqueStatutUniteLocative>
+    HistoriquesStatutsUnitesLocatives => Set<HistoriqueStatutUniteLocative>();
 
     // ============================================================
     // 2. Conventions EF Core
@@ -419,6 +421,9 @@ public class MarionDbContext : DbContext
             entity.Property(c => c.Statut)
                 .IsRequired()
                 .HasDefaultValue(StatutContrat.Actif);
+
+            entity.Property(c => c.DateResiliation)
+                .IsRequired(false);
 
             entity.Property(c => c.CheminDocumentContrat).HasMaxLength(1000);
             entity.Property(c => c.Observations).HasMaxLength(4000);
@@ -1380,6 +1385,32 @@ public class MarionDbContext : DbContext
                 .IsUnique()
                 .HasDatabaseName("IX_TentativesPaiement_PaiementId_EnAttente")
                 .HasFilter("[EstSupprime] = 0 AND [Statut] = 1");
+        });
+
+
+        // ========================================================
+        // 3.24. HISTORIQUE STATUT UNITE LOCATIVE
+        // ========================================================
+        modelBuilder.Entity<HistoriqueStatutUniteLocative>(entity =>
+        {
+            entity.HasQueryFilter(h => !h.EstSupprime);
+
+            entity.Property(h => h.DateChangement)
+                .IsRequired();
+
+            entity.Property(h => h.Observations)
+                .HasMaxLength(2000);
+
+            entity.HasOne(h => h.UniteLocative)
+                .WithMany(u => u.HistoriquesStatuts)
+                .HasForeignKey(h => h.UniteLocativeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(h => new
+            {
+                h.UniteLocativeId,
+                h.DateChangement
+            });
         });
 
         // ========================================================

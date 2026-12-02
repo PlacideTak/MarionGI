@@ -57,6 +57,9 @@ public class Contrat : BaseEntity
     public StatutContrat Statut { get; set; }
         = StatutContrat.Actif;
 
+    // Date effective de résiliation, si applicable.
+    public DateTime? DateResiliation { get; set; }
+
     // Paiements associés.
     public ICollection<Paiement> Paiements { get; set; } = [];
 }

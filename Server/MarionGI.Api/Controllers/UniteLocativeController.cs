@@ -575,6 +575,13 @@ public class UnitesLocativesController : ControllerBase
 
             _context.UnitesLocatives.Add(unite);
 
+            AjouterHistoriqueStatut(
+                unite,
+                null,
+                unite.Statut,
+                estEtatInitial: true,
+                observations: "Statut initial à la création de l'unité.");
+
             await _context.SaveChangesAsync(cancellationToken);
         }
         catch
@@ -824,6 +831,19 @@ public class UnitesLocativesController : ControllerBase
             unite.BienImmobilierId = request.BienImmobilierId;
             unite.Photos = photosFinales;
 
+            var ancienStatut = unite.Statut;
+
+            unite.Statut = contratActifExiste ? StatutDisponibilite.Loue : request.Statut;
+
+            if (ancienStatut != unite.Statut)
+            {
+                AjouterHistoriqueStatut(
+                    unite,
+                    ancienStatut,
+                    unite.Statut,
+                    observations: "Modification du statut lors de la modification de l'unité.");
+            }
+
             await _context.SaveChangesAsync(cancellationToken);
         }
         catch
@@ -908,9 +928,22 @@ public class UnitesLocativesController : ControllerBase
                     c.Statut == StatutContrat.Actif,
                 cancellationToken);
 
-        unite.Statut = contratActifExiste
+        var ancienStatut = unite.Statut;
+
+        var nouveauStatut = contratActifExiste
             ? StatutDisponibilite.Loue
             : request.Statut;
+
+        unite.Statut = nouveauStatut;
+
+        if (ancienStatut != nouveauStatut)
+        {
+            AjouterHistoriqueStatut(
+                unite,
+                ancienStatut,
+                nouveauStatut,
+                observations: "Modification directe du statut de l'unité.");
+        }
 
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -994,6 +1027,35 @@ public class UnitesLocativesController : ControllerBase
         {
             Message = "Unité locative supprimée logiquement avec succès."
         });
+    }
+
+    // ============================================================
+    // HISTORIQUE DES STATUTS
+    // ============================================================
+
+    private void AjouterHistoriqueStatut(
+        UniteLocative unite,
+        StatutDisponibilite? ancienStatut,
+        StatutDisponibilite nouveauStatut,
+        bool estEtatInitial = false,
+        string? observations = null)
+    {
+        var maintenant = DateTime.UtcNow;
+
+        var historique = new HistoriqueStatutUniteLocative
+        {
+            Id = Guid.NewGuid(),
+            UniteLocativeId = unite.Id,
+            AncienStatut = ancienStatut,
+            NouveauStatut = nouveauStatut,
+            DateChangement = maintenant,
+            EstEtatInitial = estEtatInitial,
+            Observations = observations,
+            DateCreation = maintenant,
+            EstSupprime = false
+        };
+
+        _context.HistoriquesStatutsUnitesLocatives.Add(historique);
     }
 
     // ============================================================

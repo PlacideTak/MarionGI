@@ -56,6 +56,9 @@ builder.Services.AddScoped<IRapportRentabiliteRepository, RapportRentabiliteRepo
 builder.Services.AddScoped<IRapportEtatLocatifService, RapportEtatLocatifService>();
 builder.Services.AddScoped<IRapportEtatLocatifRepository, RapportEtatLocatifRepository>();
 builder.Services.AddScoped<IDeclarationFiscaleVerificationService,  DeclarationFiscaleVerificationService>();
+builder.Services.AddScoped<IRapportOccupationVacanceRepository, RapportOccupationVacanceRepository>();
+builder.Services.AddScoped<IRapportOccupationVacanceService, RapportOccupationVacanceService>();
+
 // 🎯 AJOUT: Service métier pour les Contrats
 //builder.Services.AddScoped<IContratService, ContratService>();
 

@@ -405,6 +405,18 @@ public class RapportPdfService : IRapportPdfService
                 return;
 
             // -------------------------------------------------
+            // CHARGES ET DÉPENSES IMMOBILIÈRES
+            // -------------------------------------------------
+
+            case "charges-biens":
+
+                GenererChargesBiens(
+                    col,
+                    objet);
+
+                return;
+
+            // -------------------------------------------------
             // RAPPORT GÉNÉRIQUE
             // -------------------------------------------------
 
@@ -972,39 +984,125 @@ public class RapportPdfService : IRapportPdfService
     // CONTRATS
     // =========================================================
 
+
     private static void GenererContrats(
-     ColumnDescriptor col,
-     JsonElement donnees)
+        ColumnDescriptor col,
+        JsonElement donnees)
     {
         // ========================================================
-        // RÉCUPÉRATION DU TABLEAU
+        // RÉCUPÉRATION DES CRITÈRES ET DES CONTRATS
         // ========================================================
 
         JsonElement contrats = donnees;
+        JsonElement criteres = default;
 
-        if (donnees.ValueKind == JsonValueKind.Object &&
-            TryGetProperty(
-                donnees,
-                "contrats",
-                out var contratsProperty) &&
-            contratsProperty.ValueKind == JsonValueKind.Array)
+        if (donnees.ValueKind == JsonValueKind.Object)
         {
-            contrats = contratsProperty;
+            if (TryGetProperty(
+                    donnees,
+                    "criteres",
+                    out var criteresProperty) &&
+                criteresProperty.ValueKind == JsonValueKind.Object)
+            {
+                criteres = criteresProperty;
+            }
+
+            if (TryGetProperty(
+                    donnees,
+                    "contrats",
+                    out var contratsProperty) &&
+                contratsProperty.ValueKind == JsonValueKind.Array)
+            {
+                contrats = contratsProperty;
+            }
         }
 
         // ========================================================
-        // VÉRIFICATION
+        // CRITÈRES DE SÉLECTION
         // ========================================================
 
-        if (contrats.ValueKind != JsonValueKind.Array ||
-            !contrats.EnumerateArray().Any())
+        if (criteres.ValueKind == JsonValueKind.Object)
+        {
+            var statut = GetString(criteres, "statut");
+            var echeance = GetString(criteres, "echeance");
+
+            col.Item()
+                .PaddingBottom(12)
+                .Background("#F3F7F5")
+                .Border(1)
+                .BorderColor("#D5E5DC")
+                .Padding(10)
+                .Column(section =>
+                {
+                    section.Item()
+                        .Text("CRITÈRES DE SÉLECTION")
+                        .Bold()
+                        .FontSize(10)
+                        .FontColor("#1F6F54");
+
+                    section.Item()
+                        .PaddingTop(7)
+                        .Text(text =>
+                        {
+                            text.Span("Statut du contrat : ").Bold();
+                            text.Span(
+                                string.IsNullOrWhiteSpace(statut)
+                                    ? "Non précisé"
+                                    : statut);
+                        });
+
+                    section.Item()
+                        .PaddingTop(4)
+                        .Text(text =>
+                        {
+                            text.Span("Échéance contractuelle : ").Bold();
+                            text.Span(
+                                string.IsNullOrWhiteSpace(echeance)
+                                    ? "Non précisée"
+                                    : echeance);
+                        });
+                });
+        }
+
+        // ========================================================
+        // VÉRIFICATION DES DONNÉES
+        // ========================================================
+
+        if (contrats.ValueKind != JsonValueKind.Array)
         {
             AfficherAucuneDonnee(col);
             return;
         }
 
+        var nombreContrats = contrats.GetArrayLength();
+
+        if (nombreContrats == 0)
+        {
+            col.Item()
+                .PaddingTop(15)
+                .AlignCenter()
+                .Text("Aucun contrat ne correspond aux critères sélectionnés.")
+                .Italic()
+                .FontColor(Colors.Grey.Darken1);
+
+            return;
+        }
+
         // ========================================================
-        // COLONNES
+        // NOMBRE DE CONTRATS
+        // ========================================================
+
+        col.Item()
+            .PaddingBottom(10)
+            .Text(text =>
+            {
+                text.Span("Nombre de contrats : ").Bold();
+                text.Span(nombreContrats.ToString(
+                    CultureInfo.CurrentCulture));
+            });
+
+        // ========================================================
+        // TABLEAU DES CONTRATS
         // ========================================================
 
         GenererTableauGenerique(
@@ -1023,6 +1121,261 @@ public class RapportPdfService : IRapportPdfService
             "montantCaution",
             "statutContrat"
             });
+    }
+
+    // =========================================================
+    // CHARGES ET DÉPENSES IMMOBILIÈRES
+    // =========================================================
+
+    private void GenererChargesBiens(
+        ColumnDescriptor col,
+        JsonElement donnees)
+    {
+        if (donnees.ValueKind != JsonValueKind.Object)
+        {
+            AfficherAucuneDonnee(col);
+            return;
+        }
+
+        // =====================================================
+        // 1. SYNTHÈSE
+        // =====================================================
+
+        if (TryGetProperty(donnees, "synthese", out var synthese) &&
+            synthese.ValueKind == JsonValueKind.Object)
+        {
+            AjouterTitreSection(col, "Synthèse des dépenses");
+
+            GenererObjetGenerique(col, synthese);
+        }
+
+        // =====================================================
+        // 2. RÉPARTITION PAR CATÉGORIE
+        // =====================================================
+
+        if (TryGetProperty(
+                donnees,
+                "repartitionCategories",
+                out var categories) &&
+            categories.ValueKind == JsonValueKind.Array)
+        {
+            AjouterTitreSection(
+                col,
+                "Répartition des dépenses par catégorie");
+
+            GenererTableauGenerique(
+                col,
+                categories,
+                new[]
+                {
+                "Categorie",
+                "NombreDepenses",
+                "MontantTotal",
+                "Pourcentage"
+                });
+        }
+
+        // =====================================================
+        // 3. ÉVOLUTION MENSUELLE
+        // =====================================================
+
+        if (TryGetProperty(
+                donnees,
+                "evolutionMensuelle",
+                out var evolution) &&
+            evolution.ValueKind == JsonValueKind.Array)
+        {
+            AjouterTitreSection(
+                col,
+                "Évolution mensuelle des dépenses");
+
+            GenererEvolutionMensuelleCharges(
+                col,
+                evolution);
+        }
+
+        // =====================================================
+        // 4. COMPARAISON DES BIENS
+        // =====================================================
+
+        if (TryGetProperty(
+                donnees,
+                "comparaisonBiens",
+                out var comparaison) &&
+            comparaison.ValueKind == JsonValueKind.Array)
+        {
+            AjouterTitreSection(
+                col,
+                "Comparaison des biens immobiliers");
+
+            GenererTableauGenerique(
+                col,
+                comparaison,
+                new[]
+                {
+                "ReferenceBien",
+                "NomBien",
+                "NombreDepenses",
+                "MontantTotal",
+                "MontantPaye",
+                "MontantImpaye"
+                });
+        }
+
+        // =====================================================
+        // 5. DÉTAIL DES DÉPENSES
+        // =====================================================
+
+        if (TryGetProperty(
+                donnees,
+                "depenses",
+                out var depenses) &&
+            depenses.ValueKind == JsonValueKind.Array)
+        {
+            AjouterTitreSection(
+                col,
+                "Détail des dépenses");
+
+            GenererTableauGenerique(
+                col,
+                depenses,
+                new[]
+                {
+                "DateDepense",
+                "ReferenceBien",
+                "NomBien",
+                "ReferenceUnite",
+                "Categorie",
+                "Description",
+                "NomFournisseur",
+                "MontantTTC",
+                "DatePaiement",
+                "EstPayee"
+                });
+        }
+    }
+
+    // =========================================================
+    // TITRE DE SECTION
+    // =========================================================
+
+    private static void AjouterTitreSection(
+        ColumnDescriptor col,
+        string titre)
+    {
+        col.Item()
+            .PaddingTop(16)
+            .PaddingBottom(7)
+            .Text(titre)
+            .Bold()
+            .FontSize(11)
+            .FontColor("#1F6F54");
+    }
+
+    // =========================================================
+    // ÉVOLUTION MENSUELLE DES CHARGES
+    // =========================================================
+
+    private static void GenererEvolutionMensuelleCharges(
+     ColumnDescriptor col,
+     JsonElement evolution)
+    {
+        if (evolution.ValueKind != JsonValueKind.Array ||
+            evolution.GetArrayLength() == 0)
+        {
+            AfficherAucuneDonnee(col);
+            return;
+        }
+
+        col.Item().Table(table =>
+        {
+            table.ColumnsDefinition(columns =>
+            {
+                columns.RelativeColumn(2);
+                columns.RelativeColumn(2);
+                columns.RelativeColumn(2);
+                columns.RelativeColumn(2);
+            });
+
+            table.Cell()
+                .Element(HeaderCellStyle)
+                .Text("Mois");
+
+            table.Cell()
+                .Element(HeaderCellStyle)
+                .Text("Montant total");
+
+            table.Cell()
+                .Element(HeaderCellStyle)
+                .Text("Montant payé");
+
+            table.Cell()
+                .Element(HeaderCellStyle)
+                .Text("Montant impayé");
+
+            foreach (var ligne in evolution.EnumerateArray())
+            {
+                if (ligne.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                var libelleMois = GetString(
+                    ligne,
+                    "libelleMois");
+
+                table.Cell()
+                    .Element(DataCellStyle)
+                    .Text(
+                        string.IsNullOrWhiteSpace(libelleMois)
+                            ? "-"
+                            : libelleMois);
+
+                table.Cell()
+                    .Element(DataCellStyle)
+                    .Text(FormaterMontant(
+                        GetDecimal(ligne, "montantTotal")));
+
+                table.Cell()
+                    .Element(DataCellStyle)
+                    .Text(FormaterMontant(
+                        GetDecimal(ligne, "montantPaye")));
+
+                table.Cell()
+                    .Element(DataCellStyle)
+                    .Text(FormaterMontant(
+                        GetDecimal(ligne, "montantImpaye")));
+            }
+        });
+    }
+
+    // =========================================================
+    // LECTURE D'UN ENTIER, MÊME SI LE JSON CONTIENT UN DÉCIMAL
+    // =========================================================
+
+    private static int GetInt32Flexible(
+        JsonElement objet,
+        string nom)
+    {
+        if (!TryGetProperty(objet, nom, out var valeur))
+            return 0;
+
+        if (valeur.ValueKind == JsonValueKind.Number &&
+            valeur.TryGetDecimal(out var nombre))
+        {
+            return decimal.ToInt32(decimal.Truncate(nombre));
+        }
+
+        var texte = JsonElementToString(valeur);
+
+        if (decimal.TryParse(
+                texte,
+                NumberStyles.Any,
+                CultureInfo.InvariantCulture,
+                out nombre))
+        {
+            return decimal.ToInt32(decimal.Truncate(nombre));
+        }
+
+        return 0;
     }
 
     // =========================================================
@@ -1345,27 +1698,62 @@ public class RapportPdfService : IRapportPdfService
     // =========================================================
 
     private static string FormaterValeur(
-        string nomPropriete,
-        JsonElement valeur)
+     string nomPropriete,
+     JsonElement valeur)
     {
-        if (valeur.ValueKind ==
-                JsonValueKind.Null ||
-            valeur.ValueKind ==
-                JsonValueKind.Undefined)
+        if (valeur.ValueKind == JsonValueKind.Null ||
+            valeur.ValueKind == JsonValueKind.Undefined)
         {
             return string.Empty;
         }
 
-        var nom =
-            nomPropriete
-                .ToLowerInvariant()
-                .Replace("_", "")
-                .Replace("-", "");
+        var nom = nomPropriete
+            .ToLowerInvariant()
+            .Replace("_", "")
+            .Replace("-", "");
+
+        var culture = CultureInfo.GetCultureInfo("fr-FR");
+
+        // ============================================================
+        // DATES
+        // ============================================================
 
         if (nom.Contains("date"))
         {
             return FormaterDate(valeur);
         }
+
+        // ============================================================
+        // NOMBRES ET QUANTITÉS
+        // ============================================================
+
+        if (nom.Contains("nombre") ||
+            nom == "mois" ||
+            nom == "annee")
+        {
+            if (valeur.ValueKind == JsonValueKind.Number &&
+                valeur.TryGetDecimal(out var nombre))
+            {
+                return nombre.ToString("N0", culture);
+            }
+        }
+
+        // ============================================================
+        // POURCENTAGES
+        // ============================================================
+
+        if (nom == "pourcentage")
+        {
+            if (valeur.ValueKind == JsonValueKind.Number &&
+                valeur.TryGetDecimal(out var pourcentage))
+            {
+                return pourcentage.ToString("0.##", culture) + " %";
+            }
+        }
+
+        // ============================================================
+        // MONTANTS
+        // ============================================================
 
         if (nom.Contains("montant") ||
             nom.Contains("total") ||
@@ -1378,11 +1766,19 @@ public class RapportPdfService : IRapportPdfService
             return FormaterMontant(valeur);
         }
 
+        // ============================================================
+        // MODE DE PAIEMENT
+        // ============================================================
+
         if (nom == "modepaiement")
         {
             return FormaterModePaiement(
                 JsonElementToString(valeur));
         }
+
+        // ============================================================
+        // VALEUR PAR DÉFAUT
+        // ============================================================
 
         return JsonElementToString(valeur);
     }
@@ -1772,6 +2168,16 @@ public class RapportPdfService : IRapportPdfService
         };
     }
 
+
+    public byte[] GenererRapportOccupationVacancePdf(
+    RapportOccupationVacanceDto rapport)
+    {
+        ArgumentNullException.ThrowIfNull(rapport);
+
+        QuestPDF.Settings.License = LicenseType.Community;
+
+        return RapportOccupationVacancePdfBuilder.Generer(rapport);
+    }
 
     public byte[] GenererRapportEtatLocatifPdf(
         RapportEtatLocatifDto rapport)

@@ -1,4 +1,5 @@
 ﻿using MarionGI.Application.Dtos;
+using MarionGI.Application.Dtos.Rapports;
 using MarionGI.Application.Interfaces.Rapports;
 using MarionGI.Domain.Enums;
 using MarionGI.Persistence.Context;
@@ -1617,7 +1618,7 @@ public class RapportsController : ControllerBase
 
     [HttpGet("contrats")]
     public async Task<IActionResult> GetRapportContrats(
-        [FromQuery] StatutContrat? statut)
+    [FromQuery] StatutContrat? statut)
     {
         var societeId =
             await GetSocieteIdUtilisateurConnecteAsync();
@@ -1627,8 +1628,7 @@ public class RapportsController : ControllerBase
             return Forbid();
         }
 
-        var maintenant =
-            DateTime.UtcNow;
+        var aujourdHui = DateTime.UtcNow.Date;
 
         var query =
             _context.Contrats
@@ -1642,68 +1642,85 @@ public class RapportsController : ControllerBase
                     c.UniteLocative.BienImmobilier.SocieteId ==
                         societeId.Value);
 
+        // Filtre facultatif par statut officiel du contrat.
         if (statut.HasValue)
         {
-            query =
-                query.Where(c =>
-                    c.Statut ==
-                    statut.Value);
+            query = query.Where(c =>
+                c.Statut == statut.Value);
         }
 
         var contrats =
             await query
-                .OrderByDescending(c =>
-                    c.DateDebut)
+                .OrderByDescending(c => c.DateDebut)
                 .Select(c => new
                 {
                     c.Id,
 
+                    // Informations sur l'unité locative.
                     UniteReference =
                         c.UniteLocative!.Reference,
 
+                    // Informations sur le bien immobilier.
                     BienNom =
-                        c.UniteLocative
-                            .BienImmobilier!
-                            .Nom,
+                        c.UniteLocative.BienImmobilier!.Nom,
 
                     BienReference =
-                        c.UniteLocative
-                            .BienImmobilier!
-                            .Reference,
+                        c.UniteLocative.BienImmobilier!.Reference,
 
                     BienAdresse =
-                        c.UniteLocative
-                            .BienImmobilier!
-                            .Adresse,
+                        c.UniteLocative.BienImmobilier!.Adresse,
 
-                    LocataireNom =
-                        c.Locataire != null
-                            ? c.Locataire.Prenom +
-                              " " +
-                              c.Locataire.Nom
-                            : TextesMessages.NonApplique,
+                    // Informations sur le locataire.
+                    LocataireNom = c.Locataire != null
+                        ? c.Locataire.Prenom + " " + c.Locataire.Nom
+                        : TextesMessages.NonApplique,
 
+                    // Dates contractuelles.
                     c.DateDebut,
                     c.DateFin,
+                    c.DateResiliation,
+
+                    // Informations financières.
                     c.MontantLoyer,
                     c.MontantCaution,
 
-                    StatutContrat =
-                        c.Statut.ToString(),
+                    // Statut officiel.
+                    StatutContrat = c.Statut.ToString(),
 
+                    // Le contrat est officiellement résilié.
+                    EstResilie =
+                        c.Statut == StatutContrat.Resilie,
+
+                    // Le contrat est officiellement expiré
+                    // ou sa date de fin est dépassée alors
+                    // que son statut est encore Actif.
                     EstExpire =
-                        c.Statut ==
-                            StatutContrat.Actif &&
-                        c.DateFin < maintenant,
+                        c.Statut == StatutContrat.Expire ||
+                        (
+                            c.Statut == StatutContrat.Actif &&
+                            c.DateFin.Date < aujourdHui
+                        ),
 
+                    // Nombre de jours avant expiration.
                     JoursAvantExpiration =
-                        c.Statut ==
-                            StatutContrat.Actif &&
-                        c.DateFin >= maintenant
-                            ? (c.DateFin.Date -
-                               maintenant.Date).Days
+                        c.Statut == StatutContrat.Actif &&
+                        c.DateFin.Date >= aujourdHui
+                            ? EF.Functions.DateDiffDay(
+                                aujourdHui,
+                                c.DateFin.Date)
                             : 0,
 
+                    // Nombre de jours depuis l'échéance
+                    // pour un contrat encore marqué Actif.
+                    JoursDepuisExpiration =
+                        c.Statut == StatutContrat.Actif &&
+                        c.DateFin.Date < aujourdHui
+                            ? EF.Functions.DateDiffDay(
+                                c.DateFin.Date,
+                                aujourdHui)
+                            : 0,
+
+                    // Délai de tolérance applicable aux impayés.
                     c.DelaiJoursTolerance
                 })
                 .ToListAsync();
@@ -1794,6 +1811,434 @@ public class RapportsController : ControllerBase
                 {
                     message =
                         "Erreur lors de la génération des impayés.",
+
+                    detail =
+                        ex.InnerException?.Message
+                        ?? ex.Message
+                });
+        }
+    }
+
+    // ============================================================
+    // 9. RAPPORT DES CHARGES ET DÉPENSES IMMOBILIÈRES
+    // ============================================================
+
+    [HttpGet("charges-biens")]
+    public async Task<IActionResult> GetRapportChargesBiens(
+        [FromQuery] DateTime? dateDebut,
+        [FromQuery] DateTime? dateFin,
+        [FromQuery] Guid? bienImmobilierId,
+        [FromQuery] TypeCharge? typeCharge,
+        [FromQuery] string? statutPaiement)
+    {
+        try
+        {
+            // ========================================================
+            // 1. RÉCUPÉRATION DE LA SOCIÉTÉ
+            // ========================================================
+
+            var societeId =
+                await GetSocieteIdUtilisateurConnecteAsync();
+
+            if (!societeId.HasValue)
+            {
+                return Forbid();
+            }
+
+            // ========================================================
+            // 2. VALIDATION DES FILTRES
+            // ========================================================
+
+            if (dateDebut.HasValue &&
+                dateFin.HasValue &&
+                dateDebut.Value.Date > dateFin.Value.Date)
+            {
+                return BadRequest(
+                    "La date de début doit être antérieure " +
+                    "ou égale à la date de fin.");
+            }
+
+            var statutNormalise =
+                statutPaiement?.Trim().ToLowerInvariant();
+
+            if (!string.IsNullOrWhiteSpace(statutNormalise) &&
+                statutNormalise != "tous" &&
+                statutNormalise != "payees" &&
+                statutNormalise != "impayees")
+            {
+                return BadRequest(
+                    "Le statut de paiement doit être " +
+                    "'Tous', 'Payees' ou 'Impayees'.");
+            }
+
+            // ========================================================
+            // 3. REQUÊTE DE BASE
+            // ========================================================
+
+            var query =
+                _context.ChargesBiens
+                    .AsNoTracking()
+                    .Where(c =>
+                        !c.EstSupprime &&
+                        c.BienImmobilier != null &&
+                        !c.BienImmobilier.EstSupprime &&
+                        c.BienImmobilier.SocieteId ==
+                            societeId.Value);
+
+            // ========================================================
+            // 4. FILTRE PAR PÉRIODE
+            // ========================================================
+
+            if (dateDebut.HasValue)
+            {
+                var debut =
+                    dateDebut.Value.Date;
+
+                query = query.Where(c =>
+                    c.DateDepense >= debut);
+            }
+
+            if (dateFin.HasValue)
+            {
+                var finExclusive =
+                    dateFin.Value.Date.AddDays(1);
+
+                query = query.Where(c =>
+                    c.DateDepense < finExclusive);
+            }
+
+            // ========================================================
+            // 5. FILTRE PAR IMMEUBLE
+            // ========================================================
+
+            if (bienImmobilierId.HasValue)
+            {
+                query = query.Where(c =>
+                    c.BienImmobilierId ==
+                        bienImmobilierId.Value);
+            }
+
+            // ========================================================
+            // 6. FILTRE PAR TYPE DE CHARGE
+            // ========================================================
+
+            if (typeCharge.HasValue)
+            {
+                query = query.Where(c =>
+                    c.TypeCharge == typeCharge.Value);
+            }
+
+            // ========================================================
+            // 7. FILTRE PAR STATUT DE PAIEMENT
+            // ========================================================
+
+            if (statutNormalise == "payees")
+            {
+                query = query.Where(c =>
+                    c.DatePaiement.HasValue);
+            }
+            else if (statutNormalise == "impayees")
+            {
+                query = query.Where(c =>
+                    !c.DatePaiement.HasValue);
+            }
+
+            // ========================================================
+            // 8. RÉCUPÉRATION DES DÉPENSES
+            // ========================================================
+
+            var depenses =
+                await query
+                    .OrderByDescending(c => c.DateDepense)
+                    .Select(c => new DetailChargeBienDto
+                    {
+                        Id = c.Id,
+
+                        BienImmobilierId =
+                            c.BienImmobilierId,
+
+                        ReferenceBien =
+                            c.BienImmobilier!.Reference,
+
+                        NomBien =
+                            c.BienImmobilier!.Nom,
+
+                        UniteLocativeId =
+                            c.UniteLocativeId,
+
+                        ReferenceUnite =
+                            c.UniteLocative != null
+                                ? c.UniteLocative.Reference
+                                : null,
+
+                        DateDepense =
+                            c.DateDepense,
+
+                        TypeCharge =
+                            c.TypeCharge,
+
+                        Description =
+                            c.Description,
+
+                        NomFournisseur =
+                            c.NomFournisseur,
+
+                        MontantTTC =
+                            c.MontantTTC,
+
+                        DatePaiement =
+                            c.DatePaiement,
+
+                        EstPayee =
+                            c.DatePaiement.HasValue
+                    })
+                    .ToListAsync();
+
+            // ========================================================
+            // 9. ATTRIBUTION DES 7 CATÉGORIES FONCTIONNELLES
+            // ========================================================
+
+            foreach (var depense in depenses)
+            {
+                depense.Categorie =
+                    ObtenirCategorieCharge(
+                        depense.TypeCharge);
+            }
+
+            // ========================================================
+            // 10. SYNTHÈSE FINANCIÈRE
+            // ========================================================
+
+            var synthese =
+                new SyntheseChargesBiensDto
+                {
+                    TotalDepenses =
+                        depenses.Sum(d => d.MontantTTC),
+
+                    TotalDepensesPayees =
+                        depenses
+                            .Where(d => d.EstPayee)
+                            .Sum(d => d.MontantTTC),
+
+                    TotalDepensesImpayees =
+                        depenses
+                            .Where(d => !d.EstPayee)
+                            .Sum(d => d.MontantTTC),
+
+                    NombreDepenses =
+                        depenses.Count,
+
+                    NombreDepensesPayees =
+                        depenses.Count(d => d.EstPayee),
+
+                    NombreDepensesImpayees =
+                        depenses.Count(d => !d.EstPayee)
+                };
+
+            // ========================================================
+            // 11. RÉPARTITION PAR CATÉGORIE
+            // ========================================================
+
+            var repartitionCategories =
+                depenses
+                    .GroupBy(d => d.Categorie)
+                    .Select(g => new RepartitionCategorieChargeDto
+                    {
+                        Categorie =
+                            g.Key,
+
+                        MontantTotal =
+                            g.Sum(d => d.MontantTTC),
+
+                        NombreDepenses =
+                            g.Count(),
+
+                        Pourcentage =
+                            synthese.TotalDepenses > 0
+                                ? Math.Round(
+                                    g.Sum(d => d.MontantTTC) /
+                                    synthese.TotalDepenses * 100m,
+                                    2)
+                                : 0m
+                    })
+                    .OrderByDescending(c =>
+                        c.MontantTotal)
+                    .ToList();
+
+            // ========================================================
+            // 12. ÉVOLUTION MENSUELLE
+            // ========================================================
+
+            var aujourdHui =
+                DateTime.UtcNow.Date;
+
+            var debutRapport =
+                dateDebut?.Date
+                ?? (depenses.Count > 0
+                    ? depenses.Min(d => d.DateDepense).Date
+                    : aujourdHui);
+
+            var finRapport =
+                dateFin?.Date
+                ?? (depenses.Count > 0
+                    ? depenses.Max(d => d.DateDepense).Date
+                    : aujourdHui);
+
+            if (finRapport < debutRapport)
+            {
+                finRapport = debutRapport;
+            }
+
+            var culture =
+                new CultureInfo("fr-FR");
+
+            var evolutionMensuelle =
+                new List<EvolutionMensuelleChargesDto>();
+
+            var moisCourant =
+                new DateTime(
+                    debutRapport.Year,
+                    debutRapport.Month,
+                    1);
+
+            var dernierMois =
+                new DateTime(
+                    finRapport.Year,
+                    finRapport.Month,
+                    1);
+
+            while (moisCourant <= dernierMois)
+            {
+                var depensesMois =
+                    depenses
+                        .Where(d =>
+                            d.DateDepense.Year ==
+                                moisCourant.Year &&
+                            d.DateDepense.Month ==
+                                moisCourant.Month)
+                        .ToList();
+
+                evolutionMensuelle.Add(
+                    new EvolutionMensuelleChargesDto
+                    {
+                        Annee =
+                            moisCourant.Year,
+
+                        Mois =
+                            moisCourant.Month,
+
+                        LibelleMois =
+                            culture.TextInfo.ToTitleCase(
+                                moisCourant.ToString(
+                                    "MMMM yyyy",
+                                    culture)),
+
+                        MontantTotal =
+                            depensesMois.Sum(d =>
+                                d.MontantTTC),
+
+                        MontantPaye =
+                            depensesMois
+                                .Where(d => d.EstPayee)
+                                .Sum(d => d.MontantTTC),
+
+                        MontantImpaye =
+                            depensesMois
+                                .Where(d => !d.EstPayee)
+                                .Sum(d => d.MontantTTC)
+                    });
+
+                moisCourant =
+                    moisCourant.AddMonths(1);
+            }
+
+            // ========================================================
+            // 13. COMPARAISON DES IMMEUBLES
+            // ========================================================
+
+            var comparaisonBiens =
+                depenses
+                    .GroupBy(d => new
+                    {
+                        d.BienImmobilierId,
+                        d.ReferenceBien,
+                        d.NomBien
+                    })
+                    .Select(g => new ComparaisonChargesBienDto
+                    {
+                        BienImmobilierId =
+                            g.Key.BienImmobilierId,
+
+                        ReferenceBien =
+                            g.Key.ReferenceBien,
+
+                        NomBien =
+                            g.Key.NomBien,
+
+                        MontantTotal =
+                            g.Sum(d => d.MontantTTC),
+
+                        MontantPaye =
+                            g.Where(d => d.EstPayee)
+                                .Sum(d => d.MontantTTC),
+
+                        MontantImpaye =
+                            g.Where(d => !d.EstPayee)
+                                .Sum(d => d.MontantTTC),
+
+                        NombreDepenses =
+                            g.Count()
+                    })
+                    .OrderByDescending(b =>
+                        b.MontantTotal)
+                    .ToList();
+
+            // ========================================================
+            // 14. CONSTRUCTION DU RAPPORT
+            // ========================================================
+
+            var rapport =
+                new RapportChargesBiensDto
+                {
+                    DateDebut =
+                        debutRapport,
+
+                    DateFin =
+                        finRapport,
+
+                    Synthese =
+                        synthese,
+
+                    RepartitionCategories =
+                        repartitionCategories,
+
+                    EvolutionMensuelle =
+                        evolutionMensuelle,
+
+                    ComparaisonBiens =
+                        comparaisonBiens,
+
+                    Depenses =
+                        depenses
+                };
+
+            return Ok(rapport);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Erreur lors de la génération du rapport des charges. " +
+                "Société={SocieteId}",
+                await GetSocieteIdUtilisateurConnecteAsync());
+
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                new
+                {
+                    message =
+                        "Erreur lors de la génération du rapport " +
+                        "des charges et dépenses immobilières.",
 
                     detail =
                         ex.InnerException?.Message
@@ -1943,11 +2388,44 @@ public class RapportsController : ControllerBase
             // 6. GÉNÉRATION DU PDF
             // ========================================================
 
-            var pdfBytes =
-                _rapportPdfService.GenererRapportPdf(
-                    typeNormalise,
-                    titre,
-                    donnees);
+            // ========================================================
+            // 6. GÉNÉRATION DU PDF
+            // ========================================================
+
+            byte[] pdfBytes;
+
+            if (typeNormalise == "occupation-vacance")
+            {
+                var rapport =
+                    JsonSerializer.Deserialize<RapportOccupationVacanceDto>(
+                        donnees.GetRawText(),
+                        new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true
+                        });
+
+                if (rapport == null)
+                {
+                    return BadRequest(new
+                    {
+                        message =
+                            "Impossible de convertir les données du rapport d'occupation et de vacance."
+                    });
+                }
+
+                pdfBytes =
+                    _rapportPdfService.GenererRapportOccupationVacancePdf(
+                        rapport);
+            }
+            else
+            {
+                // Les autres rapports conservent leur génération actuelle.
+                pdfBytes =
+                    _rapportPdfService.GenererRapportPdf(
+                        typeNormalise,
+                        titre,
+                        donnees);
+            }
 
             // ========================================================
             // 7. VALIDATION DU PDF
@@ -2026,6 +2504,69 @@ public class RapportsController : ControllerBase
     /// Plusieurs noms de claims sont supportés pour rester
     /// compatible avec les différents JWT/configurations.
     /// </summary>
+
+    // ============================================================
+    // CLASSIFICATION DES CHARGES EN 7 CATÉGORIES
+    // ============================================================
+
+    private static string ObtenirCategorieCharge(
+        TypeCharge typeCharge)
+    {
+        return typeCharge switch
+        {
+            // 1. Entretien et travaux
+
+            TypeCharge.Entretien
+            or TypeCharge.Reparation
+            or TypeCharge.TravauxAmelioration
+                => "Entretien et travaux",
+
+            // 2. Eau et services
+
+            TypeCharge.Eau
+            or TypeCharge.Electricite
+            or TypeCharge.Assainissement
+            or TypeCharge.Dechets
+                => "Eau et services",
+
+            // 3. Fiscalité immobilière
+
+            TypeCharge.TaxeFonciere
+                => "Fiscalité immobilière",
+
+            // 4. Assurance et gestion
+
+            TypeCharge.Assurance
+            or TypeCharge.FraisGestion
+            or TypeCharge.Gardiennage
+            or TypeCharge.Nettoyage
+                => "Assurance et gestion",
+
+            // 5. Frais financiers
+
+            TypeCharge.InteretEmprunt
+            or TypeCharge.FraisBancaires
+                => "Frais financiers",
+
+            // 6. Frais professionnels et administratifs
+
+            TypeCharge.HonorairesProfessionnels
+            or TypeCharge.FraisNotaire
+            or TypeCharge.FraisEnregistrement
+            or TypeCharge.FraisPublicite
+                => "Frais professionnels et administratifs",
+
+            // 7. Autres dépenses
+
+            TypeCharge.ChargesCopropriete
+            or TypeCharge.TransportMateriaux
+            or TypeCharge.Autre
+                => "Autres dépenses",
+
+            _ => "Autres dépenses"
+        };
+    }
+
     private Guid? GetCurrentUserId()
     {
         var value =

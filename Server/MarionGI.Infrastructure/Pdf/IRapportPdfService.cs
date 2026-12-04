@@ -18,4 +18,8 @@ public interface IRapportPdfService
     // Génération spécialisée du rapport d'état locatif.
     byte[] GenererRapportEtatLocatifPdf(
         RapportEtatLocatifDto rapport);
+
+    // Génération spécialisée du rapport d'occupation et de vacance.
+    byte[] GenererRapportOccupationVacancePdf(
+        RapportOccupationVacanceDto rapport);
 }

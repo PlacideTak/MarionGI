@@ -390,10 +390,11 @@ public class ContratsController : ControllerBase
         if (contrat == null)
             return NotFound("Contrat introuvable.");
 
-        // Défense supplémentaire : le locataire ne modifie que son contrat.
+        // Le locataire ne peut modifier que son propre contrat.
         if (EstLocataire() && contrat.LocataireId != utilisateurId)
             return Forbid();
 
+        // Validation des données.
         var erreur = ValiderContrat(
             request.DateDebut,
             request.DateFin,
@@ -414,41 +415,63 @@ public class ContratsController : ControllerBase
         if (erreur != null)
             return BadRequest(erreur);
 
+        // Validation du statut.
         if (!Enum.IsDefined(typeof(StatutContrat), request.Statut))
-            return BadRequest("Le statut du contrat est invalide.");
-
-        if (!TransitionStatutAutorisee(contrat.Statut, request.Statut))
         {
             return BadRequest(
-                $"La transition du statut '{contrat.Statut}' vers '{request.Statut}' n'est pas autorisée.");
+                "Le statut du contrat est invalide.");
         }
 
+        var ancienStatutContrat = contrat.Statut;
+
+        if (!TransitionStatutAutorisee(
+                ancienStatutContrat,
+                request.Statut))
+        {
+            return BadRequest(
+                $"La transition du statut '{ancienStatutContrat}' vers '{request.Statut}' n'est pas autorisée.");
+        }
+
+        // Vérifications lors d'une activation ou du maintien
+        // d'un contrat actif.
         if (request.Statut == StatutContrat.Actif)
         {
-            if (contrat.DateDebut.Date > DateTime.UtcNow.Date)
+            if (request.DateDebut.Date > DateTime.UtcNow.Date)
             {
                 return BadRequest(
                     "Un contrat dont la date de début est future ne peut pas être activé.");
             }
 
-            var autreContratActif = await _context.Contrats.AnyAsync(c =>
-                c.Id != contrat.Id &&
-                !c.EstSupprime &&
-                c.UniteLocativeId == contrat.UniteLocativeId &&
-                c.Statut == StatutContrat.Actif,
-                cancellationToken);
-
-            if (autreContratActif)
+            if (request.DateFin.Date < DateTime.UtcNow.Date)
             {
-                return Conflict(
-                    "Cette unité locative possède déjà un autre contrat actif.");
+                return BadRequest(
+                    "Un contrat dont la date de fin est dépassée ne peut pas être activé.");
             }
 
-            if (contrat.UniteLocative.Statut != StatutDisponibilite.Disponible &&
-                contrat.UniteLocative.Statut != StatutDisponibilite.Loue)
+            // Les contrôles de disponibilité ne sont nécessaires
+            // que lors d'une nouvelle activation.
+            if (ancienStatutContrat != StatutContrat.Actif)
             {
-                return Conflict(
-                    "Cette unité n'est pas disponible pour l'activation du contrat.");
+                var autreContratActif = await _context.Contrats
+                    .AnyAsync(c =>
+                        c.Id != contrat.Id &&
+                        !c.EstSupprime &&
+                        c.UniteLocativeId == contrat.UniteLocativeId &&
+                        c.Statut == StatutContrat.Actif,
+                        cancellationToken);
+
+                if (autreContratActif)
+                {
+                    return Conflict(
+                        "Cette unité locative possède déjà un autre contrat actif.");
+                }
+
+                if (contrat.UniteLocative.Statut !=
+                    StatutDisponibilite.Disponible)
+                {
+                    return Conflict(
+                        "Cette unité n'est pas disponible. Elle doit avoir le statut Disponible avant l'activation du contrat.");
+                }
             }
         }
 
@@ -459,25 +482,34 @@ public class ContratsController : ControllerBase
 
         contrat.MontantLoyer = request.MontantLoyer;
         contrat.MontantCaution = request.MontantCaution;
-        contrat.MontantChargesLocatives = request.MontantChargesLocatives;
+        contrat.MontantChargesLocatives =
+            request.MontantChargesLocatives;
 
         contrat.FrequencePaiement = request.FrequencePaiement;
         contrat.DelaiJoursTolerance = request.DelaiJoursTolerance;
 
-        contrat.RevisionLoyerAutorisee = request.RevisionLoyerAutorisee;
+        contrat.RevisionLoyerAutorisee =
+            request.RevisionLoyerAutorisee;
+
         contrat.DateProchaineRevisionLoyer =
             request.DateProchaineRevisionLoyer;
-        contrat.TauxRevisionLoyer = request.TauxRevisionLoyer;
 
-        contrat.RenouvellementAutomatique = request.RenouvellementAutomatique;
-        contrat.DelaiPreavisJours = request.DelaiPreavisJours;
+        contrat.TauxRevisionLoyer =
+            request.TauxRevisionLoyer;
+
+        contrat.RenouvellementAutomatique =
+            request.RenouvellementAutomatique;
+
+        contrat.DelaiPreavisJours =
+            request.DelaiPreavisJours;
 
         contrat.CheminDocumentContrat =
             NettoyerTexte(request.CheminDocumentContrat);
-        contrat.Observations = NettoyerTexte(request.Observations);
 
-        var ancienStatutContrat = contrat.Statut;
+        contrat.Observations =
+            NettoyerTexte(request.Observations);
 
+        // Mise à jour du statut.
         contrat.Statut = request.Statut;
 
         // Enregistrer la date effective de résiliation.
@@ -487,6 +519,7 @@ public class ContratsController : ControllerBase
             contrat.DateResiliation = DateTime.UtcNow;
         }
 
+        // Synchroniser le statut de l'unité et son historique.
         await SynchroniserStatutUniteAsync(
             contrat,
             cancellationToken);
@@ -494,8 +527,9 @@ public class ContratsController : ControllerBase
         await _context.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Contrat {ContratId} modifié. Nouveau statut : {Statut}.",
+            "Contrat {ContratId} modifié. Ancien statut : {AncienStatut}. Nouveau statut : {NouveauStatut}.",
             contrat.Id,
+            ancienStatutContrat,
             contrat.Statut);
 
         return Ok(new
@@ -518,9 +552,12 @@ public class ContratsController : ControllerBase
             contrat.DelaiPreavisJours,
             contrat.CheminDocumentContrat,
             contrat.Observations,
-            contrat.Statut
+            contrat.Statut,
+            contrat.DateResiliation
         });
     }
+
+
 
     // =========================================================
     // DELETE : api/Contrats/{id}
@@ -549,6 +586,12 @@ public class ContratsController : ControllerBase
 
         if (contrat == null)
             return NotFound("Contrat introuvable.");
+
+        if (contrat.Statut != StatutContrat.EnAttente)
+        {
+            return Conflict(
+                "Un contrat ayant été activé, résilié ou expiré ne peut pas être supprimé. Utilisez plutôt la résiliation ou le statut Expiré afin de préserver l'historique locatif.");
+        }
 
         if (EstLocataire() && contrat.LocataireId != utilisateurId)
             return Forbid();
@@ -623,18 +666,21 @@ public class ContratsController : ControllerBase
     // =========================================================
 
     private async Task SynchroniserStatutUniteAsync(
-      Contrat contrat,
-      CancellationToken cancellationToken)
+     Contrat contrat,
+     CancellationToken cancellationToken)
     {
         var unite = contrat.UniteLocative;
+
         var ancienStatut = unite.Statut;
 
         StatutDisponibilite? nouveauStatut = null;
 
+        // Activation du contrat.
         if (contrat.Statut == StatutContrat.Actif)
         {
             nouveauStatut = StatutDisponibilite.Loue;
         }
+        // Résiliation ou expiration.
         else if (
             contrat.Statut == StatutContrat.Resilie ||
             contrat.Statut == StatutContrat.Expire)
@@ -648,6 +694,8 @@ public class ContratsController : ControllerBase
                     c.Statut == StatutContrat.Actif,
                     cancellationToken);
 
+            // Libérer uniquement une unité actuellement louée.
+            // Ne jamais écraser Reserve ou EnTravaux.
             if (!autreContratActif &&
                 ancienStatut == StatutDisponibilite.Loue)
             {

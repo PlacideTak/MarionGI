@@ -77,14 +77,13 @@ public static class RapportRentabilitePdfBuilder
                     {
                         col.Spacing(12);
 
-                        // INTRODUCTION
+                        // SYNTHÈSE FINANCIÈRE
                         col.Item()
                             .Text("Synthèse financière")
                             .Bold()
                             .FontSize(14)
                             .FontColor("#1F6F54");
 
-                        // SYNTHÈSE
                         col.Item().Border(1)
                             .BorderColor("#D9E5DF")
                             .Padding(10)
@@ -137,20 +136,77 @@ public static class RapportRentabilitePdfBuilder
                                     .LineHorizontal(1)
                                     .LineColor("#1F6F54");
 
-                                // RÉSULTAT OPÉRATIONNEL DE TRÉSORERIE
                                 AfficherIndicateur(
                                     synthese,
                                     "Résultat opérationnel de trésorerie",
                                     F(rapport.Synthese.ResultatOperationnelTresorerie),
                                     true);
 
-                                // RÉSULTAT OPÉRATIONNEL ENGAGÉ
                                 AfficherIndicateur(
                                     synthese,
                                     "Résultat opérationnel engagé",
                                     F(rapport.Synthese.ResultatOperationnelEngage),
                                     true);
                             });
+
+                        // GRAPHIQUE 1 : FLUX FINANCIERS
+                        col.Item().Column(graphique =>
+                        {
+                            AfficherBarresFinancieres(
+                                graphique,
+                                "1. Visualisation des flux financiers",
+                                new List<(string Libelle, decimal Montant)>
+                                {
+                                    (
+                                        "Loyers encaissés",
+                                        rapport.Synthese.TotalLoyersEncaisse
+                                    ),
+                                    (
+                                        "Charges locatives encaissées",
+                                        rapport.Synthese.TotalChargesLocativesEncaisse
+                                    ),
+                                    (
+                                        "Cautions encaissées",
+                                        rapport.Synthese.TotalCautionsEncaisse
+                                    ),
+                                    (
+                                        "Autres encaissements",
+                                        rapport.Synthese.TotalAutresEncaissements
+                                    ),
+                                    (
+                                        "Dépenses payées",
+                                        -rapport.Synthese.TotalDepensesPayees
+                                    ),
+                                    (
+                                        "Dépenses engagées",
+                                        -rapport.Synthese.TotalDepensesEngagees
+                                    )
+                                });
+                        });
+
+                        // GRAPHIQUE 2 : RÉSULTATS OPÉRATIONNELS
+                        col.Item().Column(graphique =>
+                        {
+                            AfficherGraphiqueResultats(
+                                graphique,
+                                rapport);
+                        });
+
+                        // GRAPHIQUE 3 : RENDEMENTS IMMOBILIERS
+                        col.Item().Column(graphique =>
+                        {
+                            AfficherGraphiqueRendements(
+                                graphique,
+                                rapport);
+                        });
+
+                        // GRAPHIQUE 4 : VENTILATION DES CHARGES
+                        col.Item().Column(graphique =>
+                        {
+                            AfficherGraphiqueCharges(
+                                graphique,
+                                rapport);
+                        });
 
                         // OCCUPATION
                         col.Item()
@@ -269,7 +325,6 @@ public static class RapportRentabilitePdfBuilder
                                         .LineHorizontal(1)
                                         .LineColor("#1F6F54");
 
-                                    // DEUX RÉSULTATS OPÉRATIONNELS
                                     AfficherIndicateur(
                                         detail,
                                         "Résultat opérationnel de trésorerie",
@@ -477,6 +532,399 @@ public static class RapportRentabilitePdfBuilder
         });
 
         return document.GeneratePdf();
+    }
+
+    // =========================================================
+    // GRAPHIQUE 1 : FLUX FINANCIERS
+    // =========================================================
+
+    private static void AfficherBarresFinancieres(
+        ColumnDescriptor column,
+        string titre,
+        IReadOnlyList<(string Libelle, decimal Montant)> donnees)
+    {
+        column.Item()
+            .PaddingTop(5)
+            .Text(titre)
+            .Bold()
+            .FontSize(12)
+            .FontColor("#1F6F54");
+
+        var maximum = donnees
+            .Select(x => Math.Abs(x.Montant))
+            .DefaultIfEmpty(0)
+            .Max();
+
+        if (maximum == 0)
+            maximum = 1;
+
+        column.Item()
+            .Border(1)
+            .BorderColor("#D9E5DF")
+            .Padding(10)
+            .Column(graphique =>
+            {
+                graphique.Spacing(8);
+
+                foreach (var donnee in donnees)
+                {
+                    graphique.Item().Column(ligne =>
+                    {
+                        ligne.Item().Row(row =>
+                        {
+                            row.RelativeItem()
+                                .Text(donnee.Libelle)
+                                .FontSize(8);
+
+                            row.ConstantItem(125)
+                                .AlignRight()
+                                .Text(F(donnee.Montant))
+                                .Bold()
+                                .FontSize(8);
+                        });
+
+                        ligne.Item()
+                            .Height(12)
+                            .Row(barre =>
+                            {
+                                var proportion = Math.Min(
+                                    Math.Abs(donnee.Montant) / maximum,
+                                    1m);
+
+                                var poidsBarre = Math.Max(
+                                    1,
+                                    (int)Math.Round(proportion * 1000));
+
+                                var poidsFond = Math.Max(
+                                    1,
+                                    1000 - poidsBarre);
+
+                                barre.RelativeItem((uint)poidsBarre)
+                                    .Background(
+                                        donnee.Montant < 0
+                                            ? "#DC6B6B"
+                                            : "#1F9D70");
+
+                                barre.RelativeItem((uint)poidsFond)
+                                    .Background("#EDF2EF");
+                            });
+                    });
+                }
+            });
+    }
+
+    // =========================================================
+    // GRAPHIQUE 2 : RÉSULTATS OPÉRATIONNELS PAR BIEN
+    // =========================================================
+
+    private static void AfficherGraphiqueResultats(
+        ColumnDescriptor column,
+        RapportRentabiliteDto rapport)
+    {
+        column.Item()
+            .PaddingTop(5)
+            .Text("2. Résultat opérationnel par bien immobilier")
+            .Bold()
+            .FontSize(12)
+            .FontColor("#1F6F54");
+
+        var biens = rapport.Biens
+            .OrderBy(b => b.Nom)
+            .ToList();
+
+        if (!biens.Any())
+        {
+            column.Item()
+                .Text("Aucun bien immobilier disponible.")
+                .Italic()
+                .FontSize(8);
+
+            return;
+        }
+
+        var maximum = biens
+            .SelectMany(b => new[]
+            {
+                Math.Abs(b.ResultatOperationnelTresorerie),
+                Math.Abs(b.ResultatOperationnelEngage)
+            })
+            .DefaultIfEmpty(0)
+            .Max();
+
+        if (maximum == 0)
+            maximum = 1;
+
+        column.Item()
+            .Border(1)
+            .BorderColor("#D9E5DF")
+            .Padding(10)
+            .Column(graphique =>
+            {
+                graphique.Spacing(10);
+
+                foreach (var bien in biens)
+                {
+                    graphique.Item()
+                        .Text($"{bien.Reference} - {bien.Nom}")
+                        .Bold()
+                        .FontSize(9);
+
+                    AfficherBarreComparative(
+                        graphique,
+                        "Trésorerie",
+                        bien.ResultatOperationnelTresorerie,
+                        F(bien.ResultatOperationnelTresorerie),
+                        maximum,
+                        "#1F9D70");
+
+                    AfficherBarreComparative(
+                        graphique,
+                        "Engagé",
+                        bien.ResultatOperationnelEngage,
+                        F(bien.ResultatOperationnelEngage),
+                        maximum,
+                        "#F59E0B");
+                }
+            });
+
+        column.Item()
+            .Text("Vert : résultat de trésorerie — Orange : résultat engagé.")
+            .FontSize(7)
+            .Italic()
+            .FontColor(Colors.Grey.Darken1);
+    }
+
+    // =========================================================
+    // GRAPHIQUE 3 : RENDEMENTS IMMOBILIERS
+    // =========================================================
+
+    private static void AfficherGraphiqueRendements(
+        ColumnDescriptor column,
+        RapportRentabiliteDto rapport)
+    {
+        column.Item()
+            .PaddingTop(5)
+            .Text("3. Rendement immobilier par bien")
+            .Bold()
+            .FontSize(12)
+            .FontColor("#1F6F54");
+
+        var biens = rapport.Biens
+            .Where(b =>
+                b.RendementSurAcquisition.HasValue ||
+                b.RendementSurValeurEstimee.HasValue)
+            .OrderBy(b => b.Nom)
+            .ToList();
+
+        if (!biens.Any())
+        {
+            column.Item()
+                .Text("Aucun rendement calculable sur la période.")
+                .Italic()
+                .FontSize(8);
+
+            return;
+        }
+
+        var maximum = biens
+            .SelectMany(b => new[]
+            {
+                Math.Abs(b.RendementSurAcquisition ?? 0),
+                Math.Abs(b.RendementSurValeurEstimee ?? 0)
+            })
+            .DefaultIfEmpty(0)
+            .Max();
+
+        if (maximum == 0)
+            maximum = 1;
+
+        column.Item()
+            .Border(1)
+            .BorderColor("#D9E5DF")
+            .Padding(10)
+            .Column(graphique =>
+            {
+                graphique.Spacing(10);
+
+                foreach (var bien in biens)
+                {
+                    graphique.Item()
+                        .Text($"{bien.Reference} - {bien.Nom}")
+                        .Bold()
+                        .FontSize(9);
+
+                    AfficherBarreComparative(
+                        graphique,
+                        "Acquisition",
+                        bien.RendementSurAcquisition ?? 0,
+                        Pourcentage(bien.RendementSurAcquisition),
+                        maximum,
+                        "#2563EB");
+
+                    AfficherBarreComparative(
+                        graphique,
+                        "Valeur estimée",
+                        bien.RendementSurValeurEstimee ?? 0,
+                        Pourcentage(bien.RendementSurValeurEstimee),
+                        maximum,
+                        "#8B5CF6");
+                }
+            });
+
+        column.Item()
+            .Text(
+                "Bleu : rendement sur valeur d'acquisition — Violet : rendement sur valeur estimée.")
+            .FontSize(7)
+            .Italic()
+            .FontColor(Colors.Grey.Darken1);
+    }
+
+    // =========================================================
+    // GRAPHIQUE 4 : VENTILATION DES CHARGES
+    // =========================================================
+
+    private static void AfficherGraphiqueCharges(
+        ColumnDescriptor column,
+        RapportRentabiliteDto rapport)
+    {
+        column.Item()
+            .PaddingTop(5)
+            .Text("4. Ventilation des dépenses par catégorie")
+            .Bold()
+            .FontSize(12)
+            .FontColor("#1F6F54");
+
+        var charges = rapport.Biens
+            .SelectMany(b => b.VentilationCharges)
+            .GroupBy(c => c.TypeCharge)
+            .Select(g => new
+            {
+                TypeCharge = g.Key,
+                MontantEngage = g.Sum(c => c.MontantEngage),
+                MontantPaye = g.Sum(c => c.MontantPaye),
+                NombreDepenses = g.Sum(c => c.NombreDepenses)
+            })
+            .OrderByDescending(c => c.MontantEngage + c.MontantPaye)
+            .ToList();
+
+        if (!charges.Any())
+        {
+            column.Item()
+                .Text("Aucune dépense enregistrée sur la période.")
+                .Italic()
+                .FontSize(8);
+
+            return;
+        }
+
+        var maximum = charges
+            .SelectMany(c => new[]
+            {
+                Math.Abs(c.MontantEngage),
+                Math.Abs(c.MontantPaye)
+            })
+            .DefaultIfEmpty(0)
+            .Max();
+
+        if (maximum == 0)
+            maximum = 1;
+
+        column.Item()
+            .Border(1)
+            .BorderColor("#D9E5DF")
+            .Padding(10)
+            .Column(graphique =>
+            {
+                graphique.Spacing(10);
+
+                foreach (var charge in charges)
+                {
+                    graphique.Item()
+                        .Text(
+                            $"{charge.TypeCharge} ({charge.NombreDepenses} dépense(s))")
+                        .Bold()
+                        .FontSize(9);
+
+                    AfficherBarreComparative(
+                        graphique,
+                        "Engagé",
+                        charge.MontantEngage,
+                        F(charge.MontantEngage),
+                        maximum,
+                        "#F59E0B");
+
+                    AfficherBarreComparative(
+                        graphique,
+                        "Payé",
+                        charge.MontantPaye,
+                        F(charge.MontantPaye),
+                        maximum,
+                        "#0D9488");
+                }
+            });
+
+        column.Item()
+            .Text("Orange : dépenses engagées — Turquoise : dépenses payées.")
+            .FontSize(7)
+            .Italic()
+            .FontColor(Colors.Grey.Darken1);
+    }
+
+    // =========================================================
+    // MÉTHODE COMMUNE : BARRE COMPARATIVE
+    // =========================================================
+
+    private static void AfficherBarreComparative(
+        ColumnDescriptor column,
+        string libelle,
+        decimal montant,
+        string valeurAffichee,
+        decimal maximum,
+        string couleur)
+    {
+        column.Item().Row(row =>
+        {
+            row.ConstantItem(85)
+                .AlignMiddle()
+                .Text(libelle)
+                .FontSize(8);
+
+            row.RelativeItem()
+                .Column(barre =>
+                {
+                    var proportion = maximum > 0
+                        ? Math.Min(Math.Abs(montant) / maximum, 1m)
+                        : 0m;
+
+                    var poidsBarre = Math.Max(
+                        1,
+                        (int)Math.Round(proportion * 1000));
+
+                    var poidsFond = Math.Max(
+                        1,
+                        1000 - poidsBarre);
+
+                    barre.Item()
+                        .Height(10)
+                        .Row(ligne =>
+                        {
+                            ligne.RelativeItem((uint)poidsBarre)
+                                .Background(
+                                    montant < 0
+                                        ? "#DC6B6B"
+                                        : couleur);
+
+                            ligne.RelativeItem((uint)poidsFond)
+                                .Background("#EDF2EF");
+                        });
+                });
+
+            row.ConstantItem(115)
+                .AlignRight()
+                .AlignMiddle()
+                .Text(valeurAffichee)
+                .FontSize(8);
+        });
     }
 
     // =========================================================

@@ -419,8 +419,8 @@ public class MarionDbContext : DbContext
                 .HasDefaultValue(5);
 
             entity.Property(c => c.Statut)
-                .IsRequired()
-                .HasDefaultValue(StatutContrat.Actif);
+             .IsRequired()
+             .HasDefaultValue(StatutContrat.EnAttente);
 
             entity.Property(c => c.DateResiliation)
                 .IsRequired(false);
@@ -1410,7 +1410,9 @@ public class MarionDbContext : DbContext
             {
                 h.UniteLocativeId,
                 h.DateChangement
-            });
+            })
+            .HasDatabaseName(
+                "IX_HistoriquesStatutsUnitesLocatives_Unite_DateChangement");
         });
 
         // ========================================================

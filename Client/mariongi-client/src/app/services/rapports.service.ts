@@ -165,18 +165,30 @@ export interface HistoriqueLocataireDto {
 
 export interface RapportContratDto {
   id: string;
+
   uniteReference: string;
+
   bienNom: string;
   bienReference: string;
   bienAdresse: string;
+
   locataireNom: string;
+
   dateDebut: string;
   dateFin: string;
+  dateResiliation: string | null;
+
   montantLoyer: number;
   montantCaution: number;
+
   statutContrat: string;
+
+  estResilie: boolean;
   estExpire: boolean;
+
   joursAvantExpiration: number;
+  joursDepuisExpiration: number;
+
   delaiJoursTolerance: number;
 }
 
@@ -210,23 +222,32 @@ export interface RentabiliteBienDto {
   nom: string;
   ville: string;
   quartier: string;
+
   totalLoyersEncaisse: number;
   totalChargesLocativesEncaisse: number;
   totalCautionsEncaisse: number;
   totalAutresEncaissements: number;
+
   totalDepensesEngagees: number;
   totalDepensesPayees: number;
   totalFraisTransaction: number;
+
   resultatNetOperationnel: number;
+
   valeurAcquisition: number | null;
   valeurEstimee: number | null;
   rendementSurAcquisition: number | null;
   rendementSurValeurEstimee: number | null;
+
   nombreUnites: number;
   nombreUnitesOccupees: number;
   nombreUnitesDisponibles: number;
   nombreUnitesEnTravaux: number;
   tauxOccupation: number;
+
+  resultatOperationnelTresorerie: number;
+  resultatOperationnelEngage: number;
+
   ventilationCharges: VentilationChargeRentabiliteDto[];
 }
 
@@ -240,12 +261,16 @@ export interface SyntheseRentabiliteDto {
   totalDepensesPayees: number;
   totalFraisTransaction: number;
   resultatNetOperationnel: number;
+
   nombreBiens: number;
   nombreUnites: number;
   nombreUnitesOccupees: number;
   nombreUnitesDisponibles: number;
   nombreUnitesEnTravaux: number;
   tauxOccupation: number;
+
+  resultatOperationnelTresorerie: number;
+  resultatOperationnelEngage: number;
 }
 
 
@@ -326,7 +351,149 @@ export interface RapportEtatLocatifDto {
   biens: BienEtatLocatifDto[];
 }
 
+// ============================================================
+// RAPPORT DES CHARGES ET DÉPENSES IMMOBILIÈRES
+// ============================================================
 
+export interface SyntheseChargesBiensDto {
+  totalDepenses: number;
+  totalDepensesPayees: number;
+  totalDepensesImpayees: number;
+  nombreDepenses: number;
+  nombreDepensesPayees: number;
+  nombreDepensesImpayees: number;
+}
+
+
+export interface RepartitionCategorieChargeDto {
+  categorie: string;
+  montantTotal: number;
+  nombreDepenses: number;
+  pourcentage: number;
+}
+
+
+export interface EvolutionMensuelleChargesDto {
+  annee: number;
+  mois: number;
+  libelleMois: string;
+  montantTotal: number;
+  montantPaye: number;
+  montantImpaye: number;
+}
+
+
+export interface ComparaisonChargesBienDto {
+  bienImmobilierId: string;
+  referenceBien: string;
+  nomBien: string;
+  montantTotal: number;
+  montantPaye: number;
+  montantImpaye: number;
+  nombreDepenses: number;
+}
+
+
+export interface DetailChargeBienDto {
+  id: string;
+  bienImmobilierId: string;
+  referenceBien: string;
+  nomBien: string;
+  uniteLocativeId: string | null;
+  referenceUnite: string | null;
+  dateDepense: string;
+  typeCharge: number;
+  categorie: string;
+  description: string;
+  nomFournisseur: string | null;
+  montantTTC: number;
+  datePaiement: string | null;
+  estPayee: boolean;
+}
+
+
+export interface RapportChargesBiensDto {
+  dateDebut: string;
+  dateFin: string;
+  synthese: SyntheseChargesBiensDto;
+  repartitionCategories: RepartitionCategorieChargeDto[];
+  evolutionMensuelle: EvolutionMensuelleChargesDto[];
+  comparaisonBiens: ComparaisonChargesBienDto[];
+  depenses: DetailChargeBienDto[];
+}
+
+// ============================================================
+// RAPPORT OCCUPATION ET VACANCE LOCATIVE
+// ============================================================
+
+export interface SyntheseOccupationDto {
+  nombreTotalUnites: number;
+  nombreUnitesLouees: number;
+  nombreUnitesDisponibles: number;
+  nombreUnitesReservees: number;
+  nombreUnitesEnTravaux: number;
+  nombreUnitesExploitables: number;
+  tauxOccupationActuel: number;
+  tauxVacanceActuel: number;
+  tauxOccupationMoyenPeriode: number;
+  potentielLocatifMensuel: number;
+}
+
+export interface RepartitionOccupationDto {
+  statut: number;
+  libelle: string;
+  nombreUnites: number;
+  pourcentage: number;
+}
+
+export interface EvolutionOccupationMensuelleDto {
+  annee: number;
+  mois: number;
+  libelleMois: string;
+  nombreUnitesExploitablesMoyen: number;
+  nombreUnitesOccupeesMoyen: number;
+  tauxOccupation: number;
+  tauxVacance: number;
+}
+
+export interface OccupationBienDto {
+  bienImmobilierId: string;
+  referenceBien: string;
+  nomBien: string;
+  nombreTotalUnites: number;
+  nombreUnitesLouees: number;
+  nombreUnitesDisponibles: number;
+  nombreUnitesReservees: number;
+  nombreUnitesEnTravaux: number;
+  tauxOccupation: number;
+  potentielLocatifMensuel: number;
+}
+
+export interface UniteVacanteDto {
+  uniteLocativeId: string;
+  bienImmobilierId: string;
+  nomBien: string;
+  referenceBien: string;
+  referenceUnite: string;
+  typeUnite: number;
+  statut: number;
+  dateDebutVacance: string | null;
+  nombreJoursVacance: number | null;
+  dateFinDernierContrat: string | null;
+  loyerMensuelPotentiel: number;
+}
+
+export interface RapportOccupationVacanceDto {
+  dateDebut: string;
+  dateFin: string;
+  dateGeneration: string;
+  bienImmobilierId: string | null;
+  synthese: SyntheseOccupationDto;
+  repartitionStatuts: RepartitionOccupationDto[];
+  evolutionMensuelle: EvolutionOccupationMensuelleDto[];
+  biens: OccupationBienDto[];
+  unitesVacantes: UniteVacanteDto[];
+}
 // ============================================================
 // SERVICE
 // ============================================================
@@ -347,7 +514,8 @@ export class RapportsService {
   private readonly apiUrlEtatLocatif =
     `${environment.apiUrl}/RapportEtatLocatif`;
 
-
+  private readonly apiUrlOccupationVacance =
+  `${environment.apiUrl}/RapportOccupationVacance`;
   // ==========================================================
   // 1. DASHBOARD KPI
   // ==========================================================
@@ -434,7 +602,55 @@ export class RapportsService {
     );
   }
 
+  // ==========================================================
+  // 6. RAPPORT DES CHARGES ET DÉPENSES IMMOBILIÈRES
+  // ==========================================================
 
+  getRapportChargesBiens(
+    dateDebut?: string,
+    dateFin?: string,
+    bienImmobilierId?: string,
+    typeCharge?: number,
+    statutPaiement?: 'Tous' | 'Payees' | 'Impayees'
+  ): Observable<RapportChargesBiensDto> {
+
+    let params = new HttpParams();
+
+    if (dateDebut) {
+      params = params.set('dateDebut', dateDebut);
+    }
+
+    if (dateFin) {
+      params = params.set('dateFin', dateFin);
+    }
+
+    if (bienImmobilierId) {
+      params = params.set(
+        'bienImmobilierId',
+        bienImmobilierId
+      );
+    }
+
+    if (typeCharge !== undefined && typeCharge !== null) {
+      params = params.set(
+        'typeCharge',
+        typeCharge.toString()
+      );
+    }
+
+    if (statutPaiement) {
+      params = params.set(
+        'statutPaiement',
+        statutPaiement
+      );
+    }
+
+    return this.http.get<RapportChargesBiensDto>(
+      `${this.apiUrl}/charges-biens`,
+      { params }
+    );
+  }
+  
   // ==========================================================
   // 6. RAPPORT D'UNE SOCIÉTÉ
   // ==========================================================
@@ -536,6 +752,33 @@ export class RapportsService {
       { params }
     );
   }
+
+  // ==========================================================
+// 13. RAPPORT OCCUPATION ET VACANCE LOCATIVE
+// ==========================================================
+
+getRapportOccupationVacance(
+  dateDebut: string,
+  dateFin: string,
+  bienImmobilierId?: string
+): Observable<RapportOccupationVacanceDto> {
+
+  let params = new HttpParams()
+    .set('dateDebut', dateDebut)
+    .set('dateFin', dateFin);
+
+  if (bienImmobilierId) {
+    params = params.set(
+      'bienImmobilierId',
+      bienImmobilierId
+    );
+  }
+
+  return this.http.get<RapportOccupationVacanceDto>(
+    this.apiUrlOccupationVacance,
+    { params }
+  );
+}
 
   // ==========================================================
   // 12. TÉLÉCHARGEMENT DU PDF DE L'ÉTAT LOCATIF

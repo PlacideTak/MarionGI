@@ -1114,6 +1114,74 @@ select.unified-input-select {
 
 }
 
+
+ // ============================================================
+ // FILTRES DU RAPPORT DES CONTRATS
+ // ============================================================
+
+.contrats-filtres {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) auto;
+  align-items: end;
+  gap: 1rem;
+  padding: 1.25rem;
+  margin: 1.5rem 0;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+
+    label {
+      color: #334155;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+  }
+
+  .filtre-action {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+}
+
+// Listes déroulantes PrimeNG
+:host ::ng-deep .contrats-filtres .contrat-select {
+  width: 100%;
+  min-width: 0;
+}
+
+:host ::ng-deep .contrats-filtres .contrat-select .p-select {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 7px;
+}
+
+// Adaptation tablette et mobile
+@media screen and (max-width: 768px) {
+  .contrats-filtres {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding: 1rem;
+
+    .filtre-action {
+      width: 100%;
+
+      button {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  }
+}
+
+
 // ============================================================
 // IMPRESSION
 // ============================================================
@@ -1189,4 +1257,110 @@ select.unified-input-select {
     print-color-adjust: exact;
   }
 
+}
+
+/* ============================================================
+   GRAPHIQUES — OCCUPATION ET VACANCE
+   ============================================================ */
+
+.occupation-graphiques {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin: 2rem 0;
+}
+
+.occupation-graphique-card {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+
+.occupation-graphique-card h3 {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.occupation-graphique-large {
+  grid-column: 1 / -1;
+}
+
+.graphique-conteneur {
+  position: relative;
+  width: 100%;
+}
+
+.graphique-circulaire {
+  height: 320px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.graphique-evolution {
+  height: 320px;
+}
+
+.graphique-comparaison {
+  min-height: 250px;
+}
+
+@media (max-width: 768px) {
+  .occupation-graphiques {
+    grid-template-columns: 1fr;
+  }
+
+  .occupation-graphique-large {
+    grid-column: auto;
+  }
+}
+
+// ============================================================
+// GRAPHIQUES DE RENTABILITÉ
+// ============================================================
+
+.rentabilite-graphiques {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin: 1.5rem 0 2rem;
+}
+
+.rentabilite-graphique-card {
+  min-width: 0;
+  padding: 1.25rem;
+  background: #ffffff;
+  border: 1px solid #dee2e6;
+  border-radius: 10px;
+
+  h4 {
+    margin: 0 0 1.25rem;
+    color: #334155;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+}
+
+.rentabilite-graphique-container {
+  position: relative;
+  width: 100%;
+  height: 320px;
+}
+
+@media (max-width: 900px) {
+  .rentabilite-graphiques {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .rentabilite-graphique-card {
+    padding: 0.75rem;
+  }
+
+  .rentabilite-graphique-container {
+    height: 280px;
+  }
 }

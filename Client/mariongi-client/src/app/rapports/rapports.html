@@ -84,6 +84,24 @@
       (click)="executerRapport('etat-locatif')">
     </button>
 
+    <button
+      pButton
+      type="button"
+      label="Charges et dépenses immobilières"
+      icon="pi pi-wallet"
+      class="p-button-raised p-button-warning"
+      (click)="executerRapport('charges-biens')">
+    </button>
+
+    <button
+      pButton
+      type="button"
+      label="Occupation et vacance locative"
+      icon="pi pi-chart-pie"
+      class="p-button-raised p-button-help"
+      (click)="executerRapport('occupation-vacance')">
+    </button>
+
   </div>
 
   <!-- ==========================================================
@@ -98,15 +116,15 @@
 
       <h3>{{ rapportActifTitre }}</h3>
 
-    <button
-      pButton
-      type="button"
-      label="Exporter en PDF"
-      icon="pi pi-file-pdf"
-      class="p-button-danger btn-export"
-      [disabled]="isLoading()"
-      (click)="telechargerPdf()">
-    </button>
+      <button
+        pButton
+        type="button"
+        label="Exporter en PDF"
+        icon="pi pi-file-pdf"
+        class="p-button-danger btn-export"
+        [disabled]="isLoading()"
+        (click)="telechargerPdf()">
+      </button>
 
     </div>
 
@@ -242,21 +260,159 @@
 
       <div *ngIf="typeRapportActif === 'contrats'">
 
+        <!-- SYNTHÈSE DES CONTRATS -->
+
+        <div class="rapport-summary">
+
+          <div class="summary-item">
+            <span class="summary-label">Total des contrats</span>
+            <strong class="summary-value">
+              {{ nombreTotalContrats }}
+            </strong>
+          </div>
+
+          <div class="summary-item">
+            <span class="summary-label">En attente</span>
+            <strong class="summary-value">
+              {{ nombreContratsEnAttente }}
+            </strong>
+          </div>
+
+          <div class="summary-item">
+            <span class="summary-label">Actifs</span>
+            <strong class="summary-value">
+              {{ nombreContratsActifs }}
+            </strong>
+          </div>
+
+          <div class="summary-item">
+            <span class="summary-label">Échéance dépassée</span>
+            <strong class="summary-value">
+              {{ nombreContratsEcheanceDepassee }}
+            </strong>
+          </div>
+
+          <div class="summary-item">
+            <span class="summary-label">Expirés</span>
+            <strong class="summary-value">
+              {{ nombreContratsExpires }}
+            </strong>
+          </div>
+
+          <div class="summary-item">
+            <span class="summary-label">Résiliés</span>
+            <strong class="summary-value">
+              {{ nombreContratsResilies }}
+            </strong>
+          </div>
+
+        </div>
+
+        <!-- FILTRES -->
+
+        <div class="contrats-filtres noprint">
+
+          <div class="field">
+            <label for="filtreStatutContrat">Statut du contrat</label>
+
+            <p-select
+              inputId="filtreStatutContrat"
+              [options]="optionsStatutContrat"
+              [(ngModel)]="statutContratSelectionne"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="Tous les statuts"
+              [showClear]="true"
+              styleClass="w-full">
+            </p-select>
+          </div>
+
+          <div class="field">
+            <label for="filtreEcheanceContrat">Échéance</label>
+
+            <p-select
+              inputId="filtreEcheanceContrat"
+              [options]="optionsEcheanceContrat"
+              [(ngModel)]="echeanceContratSelectionnee"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="Toutes les échéances"
+              [showClear]="true"
+              styleClass="w-full">
+            </p-select>
+          </div>
+
+          <div class="field filtre-action">
+            <label>&nbsp;</label>
+
+            <button
+              pButton
+              type="button"
+              label="Réinitialiser"
+              icon="pi pi-filter-slash"
+              class="p-button-outlined p-button-secondary"
+              (click)="reinitialiserFiltresContrats()">
+            </button>
+          </div>
+
+        </div>
+
+        <!-- RÉSULTAT DES FILTRES -->
+
+        <div class="contrats-resultat-info">
+          <span>
+            {{ contratsFiltres.length }} contrat(s) affiché(s)
+            sur {{ donneesRapport.length }}
+          </span>
+        </div>
+
+        <!-- TABLEAU -->
+
         <p-table
           styleClass="table-responsive-stack"
-          [value]="donneesRapport"
+          [value]="contratsFiltres"
           [paginator]="true"
           [rows]="10"
-          [loading]="isLoading()">
+          [rowsPerPageOptions]="[10, 25, 50]"
+          [loading]="isLoading()"
+          [responsiveLayout]="'scroll'"
+          sortMode="multiple">
 
           <ng-template pTemplate="header">
             <tr>
-              <th>Bien</th>
-              <th>Unité</th>
-              <th>Locataire</th>
-              <th>Début</th>
-              <th>Fin</th>
-              <th>Loyer</th>
+              <th pSortableColumn="bienNom">
+                Bien
+                <p-sortIcon field="bienNom"></p-sortIcon>
+              </th>
+
+              <th pSortableColumn="uniteReference">
+                Unité
+                <p-sortIcon field="uniteReference"></p-sortIcon>
+              </th>
+
+              <th pSortableColumn="locataireNom">
+                Locataire
+                <p-sortIcon field="locataireNom"></p-sortIcon>
+              </th>
+
+              <th pSortableColumn="dateDebut">
+                Début
+                <p-sortIcon field="dateDebut"></p-sortIcon>
+              </th>
+
+              <th pSortableColumn="dateFin">
+                Fin prévue
+                <p-sortIcon field="dateFin"></p-sortIcon>
+              </th>
+
+              <th>Résiliation</th>
+
+              <th pSortableColumn="montantLoyer">
+                Loyer mensuel
+                <p-sortIcon field="montantLoyer"></p-sortIcon>
+              </th>
+
+              <th>Échéance</th>
               <th>Statut</th>
             </tr>
           </ng-template>
@@ -269,10 +425,17 @@
                   <span class="font-medium">
                     {{ row.bienNom || row.bienReference || 'N/A' }}
                   </span>
+
                   <small
                     *ngIf="row.bienReference"
                     class="text-color-secondary">
                     Réf. : {{ row.bienReference }}
+                  </small>
+
+                  <small
+                    *ngIf="row.bienAdresse"
+                    class="text-color-secondary">
+                    {{ row.bienAdresse }}
                   </small>
                 </div>
               </td>
@@ -289,16 +452,115 @@
                 {{ row.dateDebut | date:'dd/MM/yyyy' }}
               </td>
 
-              <td data-label="Fin" class="nowrap">
+              <td data-label="Fin prévue" class="nowrap">
                 {{ row.dateFin | date:'dd/MM/yyyy' }}
               </td>
 
-              <td data-label="Loyer" class="nowrap">
+              <td data-label="Résiliation" class="nowrap">
+                <ng-container
+                  *ngIf="row.dateResiliation; else aucuneResiliation">
+                  <span class="text-danger">
+                    {{ row.dateResiliation | date:'dd/MM/yyyy' }}
+                  </span>
+                </ng-container>
+
+                <ng-template #aucuneResiliation>
+                  —
+                </ng-template>
+              </td>
+
+              <td data-label="Loyer mensuel" class="nowrap">
                 {{ row.montantLoyer | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
               </td>
 
+              <td data-label="Échéance">
+
+                <ng-container
+                  *ngIf="row.estResilie || row.statutContrat === 'Resilie'">
+
+                  <span class="badge-echeance badge-resilie">
+                    Contrat résilié
+                  </span>
+
+                </ng-container>
+
+                <ng-container
+                  *ngIf="!row.estResilie && row.statutContrat !== 'Resilie'">
+
+                  <ng-container *ngIf="row.estExpire; else contratNonExpire">
+
+                    <span class="badge-echeance badge-expire">
+                      Expiré depuis
+                      {{ row.joursDepuisExpiration }} jour(s)
+                    </span>
+
+                  </ng-container>
+
+                  <ng-template #contratNonExpire>
+
+                    <ng-container
+                      *ngIf="
+                        row.statutContrat === 'Actif' &&
+                        row.joursAvantExpiration <= 30
+                      ">
+
+                      <span class="badge-echeance badge-urgent">
+                        Expire dans
+                        {{ row.joursAvantExpiration }} jour(s)
+                      </span>
+
+                    </ng-container>
+
+                    <ng-container
+                      *ngIf="
+                        row.statutContrat === 'Actif' &&
+                        row.joursAvantExpiration > 30 &&
+                        row.joursAvantExpiration <= 60
+                      ">
+
+                      <span class="badge-echeance badge-attention">
+                        Dans
+                        {{ row.joursAvantExpiration }} jour(s)
+                      </span>
+
+                    </ng-container>
+
+                    <ng-container
+                      *ngIf="
+                        row.statutContrat === 'Actif' &&
+                        row.joursAvantExpiration > 60
+                      ">
+
+                      <span class="badge-echeance badge-normal">
+                        Dans
+                        {{ row.joursAvantExpiration }} jour(s)
+                      </span>
+
+                    </ng-container>
+
+                    <ng-container
+                      *ngIf="row.statutContrat !== 'Actif'">
+
+                      <span class="badge-echeance badge-normal">
+                        Non applicable
+                      </span>
+
+                    </ng-container>
+
+                  </ng-template>
+
+                </ng-container>
+
+              </td>
+
               <td data-label="Statut">
-                <span [class]="'statut-' + row.statutContrat">
+                <span
+                  [ngClass]="{
+                    'statut-EnAttente': row.statutContrat === 'EnAttente',
+                    'statut-Actif': row.statutContrat === 'Actif' && !row.estExpire,
+                    'statut-Expire': row.statutContrat === 'Expire' || row.estExpire,
+                    'statut-Resilie': row.statutContrat === 'Resilie' || row.estResilie
+                  }">
                   {{ row.statutContrat }}
                 </span>
               </td>
@@ -308,8 +570,8 @@
 
           <ng-template pTemplate="emptymessage">
             <tr>
-              <td colspan="7" class="text-center">
-                Aucun contrat trouvé.
+              <td colspan="9" class="text-center">
+                Aucun contrat ne correspond aux filtres sélectionnés.
               </td>
             </tr>
           </ng-template>
@@ -555,8 +817,6 @@
 
       <div *ngIf="typeRapportActif === 'rentabilite'">
 
-        <!-- PÉRIODE -->
-
         <div
           class="rentabilite-periode"
           *ngIf="donneesBrutesGlobales">
@@ -571,14 +831,80 @@
 
         </div>
 
-        <!-- DÉTAIL PAR BIEN -->
-
         <div
           class="rentabilite-detail"
           *ngIf="donneesBrutesGlobales">
 
           <h3>Rentabilité par bien immobilier</h3>
+<!-- ======================================================
+     GRAPHIQUES DE RENTABILITÉ
+     ====================================================== -->
 
+<div class="rentabilite-graphiques">
+
+  <!-- GRAPHIQUE 1 : SYNTHÈSE FINANCIÈRE -->
+
+  <div class="rentabilite-graphique-card">
+    <h4>Synthèse financière</h4>
+
+    <div class="rentabilite-graphique-container">
+      <p-chart
+        type="bar"
+        [data]="rentabiliteSyntheseData"
+        [options]="rentabiliteSyntheseOptions">
+      </p-chart>
+    </div>
+  </div>
+
+  <!-- GRAPHIQUE 2 : RÉSULTATS PAR BIEN -->
+
+  <div class="rentabilite-graphique-card">
+    <h4>Résultats opérationnels par bien</h4>
+
+    <div class="rentabilite-graphique-container">
+      <p-chart
+        type="bar"
+        [data]="rentabiliteResultatsData"
+        [options]="rentabiliteResultatsOptions">
+      </p-chart>
+    </div>
+  </div>
+
+  <!-- GRAPHIQUE 3 : RENDEMENTS IMMOBILIERS -->
+
+  <div
+    class="rentabilite-graphique-card"
+    *ngIf="rentabiliteRendementsData?.labels?.length">
+
+    <h4>Rendements immobiliers par bien</h4>
+
+    <div class="rentabilite-graphique-container">
+      <p-chart
+        type="bar"
+        [data]="rentabiliteRendementsData"
+        [options]="rentabiliteRendementsOptions">
+      </p-chart>
+    </div>
+  </div>
+
+  <!-- GRAPHIQUE 4 : VENTILATION DES DÉPENSES -->
+
+  <div
+    class="rentabilite-graphique-card"
+    *ngIf="rentabiliteChargesData?.labels?.length">
+
+    <h4>Dépenses par catégorie</h4>
+
+    <div class="rentabilite-graphique-container">
+      <p-chart
+        type="bar"
+        [data]="rentabiliteChargesData"
+        [options]="rentabiliteChargesOptions">
+      </p-chart>
+    </div>
+  </div>
+
+</div>
           <div
             class="rentabilite-bien-card"
             *ngFor="let bien of (donneesBrutesGlobales.biens || [])">
@@ -616,8 +942,6 @@
               </div>
 
             </div>
-
-            <!-- INDICATEURS FINANCIERS -->
 
             <div class="rentabilite-bien-grid">
 
@@ -658,8 +982,6 @@
 
             </div>
 
-            <!-- OCCUPATION DES UNITÉS -->
-
             <div class="rentabilite-occupation">
 
               <h5>Occupation des unités locatives</h5>
@@ -694,8 +1016,6 @@
               </div>
 
             </div>
-
-            <!-- VALEUR ET RENDEMENT IMMOBILIER -->
 
             <div class="rentabilite-valeurs">
 
@@ -775,8 +1095,6 @@
 
             </div>
 
-            <!-- VENTILATION DES CHARGES -->
-
             <div class="rentabilite-ventilation">
 
               <h5>Ventilation des charges</h5>
@@ -796,9 +1114,13 @@
 
                 <ng-template pTemplate="body" let-charge>
                   <tr>
-                    <td data-label="Type de charge">
-                      {{ charge.typeCharge }}
-                    </td>
+                   <td data-label="Type de charge">
+                    {{
+                      optionsTypesCharges.find(
+                        option => option.value === charge.typeCharge
+                      )?.label ?? 'Type inconnu'
+                    }}
+                  </td>
                     <td data-label="Montant engagé" class="nowrap">
                       {{ charge.montantEngage | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
                     </td>
@@ -850,8 +1172,6 @@
           class="etat-locatif-synthese"
           *ngIf="donneesBrutesGlobales">
 
-          <!-- DATE DE RÉFÉRENCE -->
-
           <div class="etat-locatif-date">
 
             <div class="etat-locatif-date-icon">
@@ -866,8 +1186,6 @@
             </div>
 
           </div>
-
-          <!-- INDICATEURS PRINCIPAUX -->
 
           <div class="etat-locatif-indicateurs">
 
@@ -915,8 +1233,6 @@
 
           </div>
 
-          <!-- RÉPARTITION DES UNITÉS -->
-
           <div class="etat-locatif-section">
 
             <h4>
@@ -954,8 +1270,6 @@
 
           </div>
 
-          <!-- ANOMALIES -->
-
           <div
             class="etat-anomalies"
             [class.aucune-anomalie]="donneesBrutesGlobales.nombreAnomalies === 0">
@@ -981,8 +1295,6 @@
 
           </div>
 
-          <!-- SITUATION FINANCIÈRE -->
-
           <div class="etat-locatif-section">
 
             <h4>
@@ -991,8 +1303,6 @@
             </h4>
 
             <div class="etat-finances-grid">
-
-              <!-- MONTANTS CONTRACTUELS -->
 
               <div class="etat-finance-card contractuel">
 
@@ -1031,8 +1341,6 @@
                 </div>
 
               </div>
-
-              <!-- MONTANTS POTENTIELS -->
 
               <div class="etat-finance-card potentiel">
 
@@ -1090,8 +1398,6 @@
             class="rentabilite-bien-card"
             *ngFor="let bien of (donneesBrutesGlobales.biens || [])">
 
-            <!-- EN-TÊTE DU BIEN -->
-
             <div class="rentabilite-bien-header">
 
               <div>
@@ -1115,8 +1421,6 @@
               </div>
 
             </div>
-
-            <!-- INDICATEURS DU BIEN -->
 
             <div class="rentabilite-bien-grid">
 
@@ -1185,8 +1489,6 @@
 
             </div>
 
-            <!-- TABLEAU DES UNITÉS LOCATIVES -->
-
             <div class="rentabilite-ventilation">
 
               <h5>État des unités locatives</h5>
@@ -1229,7 +1531,7 @@
                     </td>
 
                     <td data-label="Type">
-                      {{ unite.typeUnite }}
+                       {{ unite.typeUnite }}
                     </td>
 
                     <td data-label="Statut">
@@ -1330,6 +1632,969 @@
 
       </div>
 
+      <!-- ======================================================
+           CAS 7 : CHARGES ET DÉPENSES IMMOBILIÈRES
+           ====================================================== -->
+
+      <div *ngIf="typeRapportActif === 'charges-biens'">
+
+        <!-- PÉRIODE DU RAPPORT -->
+
+        <div
+          class="rentabilite-periode"
+          *ngIf="rapportCharges">
+
+          <span>Période analysée :</span>
+
+          <strong>
+            {{ rapportCharges.dateDebut | date:'dd/MM/yyyy' }}
+            -
+            {{ rapportCharges.dateFin | date:'dd/MM/yyyy' }}
+          </strong>
+
+        </div>
+
+        <!-- SYNTHÈSE FINANCIÈRE -->
+
+        <div
+          class="rapport-summary charges-synthese"
+          *ngIf="rapportCharges">
+
+          <div class="summary-item">
+            <span class="summary-label">Dépenses totales</span>
+            <strong class="summary-value">
+              {{ rapportCharges.synthese.totalDepenses | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+            </strong>
+          </div>
+
+          <div class="summary-item">
+            <span class="summary-label">Dépenses payées</span>
+            <strong class="summary-value">
+              {{ rapportCharges.synthese.totalDepensesPayees | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+            </strong>
+          </div>
+
+          <div class="summary-item">
+            <span class="summary-label">Dépenses impayées</span>
+            <strong class="summary-value">
+              {{ rapportCharges.synthese.totalDepensesImpayees | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+            </strong>
+          </div>
+
+          <div class="summary-item">
+            <span class="summary-label">Nombre de dépenses</span>
+            <strong class="summary-value">
+              {{ rapportCharges.synthese.nombreDepenses }}
+            </strong>
+          </div>
+
+          <div class="summary-item">
+            <span class="summary-label">Nombre de dépenses payées</span>
+            <strong class="summary-value">
+              {{ rapportCharges.synthese.nombreDepensesPayees }}
+            </strong>
+          </div>
+
+          <div class="summary-item">
+            <span class="summary-label">Nombre de dépenses impayées</span>
+            <strong class="summary-value">
+              {{ rapportCharges.synthese.nombreDepensesImpayees }}
+            </strong>
+          </div>
+
+        </div>
+
+        <!-- RÉPARTITION PAR CATÉGORIE -->
+
+        <section
+          class="rentabilite-ventilation charges-section"
+          *ngIf="rapportCharges">
+
+          <h3>
+            <i class="pi pi-chart-pie"></i>
+            Répartition des dépenses par catégorie
+          </h3>
+
+          <p-table
+            styleClass="table-responsive-stack"
+            [value]="rapportCharges.repartitionCategories || []">
+
+            <ng-template pTemplate="header">
+              <tr>
+                <th>Catégorie</th>
+                <th>Montant total</th>
+                <th>Nombre de dépenses</th>
+                <th>Part des dépenses</th>
+              </tr>
+            </ng-template>
+
+            <ng-template pTemplate="body" let-categorie>
+              <tr>
+
+                <td data-label="Catégorie">
+                  <strong>{{ categorie.categorie }}</strong>
+                </td>
+
+                <td data-label="Montant total" class="nowrap">
+                  {{ categorie.montantTotal | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                </td>
+
+                <td data-label="Nombre de dépenses">
+                  {{ categorie.nombreDepenses }}
+                </td>
+
+                <td data-label="Part des dépenses">
+                  <div class="charges-pourcentage">
+                    <span>
+                      {{ categorie.pourcentage | number:'1.1-2' }} %
+                    </span>
+
+                    <div class="charges-barre-fond">
+                      <div
+                        class="charges-barre"
+                        [style.width.%]="categorie.pourcentage">
+                      </div>
+                    </div>
+                  </div>
+                </td>
+
+              </tr>
+            </ng-template>
+
+            <ng-template pTemplate="emptymessage">
+              <tr>
+                <td colspan="4" class="text-center">
+                  Aucune dépense à répartir par catégorie.
+                </td>
+              </tr>
+            </ng-template>
+
+          </p-table>
+
+        </section>
+
+        <!-- ÉVOLUTION MENSUELLE -->
+
+        <section
+          class="rentabilite-ventilation charges-section"
+          *ngIf="rapportCharges">
+
+          <h3>
+            <i class="pi pi-chart-line"></i>
+            Évolution mensuelle des dépenses
+          </h3>
+
+          <p-table
+            styleClass="table-responsive-stack"
+            [value]="rapportCharges.evolutionMensuelle || []">
+
+            <ng-template pTemplate="header">
+              <tr>
+                <th>Mois</th>
+                <th>Dépenses totales</th>
+                <th>Dépenses payées</th>
+                <th>Dépenses impayées</th>
+              </tr>
+            </ng-template>
+
+            <ng-template pTemplate="body" let-mois>
+              <tr>
+
+                <td data-label="Mois">
+                  <strong>{{ mois.libelleMois }}</strong>
+                </td>
+
+                <td data-label="Dépenses totales" class="nowrap">
+                  {{ mois.montantTotal | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                </td>
+
+                <td data-label="Dépenses payées" class="nowrap">
+                  {{ mois.montantPaye | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                </td>
+
+                <td data-label="Dépenses impayées" class="nowrap">
+                  {{ mois.montantImpaye | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                </td>
+
+              </tr>
+            </ng-template>
+
+            <ng-template pTemplate="emptymessage">
+              <tr>
+                <td colspan="4" class="text-center">
+                  Aucune dépense enregistrée sur la période.
+                </td>
+              </tr>
+            </ng-template>
+
+          </p-table>
+
+        </section>
+
+        <!-- COMPARAISON PAR IMMEUBLE -->
+
+        <section
+          class="rentabilite-ventilation charges-section"
+          *ngIf="rapportCharges">
+
+          <h3>
+            <i class="pi pi-building"></i>
+            Comparaison des dépenses par immeuble
+          </h3>
+
+          <p-table
+            styleClass="table-responsive-stack"
+            [value]="rapportCharges.comparaisonBiens || []"
+            [paginator]="rapportCharges.comparaisonBiens.length > 10"
+            [rows]="10"
+            [rowsPerPageOptions]="[10, 25, 50]">
+
+            <ng-template pTemplate="header">
+              <tr>
+                <th>Immeuble</th>
+                <th>Référence</th>
+                <th>Dépenses totales</th>
+                <th>Dépenses payées</th>
+                <th>Dépenses impayées</th>
+                <th>Nombre de dépenses</th>
+              </tr>
+            </ng-template>
+
+            <ng-template pTemplate="body" let-bien>
+              <tr>
+
+                <td data-label="Immeuble">
+                  <strong>{{ bien.nomBien }}</strong>
+                </td>
+
+                <td data-label="Référence">
+                  {{ bien.referenceBien || '—' }}
+                </td>
+
+                <td data-label="Dépenses totales" class="nowrap">
+                  <strong>
+                    {{ bien.montantTotal | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                  </strong>
+                </td>
+
+                <td data-label="Dépenses payées" class="nowrap">
+                  {{ bien.montantPaye | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                </td>
+
+                <td data-label="Dépenses impayées" class="nowrap">
+                  {{ bien.montantImpaye | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                </td>
+
+                <td data-label="Nombre de dépenses">
+                  {{ bien.nombreDepenses }}
+                </td>
+
+              </tr>
+            </ng-template>
+
+            <ng-template pTemplate="emptymessage">
+              <tr>
+                <td colspan="6" class="text-center">
+                  Aucune dépense associée à un immeuble pour cette période.
+                </td>
+              </tr>
+            </ng-template>
+
+          </p-table>
+
+        </section>
+
+        <!-- DÉTAIL DES DÉPENSES -->
+
+        <section
+          class="rentabilite-ventilation charges-section"
+          *ngIf="rapportCharges">
+
+          <h3>
+            <i class="pi pi-list"></i>
+            Détail des dépenses immobilières
+          </h3>
+
+          <p-table
+            styleClass="table-responsive-stack"
+            [value]="depensesCharges"
+            [paginator]="true"
+            [rows]="10"
+            [rowsPerPageOptions]="[10, 25, 50]"
+            [loading]="isLoading()"
+            [responsiveLayout]="'scroll'"
+            sortMode="multiple">
+
+            <ng-template pTemplate="header">
+              <tr>
+
+                <th pSortableColumn="dateDepense">
+                  Date
+                  <p-sortIcon field="dateDepense"></p-sortIcon>
+                </th>
+
+                <th>Immeuble</th>
+                <th>Unité</th>
+
+                <th pSortableColumn="categorie">
+                  Catégorie
+                  <p-sortIcon field="categorie"></p-sortIcon>
+                </th>
+
+                <th>Type de charge</th>
+                <th>Description</th>
+                <th>Fournisseur</th>
+
+                <th pSortableColumn="montantTTC">
+                  Montant TTC
+                  <p-sortIcon field="montantTTC"></p-sortIcon>
+                </th>
+
+                <th>Date de paiement</th>
+                <th>Statut</th>
+
+              </tr>
+            </ng-template>
+
+            <ng-template pTemplate="body" let-depense>
+              <tr>
+
+                <td data-label="Date" class="nowrap">
+                  {{ depense.dateDepense | date:'dd/MM/yyyy' }}
+                </td>
+
+                <td data-label="Immeuble">
+                  <div class="flex flex-column">
+                    <strong>
+                      {{ depense.nomBien || 'N/A' }}
+                    </strong>
+
+                    <small
+                      *ngIf="depense.referenceBien"
+                      class="text-color-secondary">
+                      Réf. : {{ depense.referenceBien }}
+                    </small>
+                  </div>
+                </td>
+
+                <td data-label="Unité">
+                  {{ depense.referenceUnite || '—' }}
+                </td>
+
+                <td data-label="Catégorie">
+                  {{ depense.categorie }}
+                </td>
+
+                <td data-label="Type de charge">
+                  {{ depense.typeCharge }}
+                </td>
+
+                <td data-label="Description">
+                  {{ depense.description || '—' }}
+                </td>
+
+                <td data-label="Fournisseur">
+                  {{ depense.nomFournisseur || '—' }}
+                </td>
+
+                <td data-label="Montant TTC" class="nowrap">
+                  <strong>
+                    {{ depense.montantTTC | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+                  </strong>
+                </td>
+
+                <td data-label="Date de paiement" class="nowrap">
+                  {{
+                    depense.datePaiement
+                      ? (depense.datePaiement | date:'dd/MM/yyyy')
+                      : '—'
+                  }}
+                </td>
+
+                <td data-label="Statut">
+                  <span
+                    [ngClass]="
+                      depense.estPayee
+                        ? 'statut-Actif'
+                        : 'statut-Expire'
+                    ">
+                    {{ depense.estPayee ? 'Payée' : 'Impayée' }}
+                  </span>
+                </td>
+
+              </tr>
+            </ng-template>
+
+            <ng-template pTemplate="emptymessage">
+              <tr>
+                <td colspan="10" class="text-center">
+                  Aucune dépense trouvée pour les critères sélectionnés.
+                </td>
+              </tr>
+            </ng-template>
+
+          </p-table>
+
+        </section>
+
+        <!-- ABSENCE DE RÉSULTATS -->
+
+        <div
+          *ngIf="
+            rapportCharges &&
+            rapportCharges.synthese.nombreDepenses === 0
+          "
+          class="empty-report">
+
+          Aucune dépense immobilière n'a été trouvée pour les critères sélectionnés.
+
+        </div>
+
+      </div>
+
+   <!-- ======================================================
+     CAS 8 : OCCUPATION ET VACANCE LOCATIVE
+     ====================================================== -->
+
+<div *ngIf="typeRapportActif === 'occupation-vacance'">
+
+  <!-- PÉRIODE ANALYSÉE -->
+
+  <div
+    class="rentabilite-periode"
+    *ngIf="rapportOccupationVacance">
+
+    <span>Période analysée :</span>
+
+    <strong>
+      {{ rapportOccupationVacance.dateDebut | date:'dd/MM/yyyy' }}
+      -
+      {{ rapportOccupationVacance.dateFin | date:'dd/MM/yyyy' }}
+    </strong>
+
+  </div>
+
+  <!-- SYNTHÈSE GLOBALE -->
+
+  <section
+    class="etat-locatif-synthese occupation-synthese"
+    *ngIf="rapportOccupationVacance as rapport">
+
+    <h3>
+      <i class="pi pi-chart-pie"></i>
+      Synthèse de l'occupation locative
+    </h3>
+
+    <div class="etat-locatif-indicateurs">
+
+      <div class="etat-indicateur-card">
+        <div class="etat-indicateur-icon">
+          <i class="pi pi-th-large"></i>
+        </div>
+        <div class="etat-indicateur-contenu">
+          <span>Unités totales</span>
+          <strong>{{ rapport.synthese.nombreTotalUnites }}</strong>
+        </div>
+      </div>
+
+      <div class="etat-indicateur-card">
+        <div class="etat-indicateur-icon loue">
+          <i class="pi pi-home"></i>
+        </div>
+        <div class="etat-indicateur-contenu">
+          <span>Unités louées</span>
+          <strong>{{ rapport.synthese.nombreUnitesLouees }}</strong>
+        </div>
+      </div>
+
+      <div class="etat-indicateur-card">
+        <div class="etat-indicateur-icon">
+          <i class="pi pi-key"></i>
+        </div>
+        <div class="etat-indicateur-contenu">
+          <span>Unités disponibles</span>
+          <strong>{{ rapport.synthese.nombreUnitesDisponibles }}</strong>
+        </div>
+      </div>
+
+      <div class="etat-indicateur-card">
+        <div class="etat-indicateur-icon">
+          <i class="pi pi-calendar"></i>
+        </div>
+        <div class="etat-indicateur-contenu">
+          <span>Unités réservées</span>
+          <strong>{{ rapport.synthese.nombreUnitesReservees }}</strong>
+        </div>
+      </div>
+
+      <div class="etat-indicateur-card">
+        <div class="etat-indicateur-icon">
+          <i class="pi pi-wrench"></i>
+        </div>
+        <div class="etat-indicateur-contenu">
+          <span>Unités en travaux</span>
+          <strong>{{ rapport.synthese.nombreUnitesEnTravaux }}</strong>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TAUX D'OCCUPATION ET DE VACANCE -->
+
+    <div class="rapport-summary occupation-taux">
+
+      <div class="summary-item">
+        <span class="summary-label">
+          Taux d'occupation actuel
+        </span>
+        <strong class="summary-value">
+          {{ rapport.synthese.tauxOccupationActuel | number:'1.2-2' }} %
+        </strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="summary-label">
+          Taux de vacance actuel
+        </span>
+        <strong class="summary-value">
+          {{ rapport.synthese.tauxVacanceActuel | number:'1.2-2' }} %
+        </strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="summary-label">
+          Occupation moyenne sur la période
+        </span>
+        <strong class="summary-value">
+          {{ rapport.synthese.tauxOccupationMoyenPeriode | number:'1.2-2' }} %
+        </strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="summary-label">
+          Unités exploitables
+        </span>
+        <strong class="summary-value">
+          {{ rapport.synthese.nombreUnitesExploitables }}
+        </strong>
+      </div>
+
+      <div class="summary-item">
+        <span class="summary-label">
+          Potentiel locatif mensuel vacant
+        </span>
+        <strong class="summary-value">
+          {{ rapport.synthese.potentielLocatifMensuel | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+        </strong>
+      </div>
+
+    </div>
+
+    <small class="text-color-secondary">
+      Le taux d'occupation est calculé sur les unités louées et disponibles.
+      Les unités réservées et en travaux sont exclues du dénominateur.
+    </small>
+
+  </section>
+
+  <!-- ============================================================
+     GRAPHIQUES — OCCUPATION ET VACANCE
+     ============================================================ -->
+
+<div class="occupation-graphiques">
+
+  <!-- Répartition des statuts -->
+  <div class="occupation-graphique-card">
+    <h3>Répartition des statuts</h3>
+
+    <div class="graphique-conteneur graphique-circulaire">
+      <p-chart
+        type="doughnut"
+        [data]="occupationRepartitionData"
+        [options]="occupationRepartitionOptions">
+      </p-chart>
+    </div>
+  </div>
+
+  <!-- Évolution mensuelle -->
+  <div class="occupation-graphique-card">
+    <h3>Évolution mensuelle</h3>
+
+    <div class="graphique-conteneur graphique-evolution">
+      <p-chart
+        type="line"
+        [data]="occupationEvolutionData"
+        [options]="occupationEvolutionOptions">
+      </p-chart>
+    </div>
+  </div>
+
+  <!-- Comparaison des immeubles -->
+  <div class="occupation-graphique-card occupation-graphique-large">
+    <h3>Comparaison des immeubles</h3>
+
+    <div
+      class="graphique-conteneur graphique-comparaison"
+      [style.height.px]="Math.max(250, (rapportOccupationVacance?.biens?.length || 0) * 55)">
+
+      <p-chart
+        type="bar"
+        [data]="occupationBiensData"
+        [options]="occupationBiensOptions">
+      </p-chart>
+    </div>
+  </div>
+
+</div>
+  <!-- RÉPARTITION DES STATUTS -->
+
+  <section
+    class="rentabilite-ventilation occupation-section"
+    *ngIf="rapportOccupationVacance as rapport">
+
+    <h3>
+      <i class="pi pi-chart-bar"></i>
+      Répartition des unités par statut
+    </h3>
+
+    <p-table
+      styleClass="table-responsive-stack"
+      [value]="rapport.repartitionStatuts || []">
+
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Statut</th>
+          <th>Nombre d'unités</th>
+          <th>Pourcentage</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-ligne>
+        <tr>
+
+          <td data-label="Statut">
+            <strong>{{ ligne.libelle }}</strong>
+          </td>
+
+          <td data-label="Nombre d'unités">
+            {{ ligne.nombreUnites }}
+          </td>
+
+          <td data-label="Pourcentage">
+            <div class="charges-pourcentage">
+              <span>
+                {{ ligne.pourcentage | number:'1.1-2' }} %
+              </span>
+
+              <div class="charges-barre-fond">
+                <div
+                  class="charges-barre"
+                  [style.width.%]="ligne.pourcentage">
+                </div>
+              </div>
+            </div>
+          </td>
+
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="3" class="text-center">
+            Aucune unité à répartir.
+          </td>
+        </tr>
+      </ng-template>
+
+    </p-table>
+
+  </section>
+
+  <!-- ÉVOLUTION MENSUELLE -->
+
+  <section
+    class="rentabilite-ventilation occupation-section"
+    *ngIf="rapportOccupationVacance as rapport">
+
+    <h3>
+      <i class="pi pi-chart-line"></i>
+      Évolution mensuelle de l'occupation
+    </h3>
+
+    <p class="text-color-secondary">
+      Les taux mensuels sont calculés à partir des jours d'occupation
+      et des jours pendant lesquels les unités étaient exploitables.
+    </p>
+
+    <p-table
+      styleClass="table-responsive-stack"
+      [value]="rapport.evolutionMensuelle || []">
+
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Mois</th>
+          <th>Unités exploitables moyennes</th>
+          <th>Unités occupées moyennes</th>
+          <th>Taux d'occupation</th>
+          <th>Taux de vacance</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-mois>
+        <tr>
+
+          <td data-label="Mois">
+            <strong>{{ mois.libelleMois }}</strong>
+          </td>
+
+          <td data-label="Unités exploitables moyennes">
+            {{ mois.nombreUnitesExploitablesMoyen | number:'1.2-2' }}
+          </td>
+
+          <td data-label="Unités occupées moyennes">
+            {{ mois.nombreUnitesOccupeesMoyen | number:'1.2-2' }}
+          </td>
+
+          <td data-label="Taux d'occupation">
+            <div class="charges-pourcentage">
+              <span>
+                {{ mois.tauxOccupation | number:'1.2-2' }} %
+              </span>
+
+              <div class="charges-barre-fond">
+                <div
+                  class="charges-barre"
+                  [style.width.%]="mois.tauxOccupation">
+                </div>
+              </div>
+            </div>
+          </td>
+
+          <td data-label="Taux de vacance">
+            {{ mois.tauxVacance | number:'1.2-2' }} %
+          </td>
+
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="5" class="text-center">
+            Aucune évolution mensuelle disponible pour cette période.
+          </td>
+        </tr>
+      </ng-template>
+
+    </p-table>
+
+  </section>
+
+  <!-- COMPARAISON DES BIENS -->
+
+  <section
+    class="rentabilite-ventilation occupation-section"
+    *ngIf="rapportOccupationVacance as rapport">
+
+    <h3>
+      <i class="pi pi-building"></i>
+      Comparaison de l'occupation par bien immobilier
+    </h3>
+
+    <p-table
+      styleClass="table-responsive-stack"
+      [value]="rapport.biens || []"
+      [paginator]="rapport.biens.length > 10"
+      [rows]="10"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [responsiveLayout]="'scroll'">
+
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Bien immobilier</th>
+          <th>Unités totales</th>
+          <th>Louées</th>
+          <th>Disponibles</th>
+          <th>Réservées</th>
+          <th>En travaux</th>
+          <th>Taux d'occupation</th>
+          <th>Potentiel mensuel vacant</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-bien>
+        <tr>
+
+          <td data-label="Bien immobilier">
+            <div class="flex flex-column">
+              <strong>{{ bien.nomBien }}</strong>
+              <small class="text-color-secondary">
+                {{ bien.referenceBien }}
+              </small>
+            </div>
+          </td>
+
+          <td data-label="Unités totales">
+            {{ bien.nombreTotalUnites }}
+          </td>
+
+          <td data-label="Louées">
+            {{ bien.nombreUnitesLouees }}
+          </td>
+
+          <td data-label="Disponibles">
+            {{ bien.nombreUnitesDisponibles }}
+          </td>
+
+          <td data-label="Réservées">
+            {{ bien.nombreUnitesReservees }}
+          </td>
+
+          <td data-label="En travaux">
+            {{ bien.nombreUnitesEnTravaux }}
+          </td>
+
+          <td data-label="Taux d'occupation">
+            <strong>
+              {{ bien.tauxOccupation | number:'1.2-2' }} %
+            </strong>
+          </td>
+
+          <td data-label="Potentiel mensuel vacant" class="nowrap">
+            {{ bien.potentielLocatifMensuel | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+          </td>
+
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="8" class="text-center">
+            Aucun bien immobilier trouvé.
+          </td>
+        </tr>
+      </ng-template>
+
+    </p-table>
+
+  </section>
+
+  <!-- DÉTAIL DES UNITÉS VACANTES -->
+
+  <section
+    class="rentabilite-ventilation occupation-section"
+    *ngIf="rapportOccupationVacance as rapport">
+
+    <h3>
+      <i class="pi pi-exclamation-circle"></i>
+      Détail des unités actuellement disponibles
+    </h3>
+
+    <p class="text-color-secondary">
+      Cette liste présente les unités dont le statut actuel est
+      Disponible. Les unités réservées et en travaux ne sont pas
+      considérées comme vacantes.
+    </p>
+
+    <p-table
+      styleClass="table-responsive-stack"
+      [value]="rapport.unitesVacantes || []"
+      [paginator]="rapport.unitesVacantes.length > 10"
+      [rows]="10"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [responsiveLayout]="'scroll'">
+
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Bien immobilier</th>
+          <th>Unité</th>
+          <th>Type</th>
+          <th>Début de vacance</th>
+          <th>Durée de vacance</th>
+          <th>Fin du dernier contrat</th>
+          <th>Loyer mensuel potentiel</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-unite>
+        <tr>
+
+          <td data-label="Bien immobilier">
+            <div class="flex flex-column">
+              <strong>{{ unite.nomBien }}</strong>
+              <small class="text-color-secondary">
+                {{ unite.referenceBien }}
+              </small>
+            </div>
+          </td>
+
+          <td data-label="Unité">
+            <strong>{{ unite.referenceUnite }}</strong>
+          </td>
+
+          <td data-label="Type">
+            {{ getTypeUniteLibelle(unite.typeUnite) }}
+         </td>
+
+          <td data-label="Début de vacance" class="nowrap">
+            {{
+              unite.dateDebutVacance
+                ? (unite.dateDebutVacance | date:'dd/MM/yyyy')
+                : 'Non déterminé'
+            }}
+          </td>
+
+          <td data-label="Durée de vacance">
+            {{
+              unite.nombreJoursVacance !== null &&
+              unite.nombreJoursVacance !== undefined
+                ? unite.nombreJoursVacance + ' jour(s)'
+                : 'Non déterminée'
+            }}
+          </td>
+
+          <td data-label="Fin du dernier contrat" class="nowrap">
+            {{
+              unite.dateFinDernierContrat
+                ? (unite.dateFinDernierContrat | date:'dd/MM/yyyy')
+                : 'Aucun contrat antérieur'
+            }}
+          </td>
+
+          <td data-label="Loyer mensuel potentiel" class="nowrap">
+            <strong>
+              {{ unite.loyerMensuelPotentiel | currency:'XAF':'symbol':'1.0-0':'fr-FR' }}
+            </strong>
+          </td>
+
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="7" class="text-center">
+            Aucune unité actuellement disponible.
+          </td>
+        </tr>
+      </ng-template>
+
+    </p-table>
+
+  </section>
+
+  <!-- ABSENCE DE RÉSULTATS -->
+
+  <div
+    *ngIf="
+      rapportOccupationVacance &&
+      rapportOccupationVacance.synthese.nombreTotalUnites === 0
+    "
+    class="empty-report">
+
+    Aucun bien ou aucune unité locative trouvé pour les critères sélectionnés.
+
+  </div>
+
+</div>
     </div>
   </div>
 </div>
@@ -1345,14 +2610,16 @@
   [draggable]="false"
   [resizable]="false"
   [closable]="true"
-  [style]="{ width: '480px' }"
+  [style]="{ width: '560px' }"
   [breakpoints]="{
     '768px': '85vw',
     '480px': '95vw'
   }"
   styleClass="rapport-param-dialog">
 
-  <!-- FORMULAIRE ENCAISSEMENTS -->
+  <!-- ==========================================================
+       FORMULAIRE ENCAISSEMENTS
+       ========================================================== -->
 
   <div
     class="param-form"
@@ -1363,7 +2630,6 @@
       <input
         id="dateDebut"
         type="date"
-        pInputText
         [(ngModel)]="paramDateDebut"
         required
         class="unified-input-select" />
@@ -1374,7 +2640,6 @@
       <input
         id="dateFin"
         type="date"
-        pInputText
         [(ngModel)]="paramDateFin"
         [min]="paramDateDebut"
         required
@@ -1383,7 +2648,9 @@
 
   </div>
 
-  <!-- FORMULAIRE RENTABILITÉ -->
+  <!-- ==========================================================
+       FORMULAIRE RENTABILITÉ
+       ========================================================== -->
 
   <div
     class="param-form"
@@ -1394,7 +2661,6 @@
       <input
         id="rentabiliteDateDebut"
         type="date"
-        pInputText
         [(ngModel)]="paramDateDebut"
         required
         class="unified-input-select" />
@@ -1405,7 +2671,6 @@
       <input
         id="rentabiliteDateFin"
         type="date"
-        pInputText
         [(ngModel)]="paramDateFin"
         [min]="paramDateDebut"
         required
@@ -1414,7 +2679,9 @@
 
   </div>
 
-  <!-- FORMULAIRE ÉTAT LOCATIF -->
+  <!-- ==========================================================
+       FORMULAIRE ÉTAT LOCATIF
+       ========================================================== -->
 
   <div
     class="param-form"
@@ -1426,7 +2693,6 @@
       <input
         id="dateRapport"
         type="date"
-        pInputText
         [(ngModel)]="paramDateRapport"
         required
         class="unified-input-select" />
@@ -1439,7 +2705,9 @@
 
   </div>
 
-  <!-- FORMULAIRE HISTORIQUE LOCATAIRE -->
+  <!-- ==========================================================
+       FORMULAIRE HISTORIQUE LOCATAIRE
+       ========================================================== -->
 
   <div
     class="param-form"
@@ -1451,7 +2719,6 @@
       <input
         id="filtreLocataire"
         type="text"
-        pInputText
         [(ngModel)]="filtreLocataire"
         placeholder="Rechercher par nom, prénom..."
         class="unified-input-select" />
@@ -1477,7 +2744,206 @@
 
   </div>
 
-  <!-- FOOTER -->
+  <!-- ==========================================================
+       FORMULAIRE CHARGES ET DÉPENSES IMMOBILIÈRES
+       ========================================================== -->
+
+  <div
+    class="param-form charges-param-form"
+    *ngIf="rapportCibleParametres === 'charges-biens'">
+
+    <p class="text-color-secondary">
+      Les filtres sont facultatifs. Sans sélection, le rapport présente
+      toutes les dépenses correspondant à la période disponible.
+    </p>
+
+    <!-- DATE DE DÉBUT -->
+
+    <div class="field">
+      <label for="dateDebutCharges">
+        Date de début
+      </label>
+
+      <input
+        id="dateDebutCharges"
+        type="date"
+        [(ngModel)]="dateDebutCharges"
+        [max]="dateFinCharges || null"
+        class="unified-input-select" />
+    </div>
+
+    <!-- DATE DE FIN -->
+
+      <div class="field">
+        <label for="dateFinCharges">
+          Date de fin
+        </label>
+
+        <input
+          id="dateFinCharges"
+          type="date"
+          [(ngModel)]="dateFinCharges"
+          [min]="dateDebutCharges || null"
+          class="unified-input-select" />
+      </div>
+
+<!-- ======================================================
+     BIEN IMMOBILIER
+     ====================================================== -->
+
+<div class="field">
+
+  <label for="bienImmobilierCharges">
+    Bien immobilier
+  </label>
+
+  <p-select
+    inputId="bienImmobilierCharges"
+    [options]="biens"
+    [(ngModel)]="bienImmobilierIdCharges"
+    optionLabel="label"
+    optionValue="value"
+    placeholder="Tous les biens"
+    [showClear]="true"
+    [filter]="true"
+    filterPlaceholder="Rechercher un bien..."
+    [style]="{ width: '100%' }">
+  </p-select>
+
+  <small class="text-muted">
+    Laissez vide pour inclure tous les biens immobiliers.
+  </small>
+
+</div>
+
+    <!-- TYPE DE CHARGE -->
+
+    <div class="field">
+      <label for="typeChargeSelectionne">
+        Type de charge
+      </label>
+
+      <p-select
+        inputId="typeChargeSelectionne"
+        [options]="optionsTypesCharges"
+        [(ngModel)]="typeChargeSelectionne"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Tous les types"
+        [showClear]="true"
+        styleClass="w-full">
+      </p-select>
+    </div>
+
+    <!-- STATUT DE PAIEMENT -->
+
+    <div class="field">
+      <label for="statutPaiementCharges">
+        Statut de paiement
+      </label>
+
+      <p-select
+        inputId="statutPaiementCharges"
+        [options]="optionsStatutPaiementCharges"
+        [(ngModel)]="statutPaiementCharges"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Toutes les dépenses"
+        styleClass="w-full">
+      </p-select>
+    </div>
+
+    <!-- RÉINITIALISATION -->
+
+    <div class="field">
+      <button
+        pButton
+        type="button"
+        label="Réinitialiser les filtres"
+        icon="pi pi-filter-slash"
+        class="p-button-outlined p-button-secondary"
+        (click)="reinitialiserFiltresCharges()">
+      </button>
+    </div>
+
+  </div>
+
+  <!-- ==========================================================
+     FORMULAIRE OCCUPATION ET VACANCE LOCATIVE
+     ========================================================== -->
+
+<div
+  class="param-form occupation-param-form"
+  *ngIf="rapportCibleParametres === 'occupation-vacance'">
+
+  <p class="text-color-secondary">
+    Définissez la période d'analyse. Vous pouvez limiter le rapport
+    à un bien immobilier ou inclure l'ensemble de votre parc locatif.
+  </p>
+
+  <!-- DATE DE DÉBUT -->
+
+  <div class="field">
+    <label for="occupationDateDebut">
+      Date de début *
+    </label>
+
+    <input
+      id="occupationDateDebut"
+      type="date"
+      [(ngModel)]="paramDateDebut"
+      [max]="paramDateFin || null"
+      required
+      class="unified-input-select" />
+  </div>
+
+  <!-- DATE DE FIN -->
+
+  <div class="field">
+    <label for="occupationDateFin">
+      Date de fin *
+    </label>
+
+    <input
+      id="occupationDateFin"
+      type="date"
+      [(ngModel)]="paramDateFin"
+      [min]="paramDateDebut || null"
+      required
+      class="unified-input-select" />
+  </div>
+
+  <!-- BIEN IMMOBILIER -->
+
+  <div class="field">
+  <label for="bienImmobilierOccupationVacance">
+    Bien immobilier
+  </label>
+
+<p-select
+  inputId="bienImmobilierOccupationVacance"
+  [options]="biens"
+  [(ngModel)]="bienImmobilierIdOccupationVacance"
+  optionLabel="label"
+  optionValue="value"
+  placeholder="Tous les biens"
+  [showClear]="true"
+  [filter]="true"
+  filterPlaceholder="Rechercher un bien..."
+  appendTo="body"
+  [style]="{ width: '100%' }">
+</p-select>
+
+  <small class="text-color-secondary">
+    Laissez vide pour analyser l'ensemble du parc immobilier.
+  </small>
+</div>
+
+</div>
+
+  <!-- ==========================================================
+       FOOTER
+       ========================================================== -->
 
   <ng-template pTemplate="footer">
 

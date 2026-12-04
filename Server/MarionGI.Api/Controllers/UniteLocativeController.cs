@@ -619,6 +619,7 @@ public class UnitesLocativesController : ControllerBase
     // PUT : api/UnitesLocatives/{id}
     // ============================================================
 
+
     [HttpPut("{id:guid}")]
     [Authorize(Roles =
         nameof(RoleUtilisateur.Administrateur) + "," +
@@ -784,6 +785,15 @@ public class UnitesLocativesController : ControllerBase
                 $"Une unité ne peut pas contenir plus de {NombreMaxPhotos} photos.");
         }
 
+        // Capturer le statut AVANT toute modification.
+        var ancienStatut = unite.Statut;
+
+        // Déterminer le statut final.
+        // Un contrat actif impose le statut Loue.
+        var nouveauStatut = contratActifExiste
+            ? StatutDisponibilite.Loue
+            : request.Statut;
+
         var fichiersCrees = new List<string>();
 
         try
@@ -812,9 +822,6 @@ public class UnitesLocativesController : ControllerBase
             unite.ChargesLocativesMensuelles =
                 request.ChargesLocativesMensuelles;
             unite.MontantCaution = request.MontantCaution;
-            unite.Statut = contratActifExiste
-             ? StatutDisponibilite.Loue
-             : request.Statut;
 
             unite.DatePremiereMiseEnLocation =
                 request.DatePremiereMiseEnLocation;
@@ -831,17 +838,18 @@ public class UnitesLocativesController : ControllerBase
             unite.BienImmobilierId = request.BienImmobilierId;
             unite.Photos = photosFinales;
 
-            var ancienStatut = unite.Statut;
+            // Affecter le statut une seule fois.
+            unite.Statut = nouveauStatut;
 
-            unite.Statut = contratActifExiste ? StatutDisponibilite.Loue : request.Statut;
-
-            if (ancienStatut != unite.Statut)
+            // Enregistrer uniquement un véritable changement.
+            if (ancienStatut != nouveauStatut)
             {
                 AjouterHistoriqueStatut(
                     unite,
                     ancienStatut,
-                    unite.Statut,
-                    observations: "Modification du statut lors de la modification de l'unité.");
+                    nouveauStatut,
+                    observations:
+                        "Modification du statut lors de la modification de l'unité.");
             }
 
             await _context.SaveChangesAsync(cancellationToken);
@@ -864,6 +872,7 @@ public class UnitesLocativesController : ControllerBase
 
         return NoContent();
     }
+
 
     // ============================================================
     // PATCH : api/UnitesLocatives/{id}/statut

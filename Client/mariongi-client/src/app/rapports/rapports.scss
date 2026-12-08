@@ -1364,3 +1364,47 @@ select.unified-input-select {
     height: 280px;
   }
 }
+
+
+.recouvrement-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.recouvrement-chart-card {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+
+.recouvrement-chart-card h4 {
+  margin: 0 0 1rem;
+}
+
+.recouvrement-chart-container {
+  position: relative;
+  width: 100%;
+  height: 320px;
+}
+
+.recouvrement-chart-full {
+  grid-column: 1 / -1;
+}
+
+.recouvrement-chart-large {
+  height: 380px;
+}
+
+@media (max-width: 768px) {
+  .recouvrement-chart-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .recouvrement-chart-full {
+    grid-column: auto;
+  }
+}

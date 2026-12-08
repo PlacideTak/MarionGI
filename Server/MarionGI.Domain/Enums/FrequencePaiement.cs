@@ -1,4 +1,5 @@
 ﻿namespace MarionGI.Domain.Enums;
+
 public enum FrequencePaiement
 {
     Mensuel = 1,

@@ -22,4 +22,7 @@ public interface IRapportPdfService
     // Génération spécialisée du rapport d'occupation et de vacance.
     byte[] GenererRapportOccupationVacancePdf(
         RapportOccupationVacanceDto rapport);
+
+    byte[] GenererRapportEncaissementRecouvrementPdf(
+    RapportEncaissementRecouvrementDto rapport);
 }

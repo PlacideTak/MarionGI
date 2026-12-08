@@ -494,6 +494,105 @@ export interface RapportOccupationVacanceDto {
   biens: OccupationBienDto[];
   unitesVacantes: UniteVacanteDto[];
 }
+
+// ============================================================
+// RAPPORT D'ENCAISSEMENT ET DE RECOUVREMENT
+// ============================================================
+
+export interface SyntheseRecouvrementDto {
+  nombreEcheances: number;
+  nombreEcheancesReglees: number;
+  nombreEcheancesPartiellementReglees: number;
+  nombreEcheancesImpayees: number;
+
+  totalLoyersExigibles: number;
+  totalChargesExigibles: number;
+  totalExigible: number;
+
+  totalLoyersEncaisses: number;
+  totalChargesEncaissees: number;
+  totalEncaisse: number;
+
+  totalResteARecouvrer: number;
+  tauxRecouvrement: number;
+
+  totalEnRetard: number;
+  nombreEcheancesEnRetard: number;
+}
+
+export interface RecouvrementBienDto {
+  bienImmobilierId: string;
+  referenceBien: string;
+  nomBien: string;
+
+  nombreEcheances: number;
+
+  totalExigible: number;
+  totalEncaisse: number;
+  resteARecouvrer: number;
+  tauxRecouvrement: number;
+
+  nombreEcheancesEnRetard: number;
+}
+
+export interface EcheanceRecouvrementDto {
+  contratId: string;
+  referenceContrat: string;
+
+  locataireId: string;
+  nomLocataire: string;
+
+  bienImmobilierId: string;
+  nomBien: string;
+
+  uniteLocativeId: string;
+  referenceUnite: string;
+
+  dateDebutPeriode: string;
+  dateFinPeriode: string;
+  dateExigibilite: string;
+
+  loyerExigible: number;
+  chargesExigibles: number;
+  totalExigible: number;
+
+  loyerEncaisse: number;
+  chargesEncaissees: number;
+  totalEncaisse: number;
+
+  resteARecouvrer: number;
+
+  joursRetard: number;
+  estEnRetard: boolean;
+
+  statut: number;
+}
+
+export interface EvolutionRecouvrementMensuelDto {
+  annee: number;
+  mois: number;
+  libelle: string;
+
+  totalExigible: number;
+  totalEncaisse: number;
+  resteARecouvrer: number;
+  tauxRecouvrement: number;
+}
+
+export interface RapportEncaissementRecouvrementDto {
+  dateDebut: string;
+  dateFin: string;
+  dateGeneration: string;
+
+  synthese: SyntheseRecouvrementDto;
+
+  biens: RecouvrementBienDto[];
+
+  evolutionMensuelle: EvolutionRecouvrementMensuelDto[];
+
+  echeances: EcheanceRecouvrementDto[];
+}
+
 // ============================================================
 // SERVICE
 // ============================================================
@@ -823,4 +922,45 @@ getRapportOccupationVacance(
       }
     );
   }
+
+
+  // ============================================================
+// RAPPORT D'ENCAISSEMENT ET DE RECOUVREMENT - PDF
+// ============================================================
+
+telechargerRapportEncaissementRecouvrementPdf(
+  dateDebut: string,
+  dateFin: string
+): Observable<Blob> {
+
+  const params = new HttpParams()
+    .set('dateDebut', dateDebut)
+    .set('dateFin', dateFin);
+
+  return this.http.get(
+    `${this.apiUrl}/encaissement-recouvrement/pdf`,
+    {
+      params,
+      responseType: 'blob'
+    }
+  );
 }
+
+
+obtenirRapportEncaissementRecouvrement(
+  dateDebut: string,
+  dateFin: string
+): Observable<RapportEncaissementRecouvrementDto> {
+
+  const params = new HttpParams()
+    .set('dateDebut', dateDebut)
+    .set('dateFin', dateFin);
+
+  return this.http.get<RapportEncaissementRecouvrementDto>(
+    `${this.apiUrl}/encaissement-recouvrement`,
+    { params }
+  );
+}
+
+}
+

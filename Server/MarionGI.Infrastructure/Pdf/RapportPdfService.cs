@@ -2189,4 +2189,14 @@ public class RapportPdfService : IRapportPdfService
         return RapportEtatLocatifPdfBuilder.Generer(rapport);
     }
 
+    public byte[] GenererRapportEncaissementRecouvrementPdf(
+    RapportEncaissementRecouvrementDto rapport)
+    {
+        ArgumentNullException.ThrowIfNull(rapport);
+
+        QuestPDF.Settings.License = LicenseType.Community;
+
+        return RapportEncaissementRecouvrementPdfBuilder.Generer(rapport);
+    }
+
 }

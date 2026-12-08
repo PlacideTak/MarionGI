@@ -245,6 +245,15 @@ export class UnitesLocatives implements OnInit, OnDestroy {
           this.typePaiementSelectionne === TypePaiement.ChargesLocatives;
   }
 
+
+  getLocataireActuel(unite: any): string | null {
+  const contratActif = unite.contrats?.find(
+    (contrat: any) => contrat.statut === 1
+  );
+
+  return contratActif?.locataireNomComplet ?? null;
+}
+
   /**
    * Indique si la sélection du mois doit être affichée.
    *

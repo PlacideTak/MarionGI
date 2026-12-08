@@ -197,6 +197,10 @@
 
           <th class="hide-tablet">Contrats</th>
 
+          <th *ngIf="canManageUnites">
+            Locataire
+          </th>
+
           <th>Paiement</th>
 
           <th class="col-actions">Actions</th>
@@ -257,6 +261,17 @@
               <i class="pi pi-file"></i>
               {{ unite.nombreContrats ?? unite.contrats?.length ?? 0 }}
             </span>
+          </td>
+
+         <td *ngIf="canManageUnites" data-label="Locataire">
+            <strong *ngIf="unite.locataireNomComplet; else aucunLocataire">
+              <i class="pi pi-user"></i>
+              {{ unite.locataireNomComplet }}
+            </strong>
+
+            <ng-template #aucunLocataire>
+              <span class="no-payment">Aucun locataire</span>
+            </ng-template>
           </td>
 
           <td data-label="Paiement">
@@ -798,7 +813,17 @@
         <span class="detail-reference">{{ unite.reference }}</span>
         <h3>{{ getTypeLibelle(unite.type) }}</h3>
       </div>
-
+      <div class="detail-tenant" *ngIf="unite.contrats?.length">
+          <ng-container *ngFor="let contrat of unite.contrats">
+            <div *ngIf="contrat.statut === 1">
+              <i class="pi pi-user"></i>
+              <span>
+                Locataire :
+                <strong>{{ contrat.locataireNomComplet || 'Non renseigné' }}</strong>
+              </span>
+        </div>
+  </ng-container>
+</div>
       <p-tag
         [value]="getStatutLibelle(unite.statut)"
         [severity]="getStatutSeverity(unite.statut)">
@@ -981,6 +1006,13 @@
                 {{ contrat.dateFin | date:'dd/MM/yyyy' }}
               </ng-container>
               <ng-template #contratEnCours>en cours</ng-template>
+            </span>
+
+            <!-- LOCATAIRE -->
+            <span *ngIf="contrat.statut === 1">
+              <i class="pi pi-user"></i>
+              Locataire en cours :
+              {{ contrat.locataireNomComplet || 'Non renseigné' }}
             </span>
           </div>
 

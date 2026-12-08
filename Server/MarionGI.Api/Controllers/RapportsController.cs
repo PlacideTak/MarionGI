@@ -1,5 +1,6 @@
 ﻿using MarionGI.Application.Dtos;
 using MarionGI.Application.Dtos.Rapports;
+using MarionGI.Application.Interfaces;
 using MarionGI.Application.Interfaces.Rapports;
 using MarionGI.Domain.Enums;
 using MarionGI.Persistence.Context;
@@ -23,15 +24,19 @@ public class RapportsController : ControllerBase
 {
     private readonly MarionDbContext _context;
     private readonly IRapportPdfService _rapportPdfService;
+    private readonly IRapportEncaissementRecouvrementService _rapportEncaissementRecouvrementService;
     private readonly ILogger<RapportsController> _logger;
 
     public RapportsController(
         MarionDbContext context,
         IRapportPdfService rapportPdfService,
+        IRapportEncaissementRecouvrementService rapportEncaissementRecouvrementService,
         ILogger<RapportsController> logger)
     {
         _context = context;
         _rapportPdfService = rapportPdfService;
+        _rapportEncaissementRecouvrementService =
+            rapportEncaissementRecouvrementService;
         _logger = logger;
     }
 
@@ -2491,6 +2496,207 @@ public class RapportsController : ControllerBase
                     detail =
                         ex.InnerException?.Message
                         ?? ex.Message
+                });
+        }
+    }
+
+
+    [HttpGet("encaissement-recouvrement")]
+    public async Task<IActionResult> ObtenirRapportEncaissementRecouvrement(
+        [FromQuery] DateTime dateDebut,
+        [FromQuery] DateTime dateFin,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (dateDebut == default || dateFin == default)
+            {
+                return BadRequest(new
+                {
+                    message = "Les dates de début et de fin sont obligatoires."
+                });
+            }
+
+            if (dateDebut.Date > dateFin.Date)
+            {
+                return BadRequest(new
+                {
+                    message = "La date de début doit être antérieure ou égale à la date de fin."
+                });
+            }
+
+            var societeId =
+                await GetSocieteIdUtilisateurConnecteAsync();
+
+            if (!societeId.HasValue)
+            {
+                return Forbid();
+            }
+
+            var rapport =
+                await _rapportEncaissementRecouvrementService
+                    .GenererRapportAsync(
+                        societeId.Value,
+                        dateDebut,
+                        dateFin,
+                        cancellationToken);
+
+            return Ok(rapport);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            return StatusCode(499);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Erreur lors de la récupération du rapport d'encaissement et de recouvrement.");
+
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                new
+                {
+                    message = "Une erreur est survenue lors de la génération du rapport."
+                });
+        }
+    }
+
+
+    // ============================================================
+    // PDF - RAPPORT D'ENCAISSEMENT ET DE RECOUVREMENT
+    // ============================================================
+
+    [HttpGet("encaissement-recouvrement/pdf")]
+    public async Task<IActionResult> TelechargerRapportEncaissementRecouvrementPdf(
+        [FromQuery] DateTime dateDebut,
+        [FromQuery] DateTime dateFin,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            // ========================================================
+            // 1. VALIDATION DES DATES
+            // ========================================================
+
+            if (dateDebut == default || dateFin == default)
+            {
+                return BadRequest(new
+                {
+                    message =
+                        "Les dates de début et de fin sont obligatoires."
+                });
+            }
+
+            if (dateDebut.Date > dateFin.Date)
+            {
+                return BadRequest(new
+                {
+                    message =
+                        "La date de début doit être antérieure ou égale à la date de fin."
+                });
+            }
+
+            // ========================================================
+            // 2. RÉCUPÉRATION DE LA SOCIÉTÉ
+            // ========================================================
+
+            var societeId =
+                await GetSocieteIdUtilisateurConnecteAsync();
+
+            if (!societeId.HasValue)
+            {
+                return Forbid();
+            }
+
+            // ========================================================
+            // 3. GÉNÉRATION DES DONNÉES DU RAPPORT
+            // ========================================================
+
+            var rapport =
+                await _rapportEncaissementRecouvrementService
+                    .GenererRapportAsync(
+                        societeId.Value,
+                        dateDebut,
+                        dateFin,
+                        cancellationToken);
+
+            if (rapport == null)
+            {
+                return NotFound(new
+                {
+                    message =
+                        "Aucune donnée disponible pour générer ce rapport."
+                });
+            }
+
+            // ========================================================
+            // 4. GÉNÉRATION DU DOCUMENT PDF
+            // ========================================================
+
+            var pdfBytes =
+                _rapportPdfService
+                    .GenererRapportEncaissementRecouvrementPdf(
+                        rapport);
+
+            if (pdfBytes == null || pdfBytes.Length == 0)
+            {
+                _logger.LogError(
+                    "Le générateur PDF a retourné un fichier vide. " +
+                    "Société={SocieteId}",
+                    societeId.Value);
+
+                return StatusCode(
+                    StatusCodes.Status500InternalServerError,
+                    new
+                    {
+                        message =
+                            "La génération du fichier PDF a échoué."
+                    });
+            }
+
+            // ========================================================
+            // 5. NOM DU FICHIER
+            // ========================================================
+
+            var nomFichier =
+                $"Rapport_Encaissement_Recouvrement_" +
+                $"{dateDebut:yyyyMMdd}_{dateFin:yyyyMMdd}.pdf";
+
+            // ========================================================
+            // 6. RETOUR DU FICHIER
+            // ========================================================
+
+            return File(
+                pdfBytes,
+                "application/pdf",
+                nomFichier);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            return StatusCode(499);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Erreur lors de la génération du PDF " +
+                "d'encaissement et de recouvrement. " +
+                "DateDebut={DateDebut}, DateFin={DateFin}",
+                dateDebut,
+                dateFin);
+
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                new
+                {
+                    message =
+                        "Impossible de générer le PDF du rapport d'encaissement et de recouvrement.",
+
+                    detail =
+                        ex.InnerException?.Message ?? ex.Message
                 });
         }
     }

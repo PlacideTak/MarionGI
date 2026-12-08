@@ -538,6 +538,7 @@ public static class RapportOccupationVacancePdfBuilder
     // GRAPHIQUE : ÉVOLUTION MENSUELLE
     // =========================================================
 
+
     private static string GenererGraphiqueEvolution(
         ICollection<EvolutionOccupationMensuelleDto> donnees)
     {
@@ -556,6 +557,7 @@ public static class RapportOccupationVacancePdfBuilder
 
         svg.Append("""<rect width="100%" height="100%" fill="#FFFFFF"/>""");
 
+        // GRILLE ET AXE VERTICAL
         for (int taux = 0; taux <= 100; taux += 25)
         {
             var y = bas - (taux / 100.0) * (bas - haut);
@@ -572,54 +574,128 @@ public static class RapportOccupationVacancePdfBuilder
             var pointsOccupation = new List<string>();
             var pointsVacance = new List<string>();
 
+            var positions = new List<(double X, double YOccupation, double YVacance)>();
+
+            // CALCUL DES COORDONNÉES
             for (int i = 0; i < liste.Count; i++)
             {
                 var x = liste.Count == 1
                     ? (gauche + droite) / 2.0
                     : gauche + i * (droite - gauche) / (double)(liste.Count - 1);
 
+                var tauxOccupation = Math.Clamp(
+                    (double)liste[i].TauxOccupation, 0, 100);
+
+                var tauxVacance = Math.Clamp(
+                    (double)liste[i].TauxVacance, 0, 100);
+
                 var yOccupation = bas -
-                    (double)liste[i].TauxOccupation / 100 * (bas - haut);
+                    (tauxOccupation / 100.0) * (bas - haut);
 
                 var yVacance = bas -
-                    (double)liste[i].TauxVacance / 100 * (bas - haut);
+                    (tauxVacance / 100.0) * (bas - haut);
 
                 pointsOccupation.Add($"{x},{yOccupation}");
                 pointsVacance.Add($"{x},{yVacance}");
 
-                svg.Append(
-                    $"""<circle cx="{x}" cy="{yOccupation}" r="3.5" fill="#1F6F54"/>""");
-
-                svg.Append(
-                    $"""<circle cx="{x}" cy="{yVacance}" r="3.5" fill="#D69B25"/>""");
-
-                svg.Append(
-                    $"""<text x="{x}" y="195" text-anchor="middle" font-size="9" fill="#555555">{E(liste[i].LibelleMois)}</text>""");
+                positions.Add((x, yOccupation, yVacance));
             }
 
+            // COURBE D'OCCUPATION : TRAIT CONTINU
             svg.Append(
                 $"""<polyline points="{string.Join(" ", pointsOccupation)}" fill="none" stroke="#1F6F54" stroke-width="2.5"/>""");
 
+            // COURBE DE VACANCE : TRAIT POINTILLÉ
             svg.Append(
-                $"""<polyline points="{string.Join(" ", pointsVacance)}" fill="none" stroke="#D69B25" stroke-width="2.5"/>""");
+                $"""<polyline points="{string.Join(" ", pointsVacance)}" fill="none" stroke="#D69B25" stroke-width="2.5" stroke-dasharray="6 4"/>""");
+
+            // MARQUEURS ET LIBELLÉS DES MOIS
+            foreach (var position in positions.Select((value, index) => new
+            {
+                value.X,
+                value.YOccupation,
+                value.YVacance,
+                Mois = liste[index].LibelleMois
+            }))
+            {
+                // Marqueur de vacance : losange
+                svg.Append(
+                    $"""<polygon points="{position.X},{position.YVacance - 5} {position.X + 5},{position.YVacance} {position.X},{position.YVacance + 5} {position.X - 5},{position.YVacance}" fill="#FFFFFF" stroke="#D69B25" stroke-width="2"/>""");
+
+                // Marqueur d'occupation : cercle
+                svg.Append(
+                    $"""<circle cx="{position.X}" cy="{position.YOccupation}" r="2.8" fill="#1F6F54"/>""");
+
+                // Mois abrégé
+                svg.Append(
+                    $"""<text x="{position.X}" y="195" text-anchor="middle" font-size="9" fill="#555555">{E(AbregerLibelleMois(position.Mois))}</text>""");
+            }
         }
 
+        // LÉGENDE
         svg.Append(
-            """<line x1="190" y1="218" x2="210" y2="218" stroke="#1F6F54" stroke-width="3"/>""");
+            """<line x1="175" y1="218" x2="205" y2="218" stroke="#1F6F54" stroke-width="3"/>""");
 
         svg.Append(
-            """<text x="216" y="222" font-size="10" fill="#333333">Occupation</text>""");
+            """<circle cx="190" cy="218" r="3" fill="#1F6F54"/>""");
 
         svg.Append(
-            """<line x1="330" y1="218" x2="350" y2="218" stroke="#D69B25" stroke-width="3"/>""");
+            """<text x="211" y="222" font-size="10" fill="#333333">Occupation</text>""");
 
         svg.Append(
-            """<text x="356" y="222" font-size="10" fill="#333333">Vacance</text>""");
+            """<line x1="325" y1="218" x2="355" y2="218" stroke="#D69B25" stroke-width="2.5" stroke-dasharray="6 4"/>""");
+
+        svg.Append(
+            """<polygon points="340,213 345,218 340,223 335,218" fill="#FFFFFF" stroke="#D69B25" stroke-width="1.5"/>""");
+
+        svg.Append(
+            """<text x="361" y="222" font-size="10" fill="#333333">Vacance</text>""");
 
         svg.Append("</svg>");
 
         return svg.ToString();
     }
+
+
+    private static string AbregerLibelleMois(string libelle)
+    {
+        if (string.IsNullOrWhiteSpace(libelle))
+            return string.Empty;
+
+        var parties = libelle.Trim().Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries);
+
+        var mois = parties[0].ToLowerInvariant();
+
+        var abreviation = mois switch
+        {
+            var m when m.StartsWith("janv") => "Janv.",
+            var m when m.StartsWith("févr") || m.StartsWith("fevr") => "Févr.",
+            var m when m.StartsWith("mars") => "Mars",
+            var m when m.StartsWith("avr") => "Avr.",
+            var m when m.StartsWith("mai") => "Mai",
+            var m when m.StartsWith("juin") => "Juin",
+            var m when m.StartsWith("juil") => "Juil.",
+            var m when m.StartsWith("août") || m.StartsWith("aout") => "Août",
+            var m when m.StartsWith("sept") => "Sept.",
+            var m when m.StartsWith("oct") => "Oct.",
+            var m when m.StartsWith("nov") => "Nov.",
+            var m when m.StartsWith("déc") || m.StartsWith("dec") => "Déc.",
+            _ => mois.Length > 4 ? mois[..4] : mois
+        };
+
+        // Conserver l'année sur deux chiffres si elle est présente.
+        if (parties.Length > 1 &&
+            parties[1].Length == 4 &&
+            int.TryParse(parties[1], out var annee))
+        {
+            abreviation += $" {annee % 100:00}";
+        }
+
+        return abreviation;
+    }
+
 
     // =========================================================
     // GRAPHIQUE : COMPARAISON DES BIENS

@@ -45,11 +45,10 @@ public class UnitesLocativesController : ControllerBase
 
     [HttpGet]
     [Authorize(Roles =
-        nameof(RoleUtilisateur.Administrateur) + "," +
-        nameof(RoleUtilisateur.Gestionnaire) + "," +
-        nameof(RoleUtilisateur.Agent) + "," +
-        nameof(RoleUtilisateur.Locataire))]
-
+    nameof(RoleUtilisateur.Administrateur) + "," +
+    nameof(RoleUtilisateur.Gestionnaire) + "," +
+    nameof(RoleUtilisateur.Agent) + "," +
+    nameof(RoleUtilisateur.Locataire))]
     public async Task<IActionResult> GetUnites(
     CancellationToken cancellationToken)
     {
@@ -61,6 +60,12 @@ public class UnitesLocativesController : ControllerBase
             return Unauthorized(
                 "Utilisateur introuvable ou inactif.");
         }
+
+        // Seuls les administrateurs et gestionnaires
+        // peuvent consulter l'identité du locataire.
+        bool peutVoirLocataire =
+            utilisateur.Role == RoleUtilisateur.Administrateur ||
+            utilisateur.Role == RoleUtilisateur.Gestionnaire;
 
         IQueryable<UniteLocative> query =
             _context.UnitesLocatives
@@ -133,8 +138,21 @@ public class UnitesLocativesController : ControllerBase
                 BienVille = u.BienImmobilier.Ville,
                 BienQuartier = u.BienImmobilier.Quartier,
                 BienNom = u.BienImmobilier.Nom,
+
                 SocieteId = u.BienImmobilier.SocieteId,
                 SocieteNom = u.BienImmobilier.Societe.Nom,
+
+                // Nom du locataire ayant un contrat actif.
+                LocataireNomComplet = peutVoirLocataire
+                    ? u.Contrats
+                        .Where(c =>
+                            !c.EstSupprime &&
+                            c.Statut == StatutContrat.Actif)
+                        .Select(c =>
+                            (c.Locataire.Prenom + " " +
+                             c.Locataire.Nom).Trim())
+                        .FirstOrDefault()
+                    : null,
 
                 NombreContrats = u.Contrats.Count(c =>
                     !c.EstSupprime &&
@@ -271,7 +289,8 @@ public class UnitesLocativesController : ControllerBase
 
                     c.MontantLoyer,
                     c.MontantChargesLocatives,
-                    c.MontantCaution
+                    c.MontantCaution,
+                    LocataireNomComplet = c.Locataire.Prenom + " " + c.Locataire.Nom
                 })
                 .ToList(),
 

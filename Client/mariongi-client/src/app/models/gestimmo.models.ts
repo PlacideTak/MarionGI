@@ -418,6 +418,8 @@ export interface ContratUniteDto {
   montantLoyer: number;
   montantChargesLocatives?: number | null;
   montantCaution?: number | null;
+
+  locataireNomComplet?: string | null;
 }
 
 

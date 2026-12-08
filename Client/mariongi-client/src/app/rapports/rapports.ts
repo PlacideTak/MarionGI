@@ -1,3 +1,4 @@
+
 import {
   ChangeDetectorRef,
   Component,
@@ -8,7 +9,6 @@ import {
 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-
 import { MessageService } from 'primeng/api';
 
 // ============================================================
@@ -22,6 +22,7 @@ import { TableModule } from 'primeng/table';
 import { SelectModule } from 'primeng/select';
 import { ToastModule } from 'primeng/toast';
 import { ChartModule } from 'primeng/chart';
+
 // ============================================================
 // SERVICES
 // ============================================================
@@ -33,10 +34,13 @@ import {
   RapportOccupationVacanceDto,
   OccupationBienDto,
   UniteVacanteDto,
-  RapportRentabiliteDto
+  RapportRentabiliteDto,
+  RapportEncaissementRecouvrementDto
 } from '../services/rapports.service';
+
 import { UtilisateursService } from '../services/utilisateurs.service';
 import { BiensService } from '../services/biens.service';
+
 // ============================================================
 // MODELS
 // ============================================================
@@ -54,7 +58,6 @@ import {
 
 interface RapportContratDto {
   id: string;
-
   uniteReference: string;
 
   bienNom: string;
@@ -87,13 +90,11 @@ interface RapportContratDto {
 
 @Component({
   selector: 'app-rapports',
-
   standalone: true,
 
   imports: [
     CommonModule,
     FormsModule,
-
     ButtonModule,
     CardModule,
     DialogModule,
@@ -103,9 +104,7 @@ interface RapportContratDto {
     ChartModule
   ],
 
-  providers: [
-    MessageService
-  ],
+  providers: [MessageService],
 
   templateUrl: './rapports.html',
   styleUrls: ['./rapports.scss']
@@ -116,59 +115,33 @@ export class Rapports implements OnInit {
   // SERVICES
   // ==========================================================
 
-  private readonly biensService =
-  inject(BiensService);
-
-  private readonly rapportsService =
-    inject(RapportsService);
-
-  private readonly messageService =
-    inject(MessageService);
-
-  private readonly utilisateurService =
-    inject(UtilisateursService);
-
-  private readonly cdr =
-    inject(ChangeDetectorRef);
-
-  paramDateRapport?: string;
-  
+  private readonly biensService = inject(BiensService);
+  private readonly rapportsService = inject(RapportsService);
+  private readonly messageService = inject(MessageService);
+  private readonly utilisateurService = inject(UtilisateursService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   // ==========================================================
   // ÉTAT GÉNÉRAL
   // ==========================================================
 
   readonly isLoading = signal<boolean>(false);
+  readonly Math = Math;
 
   rapportActifTitre = '';
-  statutContratSelectionne = 'Tous';
-  echeanceContratSelectionnee = 'Toutes';
-  /**
-   * Types :
-   * - encaissements
-   * - historique-locataire
-   * - contrats
-   * - impayes
-   * - rentabilite
-   * - etat-locatif
-   * - charges-biens
-   * - occupation-vacance
-   */
   typeRapportActif = '';
 
-  donneesRapport: any[] = [];
+  statutContratSelectionne = 'Tous';
+  echeanceContratSelectionnee = 'Toutes';
 
+  donneesRapport: any[] = [];
   donneesBrutesGlobales: any = null;
 
   // ==========================================================
   // LOCATAIRES
   // ==========================================================
 
-  locataires: {
-    label: string;
-    value: string;
-  }[] = [];
-
+  locataires: { label: string; value: string }[] = [];
   LocataireId: string | null = null;
 
   // ==========================================================
@@ -176,37 +149,31 @@ export class Rapports implements OnInit {
   // ==========================================================
 
   displayModalParametres = false;
-
   titreModalParametres = '';
-
   rapportCibleParametres = '';
 
   filtreLocataire = '';
 
   paramDateDebut?: string;
-
   paramDateFin?: string;
+  paramDateRapport?: string;
 
-  // ============================================================
-  // GRAPHIQUES — OCCUPATION ET VACANCE LOCATIVE
-  // ============================================================
+  // ==========================================================
+  // GRAPHIQUES — OCCUPATION ET VACANCE
+  // ==========================================================
 
   occupationRepartitionData: any;
-
   occupationRepartitionOptions: any;
 
   occupationEvolutionData: any;
-
   occupationEvolutionOptions: any;
 
   occupationBiensData: any;
-
   occupationBiensOptions: any;
-  readonly Math = Math;
 
-  // ============================================================
-  // GRAPHIQUES DE RENTABILITÉ
-  // ============================================================
+  // ==========================================================
+  // GRAPHIQUES — RENTABILITÉ
+  // ==========================================================
 
   rentabiliteSyntheseData: any;
   rentabiliteSyntheseOptions: any;
@@ -221,8 +188,29 @@ export class Rapports implements OnInit {
   rentabiliteChargesOptions: any;
 
   // ==========================================================
+  // GRAPHIQUES — ENCAISSEMENT ET RECOUVREMENT
+  // ==========================================================
+
+  rapportRecouvrement: RapportEncaissementRecouvrementDto | null = null;
+
+  recouvrementStatutsData: any;
+  recouvrementStatutsOptions: any;
+
+  recouvrementEvolutionData: any;
+  recouvrementEvolutionOptions: any;
+
+  recouvrementBiensData: any;
+  recouvrementBiensOptions: any;
+
+  // Dates réellement utilisées pour générer le rapport.
+  // Elles sont conservées indépendamment des champs de la modale.
+  private recouvrementDateDebut: string | null = null;
+  private recouvrementDateFin: string | null = null;
+
+  // ==========================================================
   // FILTRES DU RAPPORT DES CONTRATS
   // ==========================================================
+
   readonly optionsStatutContrat = [
     { label: 'Tous les statuts', value: 'Tous' },
     { label: 'En attente', value: 'EnAttente' },
@@ -237,11 +225,11 @@ export class Rapports implements OnInit {
     { label: 'À venir dans 31 à 60 jours', value: '60' },
     { label: 'À venir dans 61 à 90 jours', value: '90' },
     { label: 'Échéance dépassée', value: 'Depassee' },
-    { label: 'Au-delà de 90 jours', value: 'Plus90'}
+    { label: 'Au-delà de 90 jours', value: 'Plus90' }
   ];
 
-    // ==========================================================
-  // FILTRES DU RAPPORT DES CHARGES ET DÉPENSES
+  // ==========================================================
+  // FILTRES DU RAPPORT DES CHARGES
   // ==========================================================
 
   dateDebutCharges?: string;
@@ -249,13 +237,7 @@ export class Rapports implements OnInit {
 
   bienImmobilierIdCharges: string | null = null;
 
-  /**
-   * Liste des biens accessibles à l'utilisateur.
-   */
-  biens: {
-    label: string;
-    value: string;
-  }[] = [];
+  biens: { label: string; value: string }[] = [];
 
   typeChargeSelectionne: number | null = null;
 
@@ -294,68 +276,88 @@ export class Rapports implements OnInit {
     { label: 'Autre', value: 99 }
   ];
 
+  // ==========================================================
+  // RAPPORT OCCUPATION ET VACANCE LOCATIVE
+  // ==========================================================
 
+  bienImmobilierIdOccupationVacance: string | null = null;
 
+  rapportOccupationVacance: RapportOccupationVacanceDto | null = null;
 
-  // ============================================================
-// INITIALISATION DES GRAPHIQUES DE RENTABILITÉ
-// ============================================================
-
-initialiserGraphiquesRentabilite(
-  rapport: RapportRentabiliteDto
-): void {
-
-  if (!rapport) {
-    return;
+  get biensOccupationVacance(): OccupationBienDto[] {
+    return this.rapportOccupationVacance?.biens ?? [];
   }
 
-  const biens = rapport.biens ?? [];
-  const synthese = rapport.synthese;
+  get unitesVacantesOccupation(): UniteVacanteDto[] {
+    return this.rapportOccupationVacance?.unitesVacantes ?? [];
+  }
 
-  // ----------------------------------------------------------
-  // FORMATAGE DES MONTANTS
-  // ----------------------------------------------------------
+  get nombreUnitesVacantesOccupation(): number {
+    return this.rapportOccupationVacance
+      ?.synthese.nombreUnitesDisponibles ?? 0;
+  }
 
-  const formaterMontant = (montant: number): string => {
-    return new Intl.NumberFormat('fr-FR', {
-      maximumFractionDigits: 0
-    }).format(montant ?? 0) + ' FCFA';
-  };
+  get depensesCharges(): DetailChargeBienDto[] {
+    return this.rapportCharges?.depenses ?? [];
+  }
 
-  const optionsMontants = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'bottom'
-      },
-      tooltip: {
-        callbacks: {
-          label: (context: any) => {
-            return `${context.dataset.label} : ${
-              formaterMontant(context.parsed.y ?? context.parsed.x)
-            }`;
+  // ==========================================================
+  // INITIALISATION
+  // ==========================================================
+
+  ngOnInit(): void {
+    this.chargerLocataires();
+    this.chargerBiens();
+  }
+
+  // ==========================================================
+  // GRAPHIQUES DE RENTABILITÉ
+  // ==========================================================
+
+  initialiserGraphiquesRentabilite(
+    rapport: RapportRentabiliteDto
+  ): void {
+
+    if (!rapport) {
+      return;
+    }
+
+    const biens = rapport.biens ?? [];
+    const synthese = rapport.synthese;
+
+    const formaterMontant = (montant: number): string =>
+      new Intl.NumberFormat('fr-FR', {
+        maximumFractionDigits: 0
+      }).format(montant ?? 0) + ' FCFA';
+
+    const optionsMontants = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: {
+          callbacks: {
+            label: (context: any) =>
+              `${context.dataset.label} : ${
+                formaterMontant(context.parsed.y ?? context.parsed.x)
+              }`
           }
         }
       }
-    }
-  };
+    };
 
-  // ==========================================================
-  // GRAPHIQUE 1 : SYNTHÈSE FINANCIÈRE
-  // ==========================================================
+    // 1. Synthèse financière
 
-  this.rentabiliteSyntheseData = {
-    labels: [
-      'Loyers encaissés',
-      'Charges locatives encaissées',
-      'Cautions encaissées',
-      'Autres encaissements',
-      'Dépenses payées',
-      'Dépenses engagées'
-    ],
-    datasets: [
-      {
+    this.rentabiliteSyntheseData = {
+      labels: [
+        'Loyers encaissés',
+        'Charges locatives encaissées',
+        'Cautions encaissées',
+        'Autres encaissements',
+        'Dépenses payées',
+        'Dépenses engagées'
+      ],
+      datasets: [{
         label: 'Montant',
         data: [
           synthese.totalLoyersEncaisse,
@@ -374,445 +376,501 @@ initialiserGraphiquesRentabilite(
           '#f97316'
         ],
         borderRadius: 5
-      }
-    ]
-  };
+      }]
+    };
 
-  this.rentabiliteSyntheseOptions = {
-    ...optionsMontants,
-    indexAxis: 'y',
-    scales: {
-      x: {
-        beginAtZero: true,
-        ticks: {
-          callback: (value: number) =>
-            new Intl.NumberFormat('fr-FR', {
-              notation: 'compact'
-            }).format(value)
+    this.rentabiliteSyntheseOptions = {
+      ...optionsMontants,
+      indexAxis: 'y',
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: {
+            callback: (value: number) =>
+              new Intl.NumberFormat('fr-FR', {
+                notation: 'compact'
+              }).format(value)
+          }
         }
       }
-    }
-  };
+    };
 
-  // ==========================================================
-  // GRAPHIQUE 2 : RÉSULTATS OPÉRATIONNELS PAR BIEN
-  // ==========================================================
+    // 2. Résultats opérationnels par bien
 
-  this.rentabiliteResultatsData = {
-    labels: biens.map(
-      bien => `${bien.reference} - ${bien.nom}`
-    ),
-    datasets: [
-      {
-        label: 'Résultat de trésorerie',
-        data: biens.map(
-          bien => bien.resultatOperationnelTresorerie
-        ),
-        backgroundColor: '#16a34a',
-        borderRadius: 5
-      },
-      {
-        label: 'Résultat engagé',
-        data: biens.map(
-          bien => bien.resultatOperationnelEngage
-        ),
-        backgroundColor: '#3b82f6',
-        borderRadius: 5
-      }
-    ]
-  };
+    this.rentabiliteResultatsData = {
+      labels: biens.map(
+        bien => `${bien.reference ?? ''} - ${bien.nom ?? ''}`
+      ),
+      datasets: [
+        {
+          label: 'Résultat de trésorerie',
+          data: biens.map(bien => bien.resultatOperationnelTresorerie),
+          backgroundColor: '#16a34a',
+          borderRadius: 5
+        },
+        {
+          label: 'Résultat engagé',
+          data: biens.map(bien => bien.resultatOperationnelEngage),
+          backgroundColor: '#3b82f6',
+          borderRadius: 5
+        }
+      ]
+    };
 
-  this.rentabiliteResultatsOptions = {
-    ...optionsMontants,
-    scales: {
-      y: {
-        beginAtZero: true
-      },
-      x: {
-        ticks: {
-          callback: (value: number) =>
-            new Intl.NumberFormat('fr-FR', {
-              notation: 'compact'
-            }).format(value)
+    this.rentabiliteResultatsOptions = {
+      ...optionsMontants,
+      scales: {
+        y: { beginAtZero: true },
+        x: {
+          ticks: {
+            callback: (value: number) =>
+              new Intl.NumberFormat('fr-FR', {
+                notation: 'compact'
+              }).format(value)
+          }
         }
       }
-    }
-  };
+    };
 
-  // ==========================================================
-  // GRAPHIQUE 3 : RENDEMENT PAR BIEN
-  // ==========================================================
+    // 3. Rendements par bien
 
-  const biensAvecRendement = biens.filter(
-    bien =>
-      bien.rendementSurAcquisition !== null ||
-      bien.rendementSurValeurEstimee !== null
-  );
+    const biensAvecRendement = biens.filter(
+      bien =>
+        bien.rendementSurAcquisition !== null ||
+        bien.rendementSurValeurEstimee !== null
+    );
 
-  this.rentabiliteRendementsData = {
-    labels: biensAvecRendement.map(
-      bien => `${bien.reference} - ${bien.nom}`
-    ),
-    datasets: [
-      {
-        label: 'Rendement sur acquisition',
-        data: biensAvecRendement.map(
-          bien => bien.rendementSurAcquisition
-        ),
-        backgroundColor: '#2563eb',
-        borderRadius: 5
+    this.rentabiliteRendementsData = {
+      labels: biensAvecRendement.map(
+        bien => `${bien.reference} - ${bien.nom}`
+      ),
+      datasets: [
+        {
+          label: 'Rendement sur acquisition',
+          data: biensAvecRendement.map(
+            bien => bien.rendementSurAcquisition
+          ),
+          backgroundColor: '#2563eb',
+          borderRadius: 5
+        },
+        {
+          label: 'Rendement sur valeur estimée',
+          data: biensAvecRendement.map(
+            bien => bien.rendementSurValeurEstimee
+          ),
+          backgroundColor: '#f59e0b',
+          borderRadius: 5
+        }
+      ]
+    };
+
+    this.rentabiliteRendementsOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: {
+          callbacks: {
+            label: (context: any) =>
+              `${context.dataset.label} : ${context.parsed.y}%`
+          }
+        }
       },
-      {
-        label: 'Rendement sur valeur estimée',
-        data: biensAvecRendement.map(
-          bien => bien.rendementSurValeurEstimee
-        ),
-        backgroundColor: '#f59e0b',
-        borderRadius: 5
-      }
-    ]
-  };
-
-  this.rentabiliteRendementsOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'bottom'
-      },
-      tooltip: {
-        callbacks: {
-          label: (context: any) =>
-            `${context.dataset.label} : ${context.parsed.y}%`
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: (value: number) => `${value}%`
+          }
         }
       }
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        ticks: {
-          callback: (value: number) => `${value}%`
-        }
-      }
-    }
-  };
+    };
 
-  // ==========================================================
-  // GRAPHIQUE 4 : VENTILATION DES DÉPENSES PAR CATÉGORIE
-  // ==========================================================
+    // 4. Ventilation des dépenses par catégorie
 
-  const ventilation = new Map<
-    number,
-    { engage: number; paye: number }
-  >();
+    const ventilation = new Map<
+      number,
+      { engage: number; paye: number }
+    >();
 
-  biens.forEach(bien => {
+    biens.forEach(bien => {
+      (bien.ventilationCharges ?? []).forEach(charge => {
+        const existant = ventilation.get(charge.typeCharge) ?? {
+          engage: 0,
+          paye: 0
+        };
 
-    (bien.ventilationCharges ?? []).forEach(charge => {
+        existant.engage += charge.montantEngage ?? 0;
+        existant.paye += charge.montantPaye ?? 0;
 
-      const existant = ventilation.get(charge.typeCharge) ?? {
-        engage: 0,
-        paye: 0
-      };
-
-      existant.engage += charge.montantEngage ?? 0;
-      existant.paye += charge.montantPaye ?? 0;
-
-      ventilation.set(charge.typeCharge, existant);
+        ventilation.set(charge.typeCharge, existant);
+      });
     });
-  });
 
-  const categories = Array.from(ventilation.entries())
-    .sort((a, b) => a[0] - b[0]);
+    const categories = Array.from(ventilation.entries())
+      .sort((a, b) => a[0] - b[0]);
 
-  const labelsCharges = categories.map(([typeCharge]) =>
-    this.optionsTypesCharges.find(
-      option => option.value === typeCharge
-    )?.label ?? `Type ${typeCharge}`
-  );
+    const labelsCharges = categories.map(([typeCharge]) =>
+      this.optionsTypesCharges.find(
+        option => option.value === typeCharge
+      )?.label ?? `Type ${typeCharge}`
+    );
 
-  this.rentabiliteChargesData = {
-    labels: labelsCharges,
-    datasets: [
-      {
-        label: 'Dépenses engagées',
-        data: categories.map(([, montants]) => montants.engage),
-        backgroundColor: '#f97316',
-        borderRadius: 5
-      },
-      {
-        label: 'Dépenses payées',
-        data: categories.map(([, montants]) => montants.paye),
-        backgroundColor: '#16a34a',
-        borderRadius: 5
-      }
-    ]
-  };
+    this.rentabiliteChargesData = {
+      labels: labelsCharges,
+      datasets: [
+        {
+          label: 'Dépenses engagées',
+          data: categories.map(([, montants]) => montants.engage),
+          backgroundColor: '#f97316',
+          borderRadius: 5
+        },
+        {
+          label: 'Dépenses payées',
+          data: categories.map(([, montants]) => montants.paye),
+          backgroundColor: '#16a34a',
+          borderRadius: 5
+        }
+      ]
+    };
 
-  this.rentabiliteChargesOptions = {
-    ...optionsMontants,
-    indexAxis: 'y',
-    scales: {
-      x: {
-        beginAtZero: true,
-        ticks: {
-          callback: (value: number) =>
-            new Intl.NumberFormat('fr-FR', {
-              notation: 'compact'
-            }).format(value)
+    this.rentabiliteChargesOptions = {
+      ...optionsMontants,
+      indexAxis: 'y',
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: {
+            callback: (value: number) =>
+              new Intl.NumberFormat('fr-FR', {
+                notation: 'compact'
+              }).format(value)
+          }
         }
       }
-    }
-  };
-}
-
-
-
-
-
-
-  // ==========================================================
-// RAPPORT OCCUPATION ET VACANCE LOCATIVE
-// ==========================================================
-
-bienImmobilierIdOccupationVacance: string | null = null;
-
-rapportOccupationVacance:
-  RapportOccupationVacanceDto | null = null;
-
-get biensOccupationVacance(): OccupationBienDto[] {
-  return this.rapportOccupationVacance?.biens ?? [];
-}
-
-get unitesVacantesOccupation(): UniteVacanteDto[] {
-  return this.rapportOccupationVacance?.unitesVacantes ?? [];
-}
-
-get nombreUnitesVacantesOccupation(): number {
-  return this.rapportOccupationVacance
-    ?.synthese.nombreUnitesDisponibles ?? 0;
-}
-
-
-reinitialiserFiltresOccupationVacance(): void {
-  this.paramDateDebut = undefined;
-  this.paramDateFin = undefined;
-  this.bienImmobilierIdOccupationVacance = null;
-  this.rapportOccupationVacance = null;
-}
-
-initialiserGraphiquesOccupationVacance(
-  rapport: RapportOccupationVacanceDto
-): void {
-
-  // 1. Répartition des statuts
-  this.occupationRepartitionData = {
-    labels: rapport.repartitionStatuts.map(x => x.libelle),
-    datasets: [{
-      data: rapport.repartitionStatuts.map(x => x.nombreUnites),
-      hoverOffset: 8
-    }]
-  };
-
-  this.occupationRepartitionOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'bottom'
-      },
-      title: {
-        display: true,
-        text: 'Répartition des unités locatives'
-      }
-    }
-  };
-
-  // 2. Évolution mensuelle
-  this.occupationEvolutionData = {
-    labels: rapport.evolutionMensuelle.map(x => x.libelleMois),
-    datasets: [
-      {
-        label: 'Taux d’occupation (%)',
-        data: rapport.evolutionMensuelle.map(x => x.tauxOccupation),
-        tension: 0.3
-      },
-      {
-        label: 'Taux de vacance (%)',
-        data: rapport.evolutionMensuelle.map(x => x.tauxVacance),
-        tension: 0.3
-      }
-    ]
-  };
-
-  this.occupationEvolutionOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'bottom'
-      }
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        max: 100,
-        ticks: {
-          callback: (value: number) => `${value} %`
-        }
-      }
-    }
-  };
-
-  // 3. Comparaison des immeubles
-  this.occupationBiensData = {
-    labels: rapport.biens.map(x => x.nomBien),
-    datasets: [{
-      label: 'Taux d’occupation (%)',
-      data: rapport.biens.map(x => x.tauxOccupation)
-    }]
-  };
-
-  this.occupationBiensOptions = {
-    indexAxis: 'y',
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        display: false
-      }
-    },
-    scales: {
-      x: {
-        beginAtZero: true,
-        max: 100,
-        ticks: {
-          callback: (value: number) => `${value} %`
-        }
-      }
-    }
-  };
-}
-
-  /**
-   * Dépenses détaillées du rapport.
-   */
-  get depensesCharges(): DetailChargeBienDto[] {
-    return this.rapportCharges?.depenses ?? [];
+    };
   }
 
   // ==========================================================
-// CHARGEMENT DES BIENS IMMOBILIERS
-// ==========================================================
+  // GRAPHIQUES OCCUPATION ET VACANCE
+  // ==========================================================
 
-// ==========================================================
-// CHARGEMENT DES BIENS IMMOBILIERS
-// ==========================================================
+  initialiserGraphiquesOccupationVacance(
+    rapport: RapportOccupationVacanceDto
+  ): void {
 
-chargerBiens(): void {
+    this.occupationRepartitionData = {
+      labels: rapport.repartitionStatuts.map(x => x.libelle),
+      datasets: [{
+        data: rapport.repartitionStatuts.map(x => x.nombreUnites),
+        hoverOffset: 8
+      }]
+    };
 
-  this.biensService.getBiens().subscribe({
+    this.occupationRepartitionOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        title: {
+          display: true,
+          text: 'Répartition des unités locatives'
+        }
+      }
+    };
 
-    next: (data: BienDto[]) => {
+    this.occupationEvolutionData = {
+      labels: rapport.evolutionMensuelle.map(x => x.libelleMois),
+      datasets: [
+        {
+          label: 'Taux d’occupation (%)',
+          data: rapport.evolutionMensuelle.map(x => x.tauxOccupation),
+          tension: 0.3
+        },
+        {
+          label: 'Taux de vacance (%)',
+          data: rapport.evolutionMensuelle.map(x => x.tauxVacance),
+          tension: 0.3
+        }
+      ]
+    };
 
-      this.biens = (data ?? []).map(
-        (bien: BienDto) => ({
+    this.occupationEvolutionOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          max: 100,
+          ticks: {
+            callback: (value: number) => `${value} %`
+          }
+        }
+      }
+    };
+
+    this.occupationBiensData = {
+      labels: rapport.biens.map(x => x.nomBien),
+      datasets: [{
+        label: 'Taux d’occupation (%)',
+        data: rapport.biens.map(x => x.tauxOccupation)
+      }]
+    };
+
+    this.occupationBiensOptions = {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          max: 100,
+          ticks: {
+            callback: (value: number) => `${value} %`
+          }
+        }
+      }
+    };
+  }
+
+  // ==========================================================
+  // GRAPHIQUES ENCAISSEMENT ET RECOUVREMENT
+  // ==========================================================
+
+  initialiserGraphiquesRecouvrement(
+    rapport: RapportEncaissementRecouvrementDto
+  ): void {
+
+    if (!rapport?.synthese) {
+      return;
+    }
+
+    const synthese = rapport.synthese;
+    const evolution = rapport.evolutionMensuelle ?? [];
+    const biens = rapport.biens ?? [];
+
+    const formaterMontant = (montant: number): string =>
+      new Intl.NumberFormat('fr-FR', {
+        maximumFractionDigits: 0
+      }).format(montant ?? 0) + ' FCFA';
+
+    // 1. Répartition des échéances
+
+    this.recouvrementStatutsData = {
+      labels: [
+        'Réglées',
+        'Partiellement réglées',
+        'Impayées'
+      ],
+      datasets: [{
+        data: [
+          synthese.nombreEcheancesReglees ?? 0,
+          synthese.nombreEcheancesPartiellementReglees ?? 0,
+          synthese.nombreEcheancesImpayees ?? 0
+        ],
+        backgroundColor: [
+          '#16a34a',
+          '#f59e0b',
+          '#ef4444'
+        ],
+        hoverOffset: 8
+      }]
+    };
+
+    this.recouvrementStatutsOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: {
+          callbacks: {
+            label: (context: any) =>
+              `${context.label} : ${context.parsed ?? 0} échéance(s)`
+          }
+        }
+      }
+    };
+
+    // 2. Évolution mensuelle des montants
+
+    this.recouvrementEvolutionData = {
+      labels: evolution.map(x => x.libelle),
+      datasets: [
+        {
+          label: 'Montant exigible',
+         data: evolution.map(x => x.totalExigible ?? 0),
+          backgroundColor: '#3b82f6',
+          borderColor: '#3b82f6',
+          borderWidth: 2,
+          borderRadius: 5
+        },
+        {
+          label: 'Montant encaissé',
+          data: evolution.map(x => x.totalEncaisse),
+          backgroundColor: '#16a34a',
+          borderColor: '#16a34a',
+          borderWidth: 2,
+          borderRadius: 5
+        }
+      ]
+    };
+
+    this.recouvrementEvolutionOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: {
+          callbacks: {
+            label: (context: any) =>
+              `${context.dataset.label} : ${
+                formaterMontant(context.parsed.y ?? 0)
+              }`
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: (value: number) =>
+              new Intl.NumberFormat('fr-FR', {
+                notation: 'compact'
+              }).format(value)
+          }
+        }
+      }
+    };
+
+    // 3. Taux de recouvrement par bien
+
+    this.recouvrementBiensData = {
+      labels: biens.map(
+        bien => `${bien.referenceBien} - ${bien.nomBien}`
+      ),
+      datasets: [{
+        label: 'Taux de recouvrement',
+        data: biens.map(bien => bien.tauxRecouvrement),
+        backgroundColor: '#0d9488',
+        borderRadius: 5
+      }]
+    };
+
+    this.recouvrementBiensOptions = {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (context: any) =>
+              `Recouvrement : ${context.parsed.x ?? 0} %`
+          }
+        }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          max: 100,
+          ticks: {
+            callback: (value: number) => `${value} %`
+          }
+        }
+      }
+    };
+  }
+
+  // ==========================================================
+  // CHARGEMENT DES BIENS
+  // ==========================================================
+
+  chargerBiens(): void {
+
+    this.biensService.getBiens().subscribe({
+
+      next: (data: BienDto[]) => {
+        this.biens = (data ?? []).map((bien: BienDto) => ({
           label: `${bien.reference} - ${bien.nom}`,
           value: bien.id
-        })
-      );
+        }));
 
-      console.log('Biens chargés :', this.biens);
+        this.cdr.detectChanges();
+      },
 
-      // Forcer la mise à jour de la vue Angular.
-      this.cdr.detectChanges();
-    },
+      error: (err: unknown) => {
+        console.error('Erreur chargement des biens immobiliers :', err);
 
-    error: (err: unknown) => {
+        this.biens = [];
 
-      console.error(
-        'Erreur chargement des biens immobiliers :',
-        err
-      );
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de charger la liste des biens immobiliers.'
+        });
 
-      this.biens = [];
-
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Erreur',
-        detail:
-          'Impossible de charger la liste des biens immobiliers.'
-      });
-
-      this.cdr.detectChanges();
-    }
-  });
-}
-
-getTypeUniteLibelle(type: TypeUniteLocative | number): string {
-  switch (type) {
-    case TypeUniteLocative.Appartement:
-      return 'Appartement';
-
-    case TypeUniteLocative.Maison:
-      return 'Maison';
-
-    case TypeUniteLocative.Villa:
-      return 'Villa';
-
-    case TypeUniteLocative.Boutique:
-      return 'Boutique';
-
-    case TypeUniteLocative.Terrain:
-      return 'Terrain';
-
-    case TypeUniteLocative.Chambre:
-      return 'Chambre';
-
-    case TypeUniteLocative.Studio:
-      return 'Studio';
-
-    case TypeUniteLocative.Magasin:
-      return 'Magasin';
-
-    case TypeUniteLocative.Bureau:
-      return 'Bureau';
-
-    case TypeUniteLocative.Duplex:
-      return 'Duplex';
-
-    case TypeUniteLocative.Bungalow:
-      return 'Bungalow';
-
-    case TypeUniteLocative.Penthouse:
-      return 'Penthouse';
-
-    case TypeUniteLocative.Entrepot:
-      return 'Entrepôt';
-
-    case TypeUniteLocative.Parking:
-      return 'Parking';
-
-    case TypeUniteLocative.Cave:
-      return 'Cave';
-
-    default:
-      return 'Non défini';
+        this.cdr.detectChanges();
+      }
+    });
   }
-}
 
-  /**
-   * Réinitialisation des filtres.
-   */
+  // ==========================================================
+  // LIBELLÉ DU TYPE D'UNITÉ
+  // ==========================================================
+
+  getTypeUniteLibelle(type: TypeUniteLocative | number): string {
+
+    switch (type) {
+      case TypeUniteLocative.Appartement:
+        return 'Appartement';
+      case TypeUniteLocative.Maison:
+        return 'Maison';
+      case TypeUniteLocative.Villa:
+        return 'Villa';
+      case TypeUniteLocative.Boutique:
+        return 'Boutique';
+      case TypeUniteLocative.Terrain:
+        return 'Terrain';
+      case TypeUniteLocative.Chambre:
+        return 'Chambre';
+      case TypeUniteLocative.Studio:
+        return 'Studio';
+      case TypeUniteLocative.Magasin:
+        return 'Magasin';
+      case TypeUniteLocative.Bureau:
+        return 'Bureau';
+      case TypeUniteLocative.Duplex:
+        return 'Duplex';
+      case TypeUniteLocative.Bungalow:
+        return 'Bungalow';
+      case TypeUniteLocative.Penthouse:
+        return 'Penthouse';
+      case TypeUniteLocative.Entrepot:
+        return 'Entrepôt';
+      case TypeUniteLocative.Parking:
+        return 'Parking';
+      case TypeUniteLocative.Cave:
+        return 'Cave';
+      default:
+        return 'Non défini';
+    }
+  }
+
+  // ==========================================================
+  // FILTRES DES CHARGES
+  // ==========================================================
+
   reinitialiserFiltresCharges(): void {
-
     this.dateDebutCharges = undefined;
     this.dateFinCharges = undefined;
-
     this.bienImmobilierIdCharges = null;
-
     this.typeChargeSelectionne = null;
-
     this.statutPaiementCharges = 'Tous';
   }
 
@@ -820,75 +878,44 @@ getTypeUniteLibelle(type: TypeUniteLocative | number): string {
   // CONTRATS : DONNÉES ET INDICATEURS
   // ==========================================================
 
-  /**
-   * Données brutes du rapport des contrats.
-   */
   get contrats(): RapportContratDto[] {
     return (this.donneesRapport ?? []) as RapportContratDto[];
   }
 
-  /**
-   * Nombre total de contrats.
-   */
   get nombreTotalContrats(): number {
     return this.contrats.length;
   }
 
-  /**
-   * Contrats officiellement en attente.
-   */
   get nombreContratsEnAttente(): number {
     return this.contrats.filter(
       c => c.statutContrat === 'EnAttente'
     ).length;
   }
 
-  /**
-   * Contrats actifs dont la date de fin n'est pas dépassée.
-   */
   get nombreContratsActifs(): number {
     return this.contrats.filter(
-      c =>
-        c.statutContrat === 'Actif' &&
-        !c.estExpire
+      c => c.statutContrat === 'Actif' && !c.estExpire
     ).length;
   }
 
-  /**
-   * Contrats encore marqués Actif,
-   * mais dont la date de fin est dépassée.
-   */
   get nombreContratsEcheanceDepassee(): number {
     return this.contrats.filter(
-      c =>
-        c.statutContrat === 'Actif' &&
-        c.estExpire
+      c => c.statutContrat === 'Actif' && c.estExpire
     ).length;
   }
 
-  /**
-   * Contrats dont le statut officiel est Expire.
-   */
   get nombreContratsExpires(): number {
     return this.contrats.filter(
       c => c.statutContrat === 'Expire'
     ).length;
   }
 
-  /**
-   * Contrats officiellement résiliés.
-   */
   get nombreContratsResilies(): number {
     return this.contrats.filter(
-      c =>
-        c.statutContrat === 'Resilie' ||
-        c.estResilie
+      c => c.statutContrat === 'Resilie' || c.estResilie
     ).length;
   }
 
-  /**
-   * Contrats arrivant à échéance dans les 30 jours.
-   */
   get nombreEcheances30Jours(): number {
     return this.contrats.filter(
       c =>
@@ -899,9 +926,6 @@ getTypeUniteLibelle(type: TypeUniteLocative | number): string {
     ).length;
   }
 
-  /**
-   * Contrats arrivant à échéance entre 31 et 60 jours.
-   */
   get nombreEcheances60Jours(): number {
     return this.contrats.filter(
       c =>
@@ -912,9 +936,6 @@ getTypeUniteLibelle(type: TypeUniteLocative | number): string {
     ).length;
   }
 
-  /**
-   * Contrats arrivant à échéance entre 61 et 90 jours.
-   */
   get nombreEcheances90Jours(): number {
     return this.contrats.filter(
       c =>
@@ -925,9 +946,6 @@ getTypeUniteLibelle(type: TypeUniteLocative | number): string {
     ).length;
   }
 
-  /**
-   * Contrats actifs dont l'échéance est dans les 90 jours.
-   */
   get nombreEcheances90JoursTotal(): number {
     return (
       this.nombreEcheances30Jours +
@@ -940,98 +958,76 @@ getTypeUniteLibelle(type: TypeUniteLocative | number): string {
   // CONTRATS : APPLICATION DES FILTRES
   // ==========================================================
 
-  /**
-   * Retourne les contrats correspondant aux filtres sélectionnés.
-   *
-   * Les filtres sont appliqués côté Angular.
-   * Les données originales restent intactes.
-   */
+  get contratsFiltres(): RapportContratDto[] {
 
-get contratsFiltres(): RapportContratDto[] {
+    let resultat = [...this.contrats];
 
-  let resultat = [...this.contrats];
+    if (
+      this.statutContratSelectionne &&
+      this.statutContratSelectionne !== 'Tous'
+    ) {
+      resultat = resultat.filter(
+        c => c.statutContrat === this.statutContratSelectionne
+      );
+    }
 
-  // FILTRE PAR STATUT
+    switch (this.echeanceContratSelectionnee) {
 
-  if (
-    this.statutContratSelectionne &&
-    this.statutContratSelectionne !== 'Tous'
-  ) {
-    resultat = resultat.filter(
-      c => c.statutContrat === this.statutContratSelectionne
-    );
+      case '30':
+        resultat = resultat.filter(
+          c =>
+            c.statutContrat === 'Actif' &&
+            !c.estExpire &&
+            c.joursAvantExpiration >= 0 &&
+            c.joursAvantExpiration <= 30
+        );
+        break;
+
+      case '60':
+        resultat = resultat.filter(
+          c =>
+            c.statutContrat === 'Actif' &&
+            !c.estExpire &&
+            c.joursAvantExpiration >= 31 &&
+            c.joursAvantExpiration <= 60
+        );
+        break;
+
+      case '90':
+        resultat = resultat.filter(
+          c =>
+            c.statutContrat === 'Actif' &&
+            !c.estExpire &&
+            c.joursAvantExpiration >= 61 &&
+            c.joursAvantExpiration <= 90
+        );
+        break;
+
+      case 'Depassee':
+        resultat = resultat.filter(
+          c => c.statutContrat === 'Actif' && c.estExpire
+        );
+        break;
+
+      case 'Plus90':
+        resultat = resultat.filter(
+          c =>
+            c.statutContrat === 'Actif' &&
+            !c.estExpire &&
+            c.joursAvantExpiration > 90
+        );
+        break;
+    }
+
+    return resultat;
   }
 
-  // FILTRE PAR ÉCHÉANCE
-
-  switch (this.echeanceContratSelectionnee) {
-
-    case '30':
-      resultat = resultat.filter(
-        c =>
-          c.statutContrat === 'Actif' &&
-          !c.estExpire &&
-          c.joursAvantExpiration >= 0 &&
-          c.joursAvantExpiration <= 30
-      );
-      break;
-
-    case '60':
-      resultat = resultat.filter(
-        c =>
-          c.statutContrat === 'Actif' &&
-          !c.estExpire &&
-          c.joursAvantExpiration >= 31 &&
-          c.joursAvantExpiration <= 60
-      );
-      break;
-
-    case '90':
-      resultat = resultat.filter(
-        c =>
-          c.statutContrat === 'Actif' &&
-          !c.estExpire &&
-          c.joursAvantExpiration >= 61 &&
-          c.joursAvantExpiration <= 90
-      );
-      break;
-
-    case 'Depassee':
-      resultat = resultat.filter(
-        c =>
-          c.statutContrat === 'Actif' &&
-          c.estExpire
-      );
-      break;
-
-    case 'Plus90':
-      resultat = resultat.filter(
-        c =>
-          c.statutContrat === 'Actif' &&
-          !c.estExpire &&
-          c.joursAvantExpiration > 90
-      );
-      break;
-  }
-
-  return resultat;
-}
-
-  /**
-   * Réinitialise les filtres du rapport des contrats.
-   */
   reinitialiserFiltresContrats(): void {
-
     this.statutContratSelectionne = 'Tous';
-
     this.echeanceContratSelectionnee = 'Toutes';
   }
 
-  /**
-   * Indique si au moins un filtre est actif.
-   */
   get filtresContratsActifs(): boolean {
-
     return (
       this.statutContratSelectionne !== 'Tous' ||
       this.echeanceContratSelectionnee !== 'Toutes'
@@ -1039,13 +1035,15 @@ get contratsFiltres(): RapportContratDto[] {
   }
 
   // ==========================================================
-  // INITIALISATION
+  // RÉINITIALISATION OCCUPATION ET VACANCE
   // ==========================================================
 
-ngOnInit(): void {
-  this.chargerLocataires();
-  this.chargerBiens();
-}
+  reinitialiserFiltresOccupationVacance(): void {
+    this.paramDateDebut = undefined;
+    this.paramDateFin = undefined;
+    this.bienImmobilierIdOccupationVacance = null;
+    this.rapportOccupationVacance = null;
+  }
 
   // ==========================================================
   // CHARGEMENT DES LOCATAIRES
@@ -1056,28 +1054,21 @@ ngOnInit(): void {
     this.utilisateurService.getUtilisateurs().subscribe({
 
       next: (data: UtilisateurDto[]) => {
-
         this.locataires = data
           .filter(
             (u: UtilisateurDto) =>
               u.role === RoleUtilisateur.Locataire
           )
-          .map(
-            (u: UtilisateurDto) => ({
-              label: `${u.prenom} ${u.nom} (${u.email})`,
-              value: u.id
-            })
-          );
+          .map((u: UtilisateurDto) => ({
+            label: `${u.prenom} ${u.nom} (${u.email})`,
+            value: u.id
+          }));
 
         this.cdr.detectChanges();
       },
 
       error: (err: unknown) => {
-
-        console.error(
-          'Erreur chargement locataires :',
-          err
-        );
+        console.error('Erreur chargement locataires :', err);
 
         this.locataires = [];
 
@@ -1096,10 +1087,7 @@ ngOnInit(): void {
   // FILTRE DES LOCATAIRES
   // ==========================================================
 
-  get locatairesFiltres(): {
-    label: string;
-    value: string;
-  }[] {
+  get locatairesFiltres(): { label: string; value: string }[] {
 
     if (
       !this.filtreLocataire ||
@@ -1108,12 +1096,10 @@ ngOnInit(): void {
       return this.locataires;
     }
 
-    const recherche =
-      this.filtreLocataire.trim().toLowerCase();
+    const recherche = this.filtreLocataire.trim().toLowerCase();
 
     return this.locataires.filter(
-      loc =>
-        loc.label.toLowerCase().includes(recherche)
+      loc => loc.label.toLowerCase().includes(recherche)
     );
   }
 
@@ -1126,159 +1112,96 @@ ngOnInit(): void {
     this.typeRapportActif = type;
 
     this.rapportActifTitre = '';
-
     this.donneesRapport = [];
-
     this.donneesBrutesGlobales = null;
+
+    this.rapportRecouvrement = null;
+
+    this.recouvrementDateDebut = null;
+    this.recouvrementDateFin = null;
+
+    this.recouvrementStatutsData = null;
+    this.recouvrementEvolutionData = null;
+    this.recouvrementBiensData = null;
+
+    this.isLoading.set(false);
 
     switch (type) {
 
-      // --------------------------------------------------------
-      // ENCAISSEMENTS
-      // --------------------------------------------------------
-
       case 'encaissements':
-
-        this.titreModalParametres =
-          'Choix de la période';
-
-        this.rapportCibleParametres =
-          'encaissements';
-
+        this.titreModalParametres = 'Choix de la période';
+        this.rapportCibleParametres = 'encaissements';
         this.paramDateDebut = undefined;
         this.paramDateFin = undefined;
-
         this.displayModalParametres = true;
-
         break;
 
-      // --------------------------------------------------------
-      // HISTORIQUE LOCATAIRE
-      // --------------------------------------------------------
+      case 'encaissement-recouvrement':
+        this.titreModalParametres =
+          'Période du rapport d’encaissement et de recouvrement';
+
+        this.rapportCibleParametres = 'encaissement-recouvrement';
+        this.paramDateDebut = undefined;
+        this.paramDateFin = undefined;
+        this.displayModalParametres = true;
+        break;
 
       case 'historique-locataire':
-
-        this.titreModalParametres =
-          'Paiements d’un locataire';
-
-        this.rapportCibleParametres =
-          'historique-locataire';
-
+        this.titreModalParametres = 'Paiements d’un locataire';
+        this.rapportCibleParametres = 'historique-locataire';
         this.LocataireId = null;
-
         this.filtreLocataire = '';
-
         this.displayModalParametres = true;
-
         break;
-
-      // --------------------------------------------------------
-      // CONTRATS
-      // --------------------------------------------------------
 
       case 'contrats':
-
         this.reinitialiserFiltresContrats();
-
         this.chargerRapportContrats();
-
         break;
-
-      // --------------------------------------------------------
-      // IMPAYÉS
-      // --------------------------------------------------------
 
       case 'impayes':
-
         this.chargerRapportImpayes();
-
         break;
 
-      // --------------------------------------------------------
-      // RENTABILITÉ DES BIENS
-      // --------------------------------------------------------
-
       case 'rentabilite':
-
         this.titreModalParametres =
           'Période du rapport de rentabilité';
 
-        this.rapportCibleParametres =
-          'rentabilite';
-
+        this.rapportCibleParametres = 'rentabilite';
         this.paramDateDebut = undefined;
         this.paramDateFin = undefined;
-
         this.displayModalParametres = true;
-
         break;
 
-      // --------------------------------------------------------
-      // ÉTAT LOCATIF DES BIENS
-      // --------------------------------------------------------
-
       case 'etat-locatif':
-
         this.titreModalParametres =
           'Date du rapport d’état locatif';
 
-        this.rapportCibleParametres =
-          'etat-locatif';
-
-        this.paramDateRapport =
-          this.getDateFichier();
-
+        this.rapportCibleParametres = 'etat-locatif';
+        this.paramDateRapport = this.getDateFichier();
         this.displayModalParametres = true;
-
         break;
 
-      // --------------------------------------------------------
-      // CHARGES ET DÉPENSES IMMOBILIÈRES
-      // --------------------------------------------------------
-
       case 'charges-biens':
-
         this.titreModalParametres =
           'Filtres du rapport des charges et dépenses';
 
-        this.rapportCibleParametres =
-          'charges-biens';
-
+        this.rapportCibleParametres = 'charges-biens';
         this.reinitialiserFiltresCharges();
-
         this.displayModalParametres = true;
-
         break;
 
-        // --------------------------------------------------------
-        // OCCUPATION ET VACANCE LOCATIVE
-        // --------------------------------------------------------
+      case 'occupation-vacance':
+        this.titreModalParametres =
+          'Paramètres du rapport d’occupation et de vacance';
 
-        case 'occupation-vacance':
-
-          this.titreModalParametres =
-            'Paramètres du rapport d’occupation et de vacance';
-
-          this.rapportCibleParametres =
-            'occupation-vacance';
-
-          this.reinitialiserFiltresOccupationVacance();
-
-          this.displayModalParametres = true;
-
-          break;
-
-      // --------------------------------------------------------
-      // RAPPORT INCONNU
-      // --------------------------------------------------------
+        this.rapportCibleParametres = 'occupation-vacance';
+        this.reinitialiserFiltresOccupationVacance();
+        this.displayModalParametres = true;
+        break;
 
       default:
-
-        console.warn(
-          'Type de rapport inconnu :',
-          type
-        );
-
+        console.warn('Type de rapport inconnu :', type);
         break;
     }
   }
@@ -1289,48 +1212,36 @@ ngOnInit(): void {
 
   private datesValides(): boolean {
 
-    if (
-      !this.paramDateDebut ||
-      !this.paramDateFin
-    ) {
-
+    if (!this.paramDateDebut || !this.paramDateFin) {
       this.messageService.add({
         severity: 'warn',
         summary: 'Champs requis',
-        detail:
-          'Veuillez renseigner la date de début et la date de fin.'
+        detail: 'Veuillez renseigner la date de début et la date de fin.'
       });
 
       return false;
     }
 
-    const dateRegex =
-      /^\d{4}-\d{2}-\d{2}$/;
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
     if (
       !dateRegex.test(this.paramDateDebut) ||
       !dateRegex.test(this.paramDateFin)
     ) {
-
       this.messageService.add({
         severity: 'warn',
         summary: 'Format invalide',
-        detail:
-          'Les dates doivent être au format AAAA-MM-JJ.'
+        detail: 'Les dates doivent être au format AAAA-MM-JJ.'
       });
 
       return false;
     }
 
-    if (
-      this.paramDateDebut > this.paramDateFin
-    ) {
-
+    if (this.paramDateDebut > this.paramDateFin) {
       this.messageService.add({
         severity: 'warn',
         summary: 'Dates incohérentes',
-        detail:
-          'La date de début ne peut pas être supérieure à la date de fin.'
+        detail: 'La date de début ne peut pas être supérieure à la date de fin.'
       });
 
       return false;
@@ -1345,38 +1256,27 @@ ngOnInit(): void {
 
   validerParametresModal(): void {
 
-    // ========================================================
     // 1. ENCAISSEMENTS
-    // ========================================================
 
-    if (
-      this.rapportCibleParametres === 'encaissements'
-    ) {
+    if (this.rapportCibleParametres === 'encaissements') {
 
       if (!this.datesValides()) {
         return;
       }
 
       this.displayModalParametres = false;
-
       this.isLoading.set(true);
 
       const dateDebut = this.paramDateDebut!;
       const dateFin = this.paramDateFin!;
 
       this.rapportsService
-        .getEncaissementsParMode(
-          dateDebut,
-          dateFin
-        )
+        .getEncaissementsParMode(dateDebut, dateFin)
         .subscribe({
 
           next: (data) => {
-
             this.donneesBrutesGlobales = data;
-
-            this.donneesRapport =
-              data?.parMode ?? [];
+            this.donneesRapport = data?.parMode ?? [];
 
             this.rapportActifTitre =
               'Encaissements par mode de paiement';
@@ -1386,25 +1286,18 @@ ngOnInit(): void {
             this.messageService.add({
               severity: 'success',
               summary: 'Rapport généré',
-              detail:
-                'Le rapport des encaissements a été chargé avec succès.'
+              detail: 'Le rapport des encaissements a été chargé avec succès.'
             });
           },
 
           error: (err: unknown) => {
-
-            console.error(
-              'Erreur encaissements :',
-              err
-            );
-
+            console.error('Erreur encaissements :', err);
             this.isLoading.set(false);
 
             this.messageService.add({
               severity: 'error',
               summary: 'Erreur',
-              detail:
-                'Impossible de charger le rapport des encaissements.'
+              detail: 'Impossible de charger le rapport des encaissements.'
             });
           }
         });
@@ -1412,84 +1305,56 @@ ngOnInit(): void {
       return;
     }
 
-    // ========================================================
     // 2. HISTORIQUE LOCATAIRE
-    // ========================================================
 
-    if (
-      this.rapportCibleParametres ===
-      'historique-locataire'
-    ) {
+    if (this.rapportCibleParametres === 'historique-locataire') {
 
-      if (
-        !this.LocataireId ||
-        this.LocataireId.trim() === ''
-      ) {
-
+      if (!this.LocataireId || this.LocataireId.trim() === '') {
         this.messageService.add({
           severity: 'warn',
           summary: 'Locataire requis',
-          detail:
-            'Veuillez sélectionner un locataire avant de générer le rapport.'
+          detail: 'Veuillez sélectionner un locataire avant de générer le rapport.'
         });
 
         return;
       }
 
       this.displayModalParametres = false;
-
       this.isLoading.set(true);
 
       this.rapportsService
-        .getHistoriquePaiementsLocataire(
-          this.LocataireId
-        )
+        .getHistoriquePaiementsLocataire(this.LocataireId)
         .subscribe({
 
           next: (data) => {
-
             this.donneesBrutesGlobales = data;
+            this.donneesRapport = data?.historique ?? [];
 
-            this.donneesRapport =
-              data?.historique ?? [];
-
-            const nomLocataire =
-              [
-                data?.locataire?.prenom,
-                data?.locataire?.nom
-              ]
-                .filter(Boolean)
-                .join(' ');
+            const nomLocataire = [
+              data?.locataire?.prenom,
+              data?.locataire?.nom
+            ].filter(Boolean).join(' ');
 
             this.rapportActifTitre =
-              `Historique des paiements - ${
-                nomLocataire || 'Locataire'
-              }`;
+              `Historique des paiements - ${nomLocataire || 'Locataire'}`;
 
             this.isLoading.set(false);
 
             this.messageService.add({
               severity: 'success',
               summary: 'Rapport généré',
-              detail:
-                'L’historique du locataire a été chargé avec succès.'
+              detail: 'L’historique du locataire a été chargé avec succès.'
             });
           },
 
           error: (err: unknown) => {
-
-            console.error(
-              'Erreur historique locataire :',
-              err
-            );
-
+            console.error('Erreur historique locataire :', err);
             this.isLoading.set(false);
 
             this.messageService.add({
               severity: 'error',
               summary: 'Erreur',
-              detail:
-                'Impossible de charger l’historique du locataire.'
+              detail: 'Impossible de charger l’historique du locataire.'
             });
           }
         });
@@ -1497,38 +1362,28 @@ ngOnInit(): void {
       return;
     }
 
-    // ========================================================
     // 3. RENTABILITÉ DES BIENS
-    // ========================================================
 
-    if (
-      this.rapportCibleParametres === 'rentabilite'
-    ) {
+    if (this.rapportCibleParametres === 'rentabilite') {
 
       if (!this.datesValides()) {
         return;
       }
 
       this.displayModalParametres = false;
-
       this.isLoading.set(true);
 
       const dateDebut = this.paramDateDebut!;
       const dateFin = this.paramDateFin!;
 
       this.rapportsService
-        .getRapportRentabilite(
-          dateDebut,
-          dateFin
-        )
+        .getRapportRentabilite(dateDebut, dateFin)
         .subscribe({
 
           next: (data) => {
-
             this.donneesBrutesGlobales = data;
             this.initialiserGraphiquesRentabilite(data);
-            this.donneesRapport =
-              data?.biens ?? [];
+            this.donneesRapport = data?.biens ?? [];
 
             this.rapportActifTitre =
               'Rapport de rentabilité des biens immobiliers';
@@ -1538,25 +1393,18 @@ ngOnInit(): void {
             this.messageService.add({
               severity: 'success',
               summary: 'Rapport généré',
-              detail:
-                'Le rapport de rentabilité a été chargé avec succès.'
+              detail: 'Le rapport de rentabilité a été chargé avec succès.'
             });
           },
 
           error: (err: unknown) => {
-
-            console.error(
-              'Erreur rapport rentabilité :',
-              err
-            );
-
+            console.error('Erreur rapport rentabilité :', err);
             this.isLoading.set(false);
 
             this.messageService.add({
               severity: 'error',
               summary: 'Erreur',
-              detail:
-                'Impossible de charger le rapport de rentabilité.'
+              detail: 'Impossible de charger le rapport de rentabilité.'
             });
           }
         });
@@ -1564,21 +1412,15 @@ ngOnInit(): void {
       return;
     }
 
-    // ========================================================
-    // 4. RAPPORT D'ÉTAT LOCATIF
-    // ========================================================
+    // 4. ÉTAT LOCATIF
 
-    if (
-      this.rapportCibleParametres === 'etat-locatif'
-    ) {
+    if (this.rapportCibleParametres === 'etat-locatif') {
 
       if (!this.paramDateRapport) {
-
         this.messageService.add({
           severity: 'warn',
           summary: 'Date requise',
-          detail:
-            'Veuillez sélectionner la date du rapport.'
+          detail: 'Veuillez sélectionner la date du rapport.'
         });
 
         return;
@@ -1587,19 +1429,16 @@ ngOnInit(): void {
       const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
       if (!dateRegex.test(this.paramDateRapport)) {
-
         this.messageService.add({
           severity: 'warn',
           summary: 'Format invalide',
-          detail:
-            'La date doit être au format AAAA-MM-JJ.'
+          detail: 'La date doit être au format AAAA-MM-JJ.'
         });
 
         return;
       }
 
       this.displayModalParametres = false;
-
       this.isLoading.set(true);
 
       this.rapportsService
@@ -1607,9 +1446,7 @@ ngOnInit(): void {
         .subscribe({
 
           next: (data) => {
-
             this.donneesBrutesGlobales = data;
-
             this.donneesRapport = data?.biens ?? [];
 
             this.rapportActifTitre =
@@ -1620,27 +1457,20 @@ ngOnInit(): void {
             this.messageService.add({
               severity: 'success',
               summary: 'Rapport généré',
-              detail:
-                'Le rapport d’état locatif a été chargé avec succès.'
+              detail: 'Le rapport d’état locatif a été chargé avec succès.'
             });
 
             this.cdr.detectChanges();
           },
 
           error: (err: unknown) => {
-
-            console.error(
-              'Erreur rapport état locatif :',
-              err
-            );
-
+            console.error('Erreur rapport état locatif :', err);
             this.isLoading.set(false);
 
             this.messageService.add({
               severity: 'error',
               summary: 'Erreur',
-              detail:
-                'Impossible de charger le rapport d’état locatif.'
+              detail: 'Impossible de charger le rapport d’état locatif.'
             });
 
             this.cdr.detectChanges();
@@ -1650,39 +1480,29 @@ ngOnInit(): void {
       return;
     }
 
-        // ========================================================
-    // 5. CHARGES ET DÉPENSES IMMOBILIÈRES
-    // ========================================================
+    // 5. CHARGES ET DÉPENSES
 
-    if (
-      this.rapportCibleParametres === 'charges-biens'
-    ) {
-
-      // Les dates sont facultatives, mais doivent être cohérentes.
+    if (this.rapportCibleParametres === 'charges-biens') {
 
       const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
-      if (
-        this.dateDebutCharges &&
-        !dateRegex.test(this.dateDebutCharges)
-      ) {
+      if (this.dateDebutCharges && !dateRegex.test(this.dateDebutCharges)) {
         this.messageService.add({
           severity: 'warn',
           summary: 'Date invalide',
           detail: 'La date de début doit être au format AAAA-MM-JJ.'
         });
+
         return;
       }
 
-      if (
-        this.dateFinCharges &&
-        !dateRegex.test(this.dateFinCharges)
-      ) {
+      if (this.dateFinCharges && !dateRegex.test(this.dateFinCharges)) {
         this.messageService.add({
           severity: 'warn',
           summary: 'Date invalide',
           detail: 'La date de fin doit être au format AAAA-MM-JJ.'
         });
+
         return;
       }
 
@@ -1696,37 +1516,97 @@ ngOnInit(): void {
           summary: 'Dates incohérentes',
           detail: 'La date de début ne peut pas dépasser la date de fin.'
         });
+
         return;
       }
 
       this.displayModalParametres = false;
-
       this.chargerRapportChargesBiens();
 
       return;
     }
 
-    // ========================================================
-    // 6. OCCUPATION ET VACANCE LOCATIVE
-    // ========================================================
+    // 6. OCCUPATION ET VACANCE
 
-    if (
-      this.rapportCibleParametres === 'occupation-vacance'
-    ) {
+    if (this.rapportCibleParametres === 'occupation-vacance') {
 
       if (!this.datesValides()) {
         return;
       }
 
       this.displayModalParametres = false;
-
       this.chargerRapportOccupationVacance();
 
       return;
     }
+
+    // 7. ENCAISSEMENT ET RECOUVREMENT
+
+    if (
+  this.rapportCibleParametres === 'encaissement-recouvrement'
+) {
+  if (!this.datesValides()) {
+    return;
   }
 
-  
+  const dateDebut = this.paramDateDebut!;
+  const dateFin = this.paramDateFin!;
+
+  this.displayModalParametres = false;
+  this.isLoading.set(true);
+
+  this.rapportActifTitre =
+    'Rapport d’encaissement et de recouvrement';
+
+  this.rapportRecouvrement = null;
+  this.donneesRapport = [];
+  this.donneesBrutesGlobales = null;
+
+  this.rapportsService
+    .obtenirRapportEncaissementRecouvrement(
+      dateDebut,
+      dateFin
+    )
+    .subscribe({
+      next: rapport => {
+        this.rapportRecouvrement = rapport;
+        this.donneesBrutesGlobales = rapport;
+        this.donneesRapport = rapport?.echeances ?? [];
+
+        this.recouvrementDateDebut = dateDebut;
+        this.recouvrementDateFin = dateFin;
+
+        this.initialiserGraphiquesRecouvrement(rapport);
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Rapport généré',
+          detail: 'Le rapport de recouvrement a été généré avec succès.'
+        });
+
+        this.cdr.detectChanges();
+      },
+      error: erreur => {
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail:
+            erreur?.error?.message ??
+            'Impossible de générer le rapport de recouvrement.'
+        });
+
+        this.cdr.detectChanges();
+      }
+    });
+
+  return;
+}
+  }
+
   // ==========================================================
   // RAPPORT DES CONTRATS
   // ==========================================================
@@ -1735,50 +1615,38 @@ ngOnInit(): void {
 
     this.isLoading.set(true);
 
-    this.rapportsService
-      .getRapportContrats()
-      .subscribe({
+    this.rapportsService.getRapportContrats().subscribe({
 
-        next: (data) => {
+      next: (data) => {
+        this.donneesRapport = data ?? [];
+        this.donneesBrutesGlobales = data ?? [];
 
-          this.donneesRapport = data ?? [];
+        this.rapportActifTitre = 'Tableau de tous les contrats';
 
-          this.donneesBrutesGlobales = data ?? [];
+        this.isLoading.set(false);
 
-          this.rapportActifTitre =
-            'Tableau de tous les contrats';
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Rapport généré',
+          detail: 'La liste des contrats a été chargée avec succès.'
+        });
 
-          this.isLoading.set(false);
+        this.cdr.detectChanges();
+      },
 
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Rapport généré',
-            detail:
-              'La liste des contrats a été chargée avec succès.'
-          });
+      error: (err: unknown) => {
+        console.error('Erreur rapport contrats :', err);
+        this.isLoading.set(false);
 
-          this.cdr.detectChanges();
-        },
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de charger le rapport des contrats.'
+        });
 
-        error: (err: unknown) => {
-
-          console.error(
-            'Erreur rapport contrats :',
-            err
-          );
-
-          this.isLoading.set(false);
-
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Erreur',
-            detail:
-              'Impossible de charger le rapport des contrats.'
-          });
-
-          this.cdr.detectChanges();
-        }
-      });
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   // ==========================================================
@@ -1789,20 +1657,69 @@ ngOnInit(): void {
 
     this.isLoading.set(true);
 
+    this.rapportsService.getRapportImpayes().subscribe({
+
+      next: (data) => {
+        this.donneesRapport = data?.impayes ?? [];
+        this.donneesBrutesGlobales = data;
+
+        this.rapportActifTitre =
+          'Liste des impayés après expiration du délai de tolérance';
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Rapport généré',
+          detail: 'Le rapport des impayés a été chargé avec succès.'
+        });
+      },
+
+      error: (err: unknown) => {
+        console.error('Erreur rapport impayés :', err);
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de charger le rapport des impayés.'
+        });
+      }
+    });
+  }
+
+  // ==========================================================
+  // RAPPORT ENCAISSEMENT ET RECOUVREMENT
+  // ==========================================================
+
+  chargerRapportEncaissementRecouvrement(
+    dateDebut: string,
+    dateFin: string
+  ): void {
+
+    this.isLoading.set(true);
+
+    this.rapportRecouvrement = null;
+    this.donneesRapport = [];
+    this.donneesBrutesGlobales = null;
+
+    this.recouvrementDateDebut = dateDebut;
+    this.recouvrementDateFin = dateFin;
+
     this.rapportsService
-      .getRapportImpayes()
+      .obtenirRapportEncaissementRecouvrement(dateDebut, dateFin)
       .subscribe({
 
-        next: (data) => {
+        next: (rapport: RapportEncaissementRecouvrementDto) => {
 
-          this.donneesRapport =
-            data?.impayes ?? [];
+          this.rapportRecouvrement = rapport;
+          this.donneesBrutesGlobales = rapport;
+          this.donneesRapport = rapport?.echeances ?? [];
 
-          this.donneesBrutesGlobales =
-            data;
+          this.initialiserGraphiquesRecouvrement(rapport);
 
           this.rapportActifTitre =
-            'Liste des impayés après expiration du délai de tolérance';
+            'Rapport d’encaissement et de recouvrement';
 
           this.isLoading.set(false);
 
@@ -1810,16 +1727,27 @@ ngOnInit(): void {
             severity: 'success',
             summary: 'Rapport généré',
             detail:
-              'Le rapport des impayés a été chargé avec succès.'
+              'Le rapport d’encaissement et de recouvrement a été chargé avec succès.'
           });
+
+          this.cdr.detectChanges();
+
+          console.log(
+            'Rapport encaissement et recouvrement :',
+            rapport
+          );
         },
 
         error: (err: unknown) => {
 
           console.error(
-            'Erreur rapport impayés :',
+            'Erreur rapport encaissement et recouvrement :',
             err
           );
+
+          this.rapportRecouvrement = null;
+          this.donneesRapport = [];
+          this.donneesBrutesGlobales = null;
 
           this.isLoading.set(false);
 
@@ -1827,15 +1755,16 @@ ngOnInit(): void {
             severity: 'error',
             summary: 'Erreur',
             detail:
-              'Impossible de charger le rapport des impayés.'
+              'Impossible de charger le rapport d’encaissement et de recouvrement.'
           });
+
+          this.cdr.detectChanges();
         }
       });
   }
 
-
-    // ==========================================================
-  // RAPPORT DES CHARGES ET DÉPENSES IMMOBILIÈRES
+  // ==========================================================
+  // RAPPORT DES CHARGES ET DÉPENSES
   // ==========================================================
 
   chargerRapportChargesBiens(): void {
@@ -1853,13 +1782,9 @@ ngOnInit(): void {
       .subscribe({
 
         next: (data) => {
-
           this.rapportCharges = data;
-
           this.donneesBrutesGlobales = data;
-
-          this.donneesRapport =
-            data?.depenses ?? [];
+          this.donneesRapport = data?.depenses ?? [];
 
           this.rapportActifTitre =
             'Rapport des charges et dépenses immobilières';
@@ -1869,17 +1794,73 @@ ngOnInit(): void {
           this.messageService.add({
             severity: 'success',
             summary: 'Rapport généré',
-            detail:
-              'Le rapport des charges et dépenses a été chargé avec succès.'
+            detail: 'Le rapport des charges et dépenses a été chargé avec succès.'
           });
 
           this.cdr.detectChanges();
         },
 
         error: (err: unknown) => {
+          console.error('Erreur rapport charges et dépenses :', err);
+          this.isLoading.set(false);
 
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Impossible de charger le rapport des charges et dépenses.'
+          });
+
+          this.cdr.detectChanges();
+        }
+      });
+  }
+
+  // ==========================================================
+  // RAPPORT OCCUPATION ET VACANCE
+  // ==========================================================
+
+  chargerRapportOccupationVacance(): void {
+
+    if (!this.paramDateDebut || !this.paramDateFin) {
+      return;
+    }
+
+    this.isLoading.set(true);
+
+    this.rapportsService
+      .getRapportOccupationVacance(
+        this.paramDateDebut,
+        this.paramDateFin,
+        this.bienImmobilierIdOccupationVacance ?? undefined
+      )
+      .subscribe({
+
+        next: (data: RapportOccupationVacanceDto) => {
+          this.rapportOccupationVacance = data;
+
+          this.initialiserGraphiquesOccupationVacance(data);
+
+          this.donneesBrutesGlobales = data;
+          this.donneesRapport = data?.biens ?? [];
+
+          this.rapportActifTitre =
+            'Rapport d’occupation et de vacance locative';
+
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Rapport généré',
+            detail:
+              'Le rapport d’occupation et de vacance locative a été chargé avec succès.'
+          });
+
+          this.cdr.detectChanges();
+        },
+
+        error: (err: unknown) => {
           console.error(
-            'Erreur rapport charges et dépenses :',
+            'Erreur rapport occupation et vacance :',
             err
           );
 
@@ -1889,7 +1870,7 @@ ngOnInit(): void {
             severity: 'error',
             summary: 'Erreur',
             detail:
-              'Impossible de charger le rapport des charges et dépenses.'
+              'Impossible de charger le rapport d’occupation et de vacance locative.'
           });
 
           this.cdr.detectChanges();
@@ -1898,171 +1879,84 @@ ngOnInit(): void {
   }
 
   // ==========================================================
-// RAPPORT OCCUPATION ET VACANCE LOCATIVE
-// ==========================================================
+  // LIBELLÉS DES FILTRES DU RAPPORT DES CONTRATS
+  // ==========================================================
 
-chargerRapportOccupationVacance(): void {
+  private getLibelleStatutContratPdf(): string {
 
-  if (!this.paramDateDebut || !this.paramDateFin) {
-    return;
+    switch (this.statutContratSelectionne) {
+      case 'EnAttente':
+        return 'En attente';
+      case 'Actif':
+        return 'Actifs';
+      case 'Expire':
+        return 'Expirés';
+      case 'Resilie':
+        return 'Résiliés';
+      case 'Tous':
+      default:
+        return 'Tous les statuts';
+    }
   }
 
-  this.isLoading.set(true);
+  private getLibelleEcheanceContratPdf(): string {
 
-  this.rapportsService
-    .getRapportOccupationVacance(
-      this.paramDateDebut,
-      this.paramDateFin,
-      this.bienImmobilierIdOccupationVacance ?? undefined
-    )
-    .subscribe({
-
-      next: (data: RapportOccupationVacanceDto) => {
-
-        this.rapportOccupationVacance = data;
-        this.initialiserGraphiquesOccupationVacance(data);
-        this.donneesBrutesGlobales = data;
-
-        this.donneesRapport =
-          data?.biens ?? [];
-
-        this.rapportActifTitre =
-          'Rapport d’occupation et de vacance locative';
-
-        this.isLoading.set(false);
-
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Rapport généré',
-          detail:
-            'Le rapport d’occupation et de vacance locative a été chargé avec succès.'
-        });
-
-        this.cdr.detectChanges();
-      },
-
-      error: (err: unknown) => {
-
-        console.error(
-          'Erreur rapport occupation et vacance :',
-          err
-        );
-
-        this.isLoading.set(false);
-
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail:
-            'Impossible de charger le rapport d’occupation et de vacance locative.'
-        });
-
-        this.cdr.detectChanges();
-      }
-    });
-}
+    switch (this.echeanceContratSelectionnee) {
+      case '30':
+        return 'Dans les 30 prochains jours';
+      case '60':
+        return 'Dans les 31 à 60 prochains jours';
+      case '90':
+        return 'Dans les 61 à 90 prochains jours';
+      case 'Depassee':
+        return 'Échéance dépassée';
+      case 'Plus90':
+        return 'Au-delà de 90 jours';
+      case 'SansEcheance':
+        return 'Sans échéance à venir';
+      case 'Toutes':
+      default:
+        return 'Toutes les échéances';
+    }
+  }
 
   // ==========================================================
   // EXPORT PDF
   // ==========================================================
 
-
-private getLibelleStatutContratPdf(): string {
-
-  switch (this.statutContratSelectionne) {
-
-    case 'EnAttente':
-      return 'En attente';
-
-    case 'Actif':
-      return 'Actifs';
-
-    case 'Expire':
-      return 'Expirés';
-
-    case 'Resilie':
-      return 'Résiliés';
-
-    case 'Tous':
-    default:
-      return 'Tous les statuts';
-  }
-}
-
-
-private getLibelleEcheanceContratPdf(): string {
-
-  switch (this.echeanceContratSelectionnee) {
-
-    case '30':
-      return 'Dans les 30 prochains jours';
-
-    case '60':
-      return 'Dans les 31 à 60 prochains jours';
-
-    case '90':
-      return 'Dans les 61 à 90 prochains jours';
-
-    case 'Depassee':
-      return 'Échéance dépassée';
-
-    case 'Plus90':
-      return 'Au-delà de 90 jours';
-
-    case 'SansEcheance':
-      return 'Sans échéance à venir';
-
-    case 'Toutes':
-    default:
-      return 'Toutes les échéances';
-  }
-}
-
-
   telechargerPdf(): void {
 
     if (!this.typeRapportActif) {
-
       this.messageService.add({
         severity: 'warn',
         summary: 'Attention',
-        detail:
-          'Veuillez d’abord générer un rapport.'
+        detail: 'Veuillez d’abord générer un rapport.'
       });
 
       return;
     }
 
-    // Pour le rapport des contrats, le PDF utilise
-    // les données correspondant aux filtres sélectionnés.
+    const contratsSelectionnes = this.contratsFiltres;
 
-const contratsSelectionnes = this.contratsFiltres;
+    const payload =
+      this.typeRapportActif === 'contrats'
+        ? {
+            criteres: {
+              statut: this.getLibelleStatutContratPdf(),
+              echeance: this.getLibelleEcheanceContratPdf()
+            },
+            contrats: contratsSelectionnes
+          }
+        : (
+            this.donneesBrutesGlobales ??
+            this.donneesRapport
+          );
 
-const payload =
-  this.typeRapportActif === 'contrats'
-    ? {
-        criteres: {
-          statut: this.getLibelleStatutContratPdf(),
-          echeance: this.getLibelleEcheanceContratPdf()
-        },
-        contrats: contratsSelectionnes
-      }
-    : (
-        this.donneesBrutesGlobales ??
-        this.donneesRapport
-      );
-
-
-    if (
-      payload === null ||
-      payload === undefined
-    ) {
-
+    if (payload === null || payload === undefined) {
       this.messageService.add({
         severity: 'warn',
         summary: 'Attention',
-        detail:
-          'Aucune donnée à exporter.'
+        detail: 'Aucune donnée à exporter.'
       });
 
       return;
@@ -2070,26 +1964,19 @@ const payload =
 
     this.isLoading.set(true);
 
-    // ========================================================
+    // --------------------------------------------------------
     // PDF SPÉCIFIQUE : RENTABILITÉ
-    // ========================================================
+    // --------------------------------------------------------
 
-    if (
-      this.typeRapportActif === 'rentabilite'
-    ) {
+    if (this.typeRapportActif === 'rentabilite') {
 
-      if (
-        !this.paramDateDebut ||
-        !this.paramDateFin
-      ) {
-
+      if (!this.paramDateDebut || !this.paramDateFin) {
         this.isLoading.set(false);
 
         this.messageService.add({
           severity: 'warn',
           summary: 'Période manquante',
-          detail:
-            'Les dates du rapport de rentabilité sont introuvables.'
+          detail: 'Les dates du rapport de rentabilité sont introuvables.'
         });
 
         return;
@@ -2103,7 +1990,6 @@ const payload =
         .subscribe({
 
           next: (blob: Blob) => {
-
             this.telechargerBlob(
               blob,
               `Rapport_Rentabilite_${this.getDateFichier()}.pdf`
@@ -2114,25 +2000,18 @@ const payload =
             this.messageService.add({
               severity: 'success',
               summary: 'Export terminé',
-              detail:
-                'Le rapport de rentabilité PDF a été généré avec succès.'
+              detail: 'Le rapport de rentabilité PDF a été généré avec succès.'
             });
           },
 
           error: (err: unknown) => {
-
-            console.error(
-              'Erreur téléchargement PDF rentabilité :',
-              err
-            );
-
+            console.error('Erreur téléchargement PDF rentabilité :', err);
             this.isLoading.set(false);
 
             this.messageService.add({
               severity: 'error',
               summary: 'Erreur',
-              detail:
-                'Impossible de générer le PDF de rentabilité.'
+              detail: 'Impossible de générer le PDF de rentabilité.'
             });
           }
         });
@@ -2140,39 +2019,32 @@ const payload =
       return;
     }
 
-    // ========================================================
+    // --------------------------------------------------------
     // PDF SPÉCIFIQUE : ÉTAT LOCATIF
-    // ========================================================
+    // --------------------------------------------------------
 
-    if (
-      this.typeRapportActif === 'etat-locatif'
-    ) {
+    if (this.typeRapportActif === 'etat-locatif') {
 
       if (
         !this.paramDateRapport ||
         !/^\d{4}-\d{2}-\d{2}$/.test(this.paramDateRapport)
       ) {
-
         this.isLoading.set(false);
 
         this.messageService.add({
           severity: 'warn',
           summary: 'Date manquante',
-          detail:
-            'La date du rapport d’état locatif est introuvable.'
+          detail: 'La date du rapport d’état locatif est introuvable.'
         });
 
         return;
       }
 
       this.rapportsService
-        .telechargerRapportEtatLocatifPdf(
-          this.paramDateRapport
-        )
+        .telechargerRapportEtatLocatifPdf(this.paramDateRapport)
         .subscribe({
 
           next: (blob: Blob) => {
-
             this.telechargerBlob(
               blob,
               `Etat_Locatif_${this.paramDateRapport}.pdf`
@@ -2183,13 +2055,11 @@ const payload =
             this.messageService.add({
               severity: 'success',
               summary: 'Export terminé',
-              detail:
-                'Le rapport d’état locatif PDF a été généré avec succès.'
+              detail: 'Le rapport d’état locatif PDF a été généré avec succès.'
             });
           },
 
           error: (err: unknown) => {
-
             console.error(
               'Erreur téléchargement PDF état locatif :',
               err
@@ -2200,8 +2070,7 @@ const payload =
             this.messageService.add({
               severity: 'error',
               summary: 'Erreur',
-              detail:
-                'Impossible de générer le PDF de l’état locatif.'
+              detail: 'Impossible de générer le PDF de l’état locatif.'
             });
           }
         });
@@ -2209,9 +2078,138 @@ const payload =
       return;
     }
 
-    // ========================================================
+    // --------------------------------------------------------
+    // PDF SPÉCIFIQUE : ENCAISSEMENT ET RECOUVREMENT
+    // --------------------------------------------------------
+
+    if (this.typeRapportActif === 'encaissement-recouvrement') {
+
+      const dateDebut = this.recouvrementDateDebut;
+      const dateFin = this.recouvrementDateFin;
+
+      if (
+        !this.rapportRecouvrement ||
+        !dateDebut ||
+        !dateFin ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(dateDebut) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(dateFin) ||
+        dateDebut > dateFin
+      ) {
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'warn',
+          summary: 'Période invalide',
+          detail:
+            'Le rapport doit être chargé avec une période valide avant son export.'
+        });
+
+        return;
+      }
+
+      this.rapportsService
+        .telechargerRapportEncaissementRecouvrementPdf(
+          dateDebut,
+          dateFin
+        )
+        .subscribe({
+
+         
+next: (blob: Blob) => {
+
+  console.log('Réponse PDF reçue :', {
+    size: blob.size,
+    type: blob.type
+  });
+
+  if (
+    !blob ||
+    blob.size === 0 ||
+    blob.type !== 'application/pdf'
+  ) {
+    this.isLoading.set(false);
+
+    this.messageService.add({
+      severity: 'error',
+      summary: 'Réponse PDF invalide',
+      detail:
+        'Le serveur n’a pas retourné un document PDF valide.'
+    });
+
+    return;
+  }
+
+  this.telechargerBlob(
+    blob,
+    `Rapport_Encaissement_Recouvrement_${dateDebut}_${dateFin}.pdf`
+  );
+
+  this.isLoading.set(false);
+
+  this.messageService.add({
+    severity: 'success',
+    summary: 'Export terminé',
+    detail:
+      'Le rapport d’encaissement et de recouvrement PDF a été généré avec succès.'
+  });
+},
+
+
+         
+error: async (err: any) => {
+  console.error(
+    'Erreur HTTP export PDF recouvrement :',
+    err
+  );
+
+  let messageErreur = 'Erreur inconnue du serveur.';
+
+  if (err.error instanceof Blob) {
+    try {
+      const contenu = await err.error.text();
+
+      try {
+        const json = JSON.parse(contenu);
+        messageErreur =
+          json.message ??
+          json.Message ??
+          json.title ??
+          contenu;
+      } catch {
+        messageErreur = contenu || messageErreur;
+      }
+    } catch {
+      messageErreur = 'Impossible de lire la réponse du serveur.';
+    }
+  } else {
+    messageErreur =
+      err.error?.message ??
+      err.error?.Message ??
+      err.message ??
+      messageErreur;
+  }
+
+  console.error('Détail de l’erreur PDF :', messageErreur);
+
+  this.isLoading.set(false);
+
+  this.messageService.add({
+    severity: 'error',
+    summary: `Erreur HTTP ${err.status ?? ''}`,
+    detail: messageErreur
+  });
+
+  this.cdr.detectChanges();
+}
+
+        });
+
+      return;
+    }
+
+    // --------------------------------------------------------
     // EXPORT PDF DES AUTRES RAPPORTS
-    // ========================================================
+    // --------------------------------------------------------
 
     this.rapportsService
       .telechargerRapportPdf(
@@ -2222,7 +2220,6 @@ const payload =
       .subscribe({
 
         next: (blob: Blob) => {
-
           this.telechargerBlob(
             blob,
             `Rapport_${this.typeRapportActif}_${this.getDateFichier()}.pdf`
@@ -2233,25 +2230,18 @@ const payload =
           this.messageService.add({
             severity: 'success',
             summary: 'Export terminé',
-            detail:
-              'Le rapport PDF a été généré avec succès.'
+            detail: 'Le rapport PDF a été généré avec succès.'
           });
         },
 
         error: (err: unknown) => {
-
-          console.error(
-            'Erreur téléchargement PDF :',
-            err
-          );
-
+          console.error('Erreur téléchargement PDF :', err);
           this.isLoading.set(false);
 
           this.messageService.add({
             severity: 'error',
             summary: 'Erreur',
-            detail:
-              'Impossible de générer le fichier PDF.'
+            detail: 'Impossible de générer le fichier PDF.'
           });
         }
       });
@@ -2266,14 +2256,11 @@ const payload =
     nomFichier: string
   ): void {
 
-    const url =
-      window.URL.createObjectURL(blob);
+    const url = window.URL.createObjectURL(blob);
 
-    const link =
-      document.createElement('a');
+    const link = document.createElement('a');
 
     link.href = url;
-
     link.download = nomFichier;
 
     document.body.appendChild(link);
@@ -2293,18 +2280,15 @@ const payload =
 
     const maintenant = new Date();
 
-    const annee =
-      maintenant.getFullYear();
+    const annee = maintenant.getFullYear();
 
-    const mois =
-      String(
-        maintenant.getMonth() + 1
-      ).padStart(2, '0');
+    const mois = String(
+      maintenant.getMonth() + 1
+    ).padStart(2, '0');
 
-    const jour =
-      String(
-        maintenant.getDate()
-      ).padStart(2, '0');
+    const jour = String(
+      maintenant.getDate()
+    ).padStart(2, '0');
 
     return `${annee}-${mois}-${jour}`;
   }

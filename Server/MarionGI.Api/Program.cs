@@ -5,6 +5,7 @@ using MarionGI.Application;
 using MarionGI.Application.Interfaces;
 using MarionGI.Application.Interfaces.Rapports;
 using MarionGI.Application.Services;
+using MarionGI.Application.Services.Rapports;
 using MarionGI.Infrastructure.Identity;
 using MarionGI.Infrastructure.Pdf;
 using MarionGI.Infrastructure.Repositories.Rapports;
@@ -13,6 +14,7 @@ using MarionGI.Infrastructure.Services.Rapports;
 using MarionGI.Infrastructure.Sms;
 using MarionGI.Persistence.Context;
 using MarionGI.Persistence.Repositories;
+using MarionGI.Persistence.Repositories.Rapports;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -58,6 +60,8 @@ builder.Services.AddScoped<IRapportEtatLocatifRepository, RapportEtatLocatifRepo
 builder.Services.AddScoped<IDeclarationFiscaleVerificationService,  DeclarationFiscaleVerificationService>();
 builder.Services.AddScoped<IRapportOccupationVacanceRepository, RapportOccupationVacanceRepository>();
 builder.Services.AddScoped<IRapportOccupationVacanceService, RapportOccupationVacanceService>();
+builder.Services.AddScoped<IRapportEncaissementRecouvrementService, RapportEncaissementRecouvrementService>();
+builder.Services.AddScoped<IRapportEncaissementRecouvrementRepository, RapportEncaissementRecouvrementRepository>();
 
 // 🎯 AJOUT: Service métier pour les Contrats
 //builder.Services.AddScoped<IContratService, ContratService>();

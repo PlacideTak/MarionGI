@@ -2199,4 +2199,34 @@ public class RapportPdfService : IRapportPdfService
         return RapportEncaissementRecouvrementPdfBuilder.Generer(rapport);
     }
 
+    public byte[] GenererRapportMaintenancePdf(
+     RapportMaintenanceDto rapport)
+    {
+        ArgumentNullException.ThrowIfNull(rapport);
+
+        QuestPDF.Settings.License = LicenseType.Community;
+
+        return RapportMaintenancePdfBuilder.Generer(rapport);
+    }
+
+
+    public byte[] GenererRapportPatrimoinePdf(
+      RapportPatrimoineDto rapport)
+    {
+        ArgumentNullException.ThrowIfNull(rapport);
+
+        QuestPDF.Settings.License = LicenseType.Community;
+
+        return RapportPatrimoinePdfBuilder.Generer(rapport);
+    }
+
+    public byte[] GenererRapportResultatFiscalPdf(
+    RapportResultatFiscalDto rapport)
+    {
+        ArgumentNullException.ThrowIfNull(rapport);
+
+        QuestPDF.Settings.License = LicenseType.Community;
+
+        return RapportResultatFiscalPdfBuilder.GenererPdf(rapport);
+    }
 }

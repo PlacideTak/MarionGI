@@ -319,7 +319,7 @@ namespace MarionGI.Persistence.Migrations
                     b.Property<int>("Statut")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasDefaultValue(1);
+                        .HasDefaultValue(0);
 
                     b.Property<decimal?>("TauxRevisionLoyer")
                         .HasPrecision(9, 6)
@@ -678,7 +678,8 @@ namespace MarionGI.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UniteLocativeId", "DateChangement");
+                    b.HasIndex("UniteLocativeId", "DateChangement")
+                        .HasDatabaseName("IX_HistoriquesStatutsUnitesLocatives_Unite_DateChangement");
 
                     b.ToTable("HistoriquesStatutsUnitesLocatives");
                 });
@@ -1247,6 +1248,68 @@ namespace MarionGI.Persistence.Migrations
                         .HasFilter("[EstSupprime] = 0");
 
                     b.ToTable("RegimesFiscaux");
+                });
+
+            modelBuilder.Entity("MarionGI.Domain.Entities.ReglementFiscal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CheminJustificatif")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("DateConfirmation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DatePaiement")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateSuppression")
+                        .HasColumnType("datetime");
+
+                    b.Property<Guid>("DeclarationFiscaleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("EnregistreParUtilisateurId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ModePaiement")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Montant")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Observations")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReferencePaiement")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ReferenceQuittance")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TypeReglement")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeclarationFiscaleId");
+
+                    b.ToTable("ReglementsFiscaux");
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.Societe", b =>
@@ -2145,6 +2208,17 @@ namespace MarionGI.Persistence.Migrations
                     b.Navigation("Utilisateur");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.ReglementFiscal", b =>
+                {
+                    b.HasOne("MarionGI.Domain.Entities.DeclarationFiscale", "DeclarationFiscale")
+                        .WithMany("Reglements")
+                        .HasForeignKey("DeclarationFiscaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DeclarationFiscale");
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.TentativePaiement", b =>
                 {
                     b.HasOne("MarionGI.Domain.Entities.Paiement", "Paiement")
@@ -2282,6 +2356,8 @@ namespace MarionGI.Persistence.Migrations
             modelBuilder.Entity("MarionGI.Domain.Entities.DeclarationFiscale", b =>
                 {
                     b.Navigation("ChargesRetenues");
+
+                    b.Navigation("Reglements");
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.DossierFiscal", b =>

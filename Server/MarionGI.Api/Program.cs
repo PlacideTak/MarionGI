@@ -8,6 +8,7 @@ using MarionGI.Application.Services;
 using MarionGI.Application.Services.Rapports;
 using MarionGI.Infrastructure.Identity;
 using MarionGI.Infrastructure.Pdf;
+using MarionGI.Infrastructure.Repositories;
 using MarionGI.Infrastructure.Repositories.Rapports;
 using MarionGI.Infrastructure.Services;
 using MarionGI.Infrastructure.Services.Rapports;
@@ -62,6 +63,12 @@ builder.Services.AddScoped<IRapportOccupationVacanceRepository, RapportOccupatio
 builder.Services.AddScoped<IRapportOccupationVacanceService, RapportOccupationVacanceService>();
 builder.Services.AddScoped<IRapportEncaissementRecouvrementService, RapportEncaissementRecouvrementService>();
 builder.Services.AddScoped<IRapportEncaissementRecouvrementRepository, RapportEncaissementRecouvrementRepository>();
+builder.Services.AddScoped<IRapportMaintenanceRepository, RapportMaintenanceRepository>();
+builder.Services.AddScoped<IRapportMaintenanceService, RapportMaintenanceService>();
+builder.Services.AddScoped<IRapportPatrimoineRepository, RapportPatrimoineRepository>();
+builder.Services.AddScoped<IRapportPatrimoineService, RapportPatrimoineService>();
+builder.Services.AddScoped<IRapportResultatFiscalRepository, RapportResultatFiscalRepository>();
+builder.Services.AddScoped<IRapportResultatFiscalService, RapportResultatFiscalService>();
 
 // 🎯 AJOUT: Service métier pour les Contrats
 //builder.Services.AddScoped<IContratService, ContratService>();

@@ -63,6 +63,9 @@ public class MarionDbContext : DbContext
     public DbSet<HistoriqueStatutUniteLocative>
     HistoriquesStatutsUnitesLocatives => Set<HistoriqueStatutUniteLocative>();
 
+    public DbSet<ReglementFiscal> ReglementsFiscaux
+    => Set<ReglementFiscal>();
+
     // ============================================================
     // 2. Conventions EF Core
     // ============================================================
@@ -1413,6 +1416,29 @@ public class MarionDbContext : DbContext
             })
             .HasDatabaseName(
                 "IX_HistoriquesStatutsUnitesLocatives_Unite_DateChangement");
+        });
+
+
+        modelBuilder.Entity<ReglementFiscal>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+
+            entity.Property(r => r.Montant)
+                .HasPrecision(18, 2);
+
+            entity.Property(r => r.ReferencePaiement)
+                .HasMaxLength(150);
+
+            entity.Property(r => r.ReferenceQuittance)
+                .HasMaxLength(150);
+
+            entity.Property(r => r.CheminJustificatif)
+                .HasMaxLength(500);
+
+            entity.HasOne(r => r.DeclarationFiscale)
+                .WithMany(d => d.Reglements)
+                .HasForeignKey(r => r.DeclarationFiscaleId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ========================================================

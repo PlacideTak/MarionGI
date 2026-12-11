@@ -46,6 +46,8 @@ public class DeclarationFiscale : BaseEntity
     public Guid? OptionDeductionFiscaleId { get; set; }
 
     public virtual OptionDeductionFiscale? OptionDeductionFiscale {get; set; }
+    public virtual ICollection<ReglementFiscal> Reglements { get; set; }
+    = new List<ReglementFiscal>();
 
     // Copie du mode retenu au moment du calcul.
     // Permet de préserver l'historique.

@@ -25,4 +25,15 @@ public interface IRapportPdfService
 
     byte[] GenererRapportEncaissementRecouvrementPdf(
     RapportEncaissementRecouvrementDto rapport);
+
+    // Génération spécialisée du rapport de maintenance et d'interventions.
+    byte[] GenererRapportMaintenancePdf(
+    RapportMaintenanceDto rapport);
+
+    byte[] GenererRapportPatrimoinePdf(
+    RapportPatrimoineDto rapport);
+
+    // Génération spécialisée du rapport de résultat fiscal.
+    byte[] GenererRapportResultatFiscalPdf(
+        RapportResultatFiscalDto rapport);
 }

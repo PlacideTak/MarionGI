@@ -9,7 +9,9 @@ import {
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment.development';
-
+import { RapportMaintenanceDto } from '../models/rapport-maintenance.model';
+import { RapportPatrimoineDto } from '../models/rapport-patrimoine.model';
+import { RapportResultatFiscalDto } from '../models/rapport-resultat-fiscal.model';
 
 // ============================================================
 // TYPES
@@ -615,6 +617,16 @@ export class RapportsService {
 
   private readonly apiUrlOccupationVacance =
   `${environment.apiUrl}/RapportOccupationVacance`;
+
+  private readonly apiUrlMaintenance =
+  `${environment.apiUrl}/RapportMaintenance`;
+
+  private readonly apiUrlPatrimoine =
+  `${environment.apiUrl}/RapportPatrimoine`;
+
+  private readonly apiUrlResultatFiscal =
+  `${environment.apiUrl}/RapportResultatFiscal`;
+
   // ==========================================================
   // 1. DASHBOARD KPI
   // ==========================================================
@@ -626,6 +638,26 @@ export class RapportsService {
       `${this.apiUrl}/dashboard-kpi`
     );
   }
+
+
+
+telechargerRapportMaintenancePdf(
+  dateDebut: string,
+  dateFin: string
+): Observable<Blob> {
+
+  const params = new HttpParams()
+    .set('dateDebut', dateDebut)
+    .set('dateFin', dateFin);
+
+  return this.http.get(
+    `${this.apiUrlMaintenance}/pdf`,
+    {
+      params,
+      responseType: 'blob'
+    }
+  );
+}
 
 
   // ==========================================================
@@ -917,6 +949,95 @@ getRapportOccupationVacance(
     return this.http.post(
       `${this.apiUrl}/export-pdf`,
       payload,
+      {
+        responseType: 'blob'
+      }
+    );
+  }
+
+getRapportMaintenance(
+  dateDebut: string,
+  dateFin: string
+): Observable<RapportMaintenanceDto> {
+
+  const params = new HttpParams()
+    .set('dateDebut', dateDebut)
+    .set('dateFin', dateFin);
+
+  return this.http.get<RapportMaintenanceDto>(
+    `${this.apiUrlMaintenance}/donnees`,
+    { params }
+  );
+}
+
+
+  // ==========================================================
+  // RAPPORT DU PATRIMOINE IMMOBILIER - DONNÉES JSON
+  // ==========================================================
+
+  getRapportPatrimoine():
+    Observable<RapportPatrimoineDto> {
+
+    return this.http.get<RapportPatrimoineDto>(
+      `${this.apiUrlPatrimoine}/donnees`
+    );
+  }
+
+  // ==========================================================
+  // RAPPORT DU RÉSULTAT IMMOBILIER APRÈS FISCALITÉ - JSON
+  // ==========================================================
+
+getRapportResultatFiscal(
+  societeId: string,
+  dateDebut: string,
+  dateFin: string
+): Observable<RapportResultatFiscalDto> {
+
+  const params = new HttpParams()
+    .set('societeId', societeId)
+    .set('dateDebut', dateDebut)
+    .set('dateFin', dateFin);
+
+  return this.http.get<RapportResultatFiscalDto>(
+    `${this.apiUrlResultatFiscal}/donnees`,
+    { params }
+  );
+}
+
+  // ==========================================================
+  // RAPPORT DU RÉSULTAT IMMOBILIER APRÈS FISCALITÉ - PDF
+  // ==========================================================
+
+telechargerRapportResultatFiscalPdf(
+  societeId: string,
+  dateDebut: string,
+  dateFin: string
+): Observable<Blob> {
+
+  const params = new HttpParams()
+    .set('societeId', societeId)
+    .set('dateDebut', dateDebut)
+    .set('dateFin', dateFin);
+
+  return this.http.get(
+    `${this.apiUrlResultatFiscal}/pdf`,
+    {
+      params,
+      responseType: 'blob'
+    }
+  );
+}
+
+
+  // ==========================================================
+  // RAPPORT DU PATRIMOINE IMMOBILIER - PDF
+  // ==========================================================
+
+  telechargerRapportPatrimoinePdf():
+    Observable<Blob> {
+
+    return this.http.get(
+      `${this.apiUrlPatrimoine}/pdf`,
       {
         responseType: 'blob'
       }

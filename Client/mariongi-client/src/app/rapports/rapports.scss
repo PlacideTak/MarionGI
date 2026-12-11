@@ -1408,3 +1408,20 @@ select.unified-input-select {
     grid-column: auto;
   }
 }
+
+.rapport-graphique {
+  position: relative;
+  height: 350px;
+  width: 100%;
+}
+
+.resultat-fiscal-graphique {
+  margin: 20px 0;
+}
+
+.resultat-fiscal-graphique .rentabilite-graphique-container {
+  position: relative;
+  height: 350px;
+  width: 100%;
+  padding: 15px;
+}

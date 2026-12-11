@@ -1,4 +1,3 @@
-
 import {
   ChangeDetectorRef,
   Component,
@@ -35,11 +34,12 @@ import {
   OccupationBienDto,
   UniteVacanteDto,
   RapportRentabiliteDto,
-  RapportEncaissementRecouvrementDto
+  RapportEncaissementRecouvrementDto,
 } from '../services/rapports.service';
 
 import { UtilisateursService } from '../services/utilisateurs.service';
 import { BiensService } from '../services/biens.service';
+import { AuthService } from '../login/auth.service';
 
 // ============================================================
 // MODELS
@@ -51,6 +51,16 @@ import {
   BienDto,
   TypeUniteLocative
 } from '../models/gestimmo.models';
+
+import {
+  RapportMaintenanceDto
+} from '../models/rapport-maintenance.model';
+
+import {
+  RapportPatrimoineDto
+} from '../models/rapport-patrimoine.model';
+
+import { RapportResultatFiscalDto } from '../models/rapport-resultat-fiscal.model';
 
 // ============================================================
 // DTO LOCAL DU RAPPORT DES CONTRATS
@@ -120,6 +130,7 @@ export class Rapports implements OnInit {
   private readonly messageService = inject(MessageService);
   private readonly utilisateurService = inject(UtilisateursService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly authService = inject(AuthService);
 
   // ==========================================================
   // ÉTAT GÉNÉRAL
@@ -157,6 +168,7 @@ export class Rapports implements OnInit {
   paramDateDebut?: string;
   paramDateFin?: string;
   paramDateRapport?: string;
+
 
   // ==========================================================
   // GRAPHIQUES — OCCUPATION ET VACANCE
@@ -208,8 +220,75 @@ export class Rapports implements OnInit {
   private recouvrementDateFin: string | null = null;
 
   // ==========================================================
+// RAPPORT DE MAINTENANCE
+// ==========================================================
+
+  rapportMaintenance: RapportMaintenanceDto | null = null;
+
+  // Graphique : répartition par catégorie
+  maintenanceCategoriesData: any;
+  maintenanceCategoriesOptions: any;
+
+  // Graphique : répartition par priorité
+  maintenancePrioritesData: any;
+  maintenancePrioritesOptions: any;
+
+  // Graphique : répartition par statut
+  maintenanceStatutsData: any;
+  maintenanceStatutsOptions: any;
+
+  // Graphique : évolution mensuelle
+  maintenanceEvolutionData: any;
+  maintenanceEvolutionOptions: any;
+
+  // Graphique : incidents par bien
+  maintenanceBiensData: any;
+  maintenanceBiensOptions: any;
+
+  // Dates réellement utilisées
+  private maintenanceDateDebut: string | null = null;
+  private maintenanceDateFin: string | null = null;
+
+  // ==========================================================
+// RAPPORT DU PATRIMOINE IMMOBILIER
+// ==========================================================
+
+  rapportPatrimoine: RapportPatrimoineDto | null = null;
+  // ==========================================================
   // FILTRES DU RAPPORT DES CONTRATS
   // ==========================================================
+
+
+  // ============================================================
+  // GRAPHIQUES DU RAPPORT PATRIMOINE
+  // ============================================================
+
+  patrimoineStatutsData: any = {};
+  patrimoineStatutsOptions: any = {};
+
+  patrimoineOccupationData: any = {};
+  patrimoineOccupationOptions: any = {};
+
+  patrimoineLoyersData: any = {};
+  patrimoineLoyersOptions: any = {};
+
+  patrimoineChargesData: any = {};
+  patrimoineChargesOptions: any = {};
+
+  rapportResultatFiscal: RapportResultatFiscalDto | null = null;
+  private resultatFiscalDateDebut: string | null = null;
+  private resultatFiscalDateFin: string | null = null;
+  // ==========================================================
+  // GRAPHIQUES — RÉSULTAT FISCAL
+  // ==========================================================
+
+  // Comparaison de la fiscalité entre les deux scénarios.
+  resultatFiscalComparaisonData: any = null;
+  resultatFiscalComparaisonOptions: any = null;
+
+  // Composition des impôts pour chaque scénario.
+  resultatFiscalCompositionData: any = null;
+  resultatFiscalCompositionOptions: any = null;
 
   readonly optionsStatutContrat = [
     { label: 'Tous les statuts', value: 'Tous' },
@@ -551,6 +630,176 @@ export class Rapports implements OnInit {
     };
   }
 
+
+  // ==========================================================
+// GRAPHIQUES — RÉSULTAT FISCAL
+// ==========================================================
+
+initialiserGraphiquesResultatFiscal(
+  rapport: RapportResultatFiscalDto
+): void {
+
+  if (!rapport?.scenarioForfait30 || !rapport?.scenarioFraisReels) {
+    return;
+  }
+
+  const forfait = rapport.scenarioForfait30;
+  const fraisReels = rapport.scenarioFraisReels;
+
+  const formaterMontant = (montant: number): string =>
+    new Intl.NumberFormat('fr-FR', {
+      maximumFractionDigits: 0
+    }).format(montant ?? 0) + ' FCFA';
+
+  // ========================================================
+  // 1. COMPARAISON DE LA FISCALITÉ
+  // ========================================================
+
+  this.resultatFiscalComparaisonData = {
+    labels: [
+      'Forfait 30 %',
+      'Frais réels'
+    ],
+    datasets: [
+      {
+        label: 'Total des impôts',
+        data: [
+          forfait.totalFiscalite,
+          fraisReels.totalFiscalite
+        ],
+        backgroundColor: [
+          '#2563EB',
+          '#16A34A'
+        ],
+        borderRadius: 6
+      },
+      {
+        label: 'Résultat après fiscalité',
+        data: [
+          forfait.resultatApresFiscalite,
+          fraisReels.resultatApresFiscalite
+        ],
+        backgroundColor: [
+          '#93C5FD',
+          '#86EFAC'
+        ],
+        borderRadius: 6
+      }
+    ]
+  };
+
+  this.resultatFiscalComparaisonOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'bottom'
+      },
+      tooltip: {
+        callbacks: {
+          label: (context: any) =>
+            `${context.dataset.label} : ${
+              formaterMontant(context.parsed.y ?? 0)
+            }`
+        }
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: {
+          callback: (value: number) =>
+            new Intl.NumberFormat('fr-FR', {
+              notation: 'compact'
+            }).format(value)
+        }
+      }
+    }
+  };
+
+  // ========================================================
+  // 2. COMPOSITION DE LA FISCALITÉ
+  // ========================================================
+
+  this.resultatFiscalCompositionData = {
+    labels: [
+      'Forfait 30 %',
+      'Frais réels'
+    ],
+    datasets: [
+      {
+        label: 'Impôt principal sur les revenus fonciers',
+        data: [
+          forfait.montantImpotPrincipal,
+          fraisReels.montantImpotPrincipal
+        ],
+        backgroundColor: '#2563EB',
+        borderRadius: 4
+      },
+      {
+        label: 'Centimes additionnels communaux (CAC)',
+        data: [
+          forfait.montantCac,
+          fraisReels.montantCac
+        ],
+        backgroundColor: '#F59E0B',
+        borderRadius: 4
+      },
+      {
+        label: 'Impôt sur la propriété foncière',
+        data: [
+          forfait.montantImpotProprieteFonciere,
+          fraisReels.montantImpotProprieteFonciere
+        ],
+        backgroundColor: '#16A34A',
+        borderRadius: 4
+      },
+      {
+        label: 'Autres impôts',
+        data: [
+          forfait.montantAutresImpots,
+          fraisReels.montantAutresImpots
+        ],
+        backgroundColor: '#9333EA',
+        borderRadius: 4
+      }
+    ]
+  };
+
+  this.resultatFiscalCompositionOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'bottom'
+      },
+      tooltip: {
+        callbacks: {
+          label: (context: any) =>
+            `${context.dataset.label} : ${
+              formaterMontant(context.parsed.y ?? 0)
+            }`
+        }
+      }
+    },
+    scales: {
+      x: {
+        stacked: true
+      },
+      y: {
+        stacked: true,
+        beginAtZero: true,
+        ticks: {
+          callback: (value: number) =>
+            new Intl.NumberFormat('fr-FR', {
+              notation: 'compact'
+            }).format(value)
+        }
+      }
+    }
+  };
+}
+
   // ==========================================================
   // GRAPHIQUES OCCUPATION ET VACANCE
   // ==========================================================
@@ -787,6 +1036,365 @@ export class Rapports implements OnInit {
     };
   }
 
+  initialiserGraphiquesMaintenance(
+  rapport: RapportMaintenanceDto
+): void {
+
+  if (!rapport?.synthese) {
+    return;
+  }
+
+  const categories = rapport.repartitionCategories ?? [];
+  const priorites = rapport.repartitionPriorites ?? [];
+  const statuts = rapport.repartitionStatuts ?? [];
+  const evolution = rapport.evolutionMensuelle ?? [];
+  const biens = rapport.incidentsParBien ?? [];
+
+  // 1. Répartition par catégorie
+
+  this.maintenanceCategoriesData = {
+    labels: categories.map(x => x.categorie),
+    datasets: [{
+      data: categories.map(x => x.nombreIncidents),
+      hoverOffset: 8
+    }]
+  };
+
+  this.maintenanceCategoriesOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom' },
+      title: {
+        display: true,
+        text: 'Incidents par catégorie'
+      }
+    }
+  };
+
+  // 2. Répartition par priorité
+
+  this.maintenancePrioritesData = {
+    labels: priorites.map(x => x.priorite),
+    datasets: [{
+      label: 'Nombre d’incidents',
+      data: priorites.map(x => x.nombreIncidents),
+      borderRadius: 5
+    }]
+  };
+
+  this.maintenancePrioritesOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      title: {
+        display: true,
+        text: 'Incidents par priorité'
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: { precision: 0 }
+      }
+    }
+  };
+
+  // 3. Répartition par statut
+
+  this.maintenanceStatutsData = {
+    labels: statuts.map(x => x.statut),
+    datasets: [{
+      data: statuts.map(x => x.nombreIncidents),
+      hoverOffset: 8
+    }]
+  };
+
+  this.maintenanceStatutsOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom' },
+      title: {
+        display: true,
+        text: 'État des incidents'
+      }
+    }
+  };
+
+  // 4. Évolution mensuelle
+
+  this.maintenanceEvolutionData = {
+    labels: evolution.map(x => x.libelleMois),
+    datasets: [
+      {
+        label: 'Incidents déclarés',
+        data: evolution.map(x => x.nombreIncidents),
+        borderColor: '#3b82f6',
+        backgroundColor: '#3b82f6',
+        tension: 0.3
+      },
+      {
+        label: 'Incidents résolus ou clôturés',
+        data: evolution.map(x => x.nombreResolus),
+        borderColor: '#16a34a',
+        backgroundColor: '#16a34a',
+        tension: 0.3
+      }
+    ]
+  };
+
+  this.maintenanceEvolutionOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom' },
+      title: {
+        display: true,
+        text: 'Évolution mensuelle des incidents'
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: { precision: 0 }
+      }
+    }
+  };
+
+  // 5. Incidents par bien immobilier
+
+  this.maintenanceBiensData = {
+    labels: biens.map(x => x.nomBien),
+    datasets: [
+      {
+        label: 'Incidents',
+        data: biens.map(x => x.nombreIncidents),
+        backgroundColor: '#3b82f6',
+        borderRadius: 5
+      },
+      {
+        label: 'Résolus ou clôturés',
+        data: biens.map(x => x.nombreResolus),
+        backgroundColor: '#16a34a',
+        borderRadius: 5
+      },
+      {
+        label: 'En cours',
+        data: biens.map(x => x.nombreEnCours),
+        backgroundColor: '#f59e0b',
+        borderRadius: 5
+      }
+    ]
+  };
+
+  this.maintenanceBiensOptions = {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom' },
+      title: {
+        display: true,
+        text: 'Incidents par bien immobilier'
+      }
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        ticks: { precision: 0 }
+      }
+    }
+  };
+  }
+
+
+initialiserGraphiquesPatrimoine(
+  rapport: RapportPatrimoineDto
+): void {
+
+  if (!rapport?.synthese) {
+    return;
+  }
+
+  const synthese = rapport.synthese;
+  const biens = rapport.biens ?? [];
+
+  // ============================================================
+  // 1. RÉPARTITION DES UNITÉS PAR STATUT
+  // ============================================================
+
+  this.patrimoineStatutsData = {
+    labels: [
+      'Louées',
+      'Disponibles',
+      'Réservées',
+      'En travaux'
+    ],
+    datasets: [
+      {
+        data: [
+          synthese.nombreLouees,
+          synthese.nombreDisponibles,
+          synthese.nombreReservees,
+          synthese.nombreEnTravaux
+        ],
+        backgroundColor: [
+          '#16A34A',
+          '#2563EB',
+          '#F59E0B',
+          '#DC2626'
+        ],
+        hoverBackgroundColor: [
+          '#15803D',
+          '#1D4ED8',
+          '#D97706',
+          '#B91C1C'
+        ]
+      }
+    ]
+  };
+
+  this.patrimoineStatutsOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'bottom'
+      }
+    }
+  };
+
+  // ============================================================
+  // 2. TAUX D'OCCUPATION PAR BIEN
+  // ============================================================
+
+  this.patrimoineOccupationData = {
+    labels: biens.map(bien =>
+      bien.nom || bien.reference
+    ),
+    datasets: [
+      {
+        label: 'Taux d’occupation (%)',
+        data: biens.map(bien =>
+          bien.tauxOccupation
+        ),
+        backgroundColor: '#2563EB',
+        borderRadius: 6
+      }
+    ]
+  };
+
+  this.patrimoineOccupationOptions = {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: false
+      }
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        max: 100,
+        ticks: {
+          callback: (value: string | number) => `${value} %`
+        }
+      }
+    }
+  };
+
+  // ============================================================
+  // 3. COMPARAISON DES LOYERS MENSUELS
+  // ============================================================
+
+  this.patrimoineLoyersData = {
+    labels: [
+      'Loyers mensuels actuels',
+      'Loyers mensuels potentiels'
+    ],
+    datasets: [
+      {
+        label: 'Montant (FCFA)',
+        data: [
+          synthese.totalLoyersMensuels,
+          synthese.totalLoyersPotentiels
+        ],
+        backgroundColor: [
+          '#16A34A',
+          '#2563EB'
+        ],
+        borderRadius: 6
+      }
+    ]
+  };
+
+  this.patrimoineLoyersOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: false
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: {
+          callback: (value: string | number) =>
+            Number(value).toLocaleString('fr-FR')
+        }
+      }
+    }
+  };
+
+  // ============================================================
+  // 4. COMPARAISON DES CHARGES MENSUELLES
+  // ============================================================
+
+  this.patrimoineChargesData = {
+    labels: [
+      'Charges mensuelles actuelles',
+      'Charges mensuelles potentielles'
+    ],
+    datasets: [
+      {
+        label: 'Montant (FCFA)',
+        data: [
+          synthese.totalChargesMensuelles,
+          synthese.totalChargesPotentielles
+        ],
+        backgroundColor: [
+          '#F59E0B',
+          '#7C3AED'
+        ],
+        borderRadius: 6
+      }
+    ]
+  };
+
+  this.patrimoineChargesOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: false
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: {
+          callback: (value: string | number) =>
+            Number(value).toLocaleString('fr-FR')
+        }
+      }
+    }
+  };
+}
+
   // ==========================================================
   // CHARGEMENT DES BIENS
   // ==========================================================
@@ -819,6 +1427,67 @@ export class Rapports implements OnInit {
       }
     });
   }
+
+  chargerRapportResultatFiscal(
+  societeId: string,
+  dateDebut: string,
+  dateFin: string
+): void {
+
+  this.resultatFiscalDateDebut = dateDebut;
+  this.resultatFiscalDateFin = dateFin;
+  this.isLoading.set(true);
+  this.rapportResultatFiscal = null;
+  this.donneesRapport = [];
+  this.donneesBrutesGlobales = null;
+
+  this.rapportsService
+    .getRapportResultatFiscal(societeId, dateDebut, dateFin)
+    .subscribe({
+
+      next: (rapport: RapportResultatFiscalDto) => {
+
+      this.rapportResultatFiscal = rapport;
+      this.donneesBrutesGlobales = rapport;
+
+      // Initialisation des graphiques fiscaux.
+      this.initialiserGraphiquesResultatFiscal(rapport);
+
+        this.rapportActifTitre =
+          'Rapport du résultat immobilier après fiscalité';
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Rapport généré',
+          detail: 'Le rapport fiscal a été chargé avec succès.'
+        });
+
+        this.cdr.detectChanges();
+      },
+
+      error: (err: unknown) => {
+
+        console.error(
+          'Erreur lors du chargement du rapport fiscal :',
+          err
+        );
+
+        this.rapportResultatFiscal = null;
+        this.donneesBrutesGlobales = null;
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de charger le rapport fiscal.'
+        });
+
+        this.cdr.detectChanges();
+      }
+    });
+}
 
   // ==========================================================
   // LIBELLÉ DU TYPE D'UNITÉ
@@ -1124,6 +1793,27 @@ export class Rapports implements OnInit {
     this.recouvrementEvolutionData = null;
     this.recouvrementBiensData = null;
 
+    this.rapportMaintenance = null;
+
+    this.maintenanceCategoriesData = null;
+    this.maintenancePrioritesData = null;
+    this.maintenanceStatutsData = null;
+    this.maintenanceEvolutionData = null;
+    this.maintenanceBiensData = null;
+
+    this.maintenanceDateDebut = null;
+    this.maintenanceDateFin = null;
+    this.rapportPatrimoine = null;
+
+
+    this.rapportResultatFiscal = null;
+
+    this.resultatFiscalComparaisonData = null;
+    this.resultatFiscalComparaisonOptions = null;
+
+    this.resultatFiscalCompositionData = null;
+    this.resultatFiscalCompositionOptions = null;
+
     this.isLoading.set(false);
 
     switch (type) {
@@ -1200,6 +1890,31 @@ export class Rapports implements OnInit {
         this.displayModalParametres = true;
         break;
 
+        case 'maintenance':
+          this.titreModalParametres =
+            'Période du rapport de maintenance';
+
+          this.rapportCibleParametres = 'maintenance';
+          this.paramDateDebut = undefined;
+          this.paramDateFin = undefined;
+          this.displayModalParametres = true;
+          break;
+
+          case 'patrimoine':
+            this.chargerRapportPatrimoine();
+          break;
+
+        case 'resultat-fiscal':
+
+          this.titreModalParametres =
+            'Paramètres du rapport du résultat immobilier après fiscalité';
+
+          this.rapportCibleParametres = 'resultat-fiscal';
+
+          this.displayModalParametres = true;
+
+          break;
+
       default:
         console.warn('Type de rapport inconnu :', type);
         break;
@@ -1255,6 +1970,72 @@ export class Rapports implements OnInit {
   // ==========================================================
 
   validerParametresModal(): void {
+
+  // ========================================================
+  // RAPPORT DU RÉSULTAT IMMOBILIER APRÈS FISCALITÉ
+  // ========================================================
+if (this.rapportCibleParametres === 'resultat-fiscal') {
+
+  const societeId = this.authService.currentSocieteId;
+
+  if (!societeId) {
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Société introuvable',
+      detail: 'Impossible de récupérer la société de l’utilisateur connecté.'
+    });
+
+    return;
+  }
+
+if (!this.paramDateDebut || !this.paramDateFin) {
+  this.messageService.add({
+    severity: 'warn',
+    summary: 'Paramètres manquants',
+    detail: 'Veuillez sélectionner une date de début et une date de fin.'
+  });
+  return;
+}
+
+if (this.paramDateDebut > this.paramDateFin) {
+  this.messageService.add({
+    severity: 'warn',
+    summary: 'Période invalide',
+    detail: 'La date de début doit être antérieure ou égale à la date de fin.'
+  });
+  return;
+}
+
+  const dateDebut = new Date(this.paramDateDebut);
+  const dateFin = new Date(this.paramDateFin);
+
+  if (
+    isNaN(dateDebut.getTime()) ||
+    isNaN(dateFin.getTime()) ||
+    dateDebut > dateFin
+  ) {
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Période invalide',
+      detail: 'La date de début doit être antérieure ou égale à la date de fin.'
+    });
+
+    return;
+  }
+
+  this.displayModalParametres = false;
+
+
+
+this.chargerRapportResultatFiscal(
+  societeId,
+  this.paramDateDebut,
+  this.paramDateFin
+);
+
+  return;
+}
+  
 
     // 1. ENCAISSEMENTS
 
@@ -1605,6 +2386,89 @@ export class Rapports implements OnInit {
 
   return;
 }
+
+
+// ==========================================================
+// 8. RAPPORT DE MAINTENANCE
+// ==========================================================
+
+if (this.rapportCibleParametres === 'maintenance') {
+
+  if (!this.datesValides()) {
+    return;
+  }
+
+  const dateDebut = this.paramDateDebut!;
+  const dateFin = this.paramDateFin!;
+
+  this.displayModalParametres = false;
+  this.isLoading.set(true);
+
+  this.rapportMaintenance = null;
+
+  this.donneesRapport = [];
+  this.donneesBrutesGlobales = null;
+
+  this.maintenanceDateDebut = dateDebut;
+  this.maintenanceDateFin = dateFin;
+
+  this.rapportsService
+    .getRapportMaintenance(dateDebut, dateFin)
+    .subscribe({
+
+      next: rapport => {
+
+        this.rapportMaintenance = rapport;
+
+        this.donneesBrutesGlobales = rapport;
+        this.donneesRapport = rapport?.incidentsParBien ?? [];
+
+        this.initialiserGraphiquesMaintenance(rapport);
+
+        this.rapportActifTitre =
+          'Rapport de maintenance et de gestion des incidents';
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Rapport généré',
+          detail:
+            'Le rapport de maintenance a été chargé avec succès.'
+        });
+
+        this.cdr.detectChanges();
+      },
+
+      error: (err: unknown) => {
+
+        console.error(
+          'Erreur rapport maintenance :',
+          err
+        );
+
+        this.rapportMaintenance = null;
+
+        this.donneesRapport = [];
+        this.donneesBrutesGlobales = null;
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail:
+            'Impossible de charger le rapport de maintenance.'
+        });
+
+        this.cdr.detectChanges();
+      }
+    });
+
+  return;
+}
+
+
   }
 
   // ==========================================================
@@ -1649,6 +2513,18 @@ export class Rapports implements OnInit {
     });
   }
 
+private formaterDatePourApi(date: Date | null): string | undefined {
+  if (!date) {
+    return undefined;
+  }
+
+  const annee = date.getFullYear();
+  const mois = String(date.getMonth() + 1).padStart(2, '0');
+  const jour = String(date.getDate()).padStart(2, '0');
+
+  return `${annee}-${mois}-${jour}`;
+}
+  
   // ==========================================================
   // RAPPORT DES IMPAYÉS
   // ==========================================================
@@ -1878,6 +2754,75 @@ export class Rapports implements OnInit {
       });
   }
 
+
+  // ==========================================================
+// RAPPORT DU PATRIMOINE IMMOBILIER
+// ==========================================================
+
+chargerRapportPatrimoine(): void {
+
+  this.isLoading.set(true);
+
+  this.rapportPatrimoine = null;
+  this.donneesRapport = [];
+  this.donneesBrutesGlobales = null;
+
+  this.rapportsService
+    .getRapportPatrimoine()
+    .subscribe({
+
+      next: (rapport: RapportPatrimoineDto) => {
+
+        this.rapportPatrimoine = rapport;
+
+        this.donneesBrutesGlobales = rapport;
+        this.donneesRapport = rapport?.biens ?? [];
+
+        // Initialisation des graphiques du patrimoine
+        this.initialiserGraphiquesPatrimoine(rapport);
+
+        this.rapportActifTitre =
+          'Rapport du patrimoine immobilier et de l’occupation locative';
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Rapport généré',
+          detail:
+            'Le rapport du patrimoine immobilier a été chargé avec succès.'
+        });
+
+        this.cdr.detectChanges();
+      },
+
+      error: (err: unknown) => {
+
+        console.error(
+          'Erreur rapport patrimoine :',
+          err
+        );
+
+        this.rapportPatrimoine = null;
+        this.donneesRapport = [];
+        this.donneesBrutesGlobales = null;
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail:
+            'Impossible de charger le rapport du patrimoine immobilier.'
+        });
+
+        this.cdr.detectChanges();
+      }
+    });
+}
+
+
+
   // ==========================================================
   // LIBELLÉS DES FILTRES DU RAPPORT DES CONTRATS
   // ==========================================================
@@ -1924,305 +2869,79 @@ export class Rapports implements OnInit {
   // EXPORT PDF
   // ==========================================================
 
-  telechargerPdf(): void {
 
-    if (!this.typeRapportActif) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Attention',
-        detail: 'Veuillez d’abord générer un rapport.'
-      });
+telechargerPdf(): void {
 
-      return;
-    }
-
-    const contratsSelectionnes = this.contratsFiltres;
-
-    const payload =
-      this.typeRapportActif === 'contrats'
-        ? {
-            criteres: {
-              statut: this.getLibelleStatutContratPdf(),
-              echeance: this.getLibelleEcheanceContratPdf()
-            },
-            contrats: contratsSelectionnes
-          }
-        : (
-            this.donneesBrutesGlobales ??
-            this.donneesRapport
-          );
-
-    if (payload === null || payload === undefined) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Attention',
-        detail: 'Aucune donnée à exporter.'
-      });
-
-      return;
-    }
-
-    this.isLoading.set(true);
-
-    // --------------------------------------------------------
-    // PDF SPÉCIFIQUE : RENTABILITÉ
-    // --------------------------------------------------------
-
-    if (this.typeRapportActif === 'rentabilite') {
-
-      if (!this.paramDateDebut || !this.paramDateFin) {
-        this.isLoading.set(false);
-
-        this.messageService.add({
-          severity: 'warn',
-          summary: 'Période manquante',
-          detail: 'Les dates du rapport de rentabilité sont introuvables.'
-        });
-
-        return;
-      }
-
-      this.rapportsService
-        .telechargerRapportRentabilitePdf(
-          this.paramDateDebut,
-          this.paramDateFin
-        )
-        .subscribe({
-
-          next: (blob: Blob) => {
-            this.telechargerBlob(
-              blob,
-              `Rapport_Rentabilite_${this.getDateFichier()}.pdf`
-            );
-
-            this.isLoading.set(false);
-
-            this.messageService.add({
-              severity: 'success',
-              summary: 'Export terminé',
-              detail: 'Le rapport de rentabilité PDF a été généré avec succès.'
-            });
-          },
-
-          error: (err: unknown) => {
-            console.error('Erreur téléchargement PDF rentabilité :', err);
-            this.isLoading.set(false);
-
-            this.messageService.add({
-              severity: 'error',
-              summary: 'Erreur',
-              detail: 'Impossible de générer le PDF de rentabilité.'
-            });
-          }
-        });
-
-      return;
-    }
-
-    // --------------------------------------------------------
-    // PDF SPÉCIFIQUE : ÉTAT LOCATIF
-    // --------------------------------------------------------
-
-    if (this.typeRapportActif === 'etat-locatif') {
-
-      if (
-        !this.paramDateRapport ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(this.paramDateRapport)
-      ) {
-        this.isLoading.set(false);
-
-        this.messageService.add({
-          severity: 'warn',
-          summary: 'Date manquante',
-          detail: 'La date du rapport d’état locatif est introuvable.'
-        });
-
-        return;
-      }
-
-      this.rapportsService
-        .telechargerRapportEtatLocatifPdf(this.paramDateRapport)
-        .subscribe({
-
-          next: (blob: Blob) => {
-            this.telechargerBlob(
-              blob,
-              `Etat_Locatif_${this.paramDateRapport}.pdf`
-            );
-
-            this.isLoading.set(false);
-
-            this.messageService.add({
-              severity: 'success',
-              summary: 'Export terminé',
-              detail: 'Le rapport d’état locatif PDF a été généré avec succès.'
-            });
-          },
-
-          error: (err: unknown) => {
-            console.error(
-              'Erreur téléchargement PDF état locatif :',
-              err
-            );
-
-            this.isLoading.set(false);
-
-            this.messageService.add({
-              severity: 'error',
-              summary: 'Erreur',
-              detail: 'Impossible de générer le PDF de l’état locatif.'
-            });
-          }
-        });
-
-      return;
-    }
-
-    // --------------------------------------------------------
-    // PDF SPÉCIFIQUE : ENCAISSEMENT ET RECOUVREMENT
-    // --------------------------------------------------------
-
-    if (this.typeRapportActif === 'encaissement-recouvrement') {
-
-      const dateDebut = this.recouvrementDateDebut;
-      const dateFin = this.recouvrementDateFin;
-
-      if (
-        !this.rapportRecouvrement ||
-        !dateDebut ||
-        !dateFin ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(dateDebut) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(dateFin) ||
-        dateDebut > dateFin
-      ) {
-        this.isLoading.set(false);
-
-        this.messageService.add({
-          severity: 'warn',
-          summary: 'Période invalide',
-          detail:
-            'Le rapport doit être chargé avec une période valide avant son export.'
-        });
-
-        return;
-      }
-
-      this.rapportsService
-        .telechargerRapportEncaissementRecouvrementPdf(
-          dateDebut,
-          dateFin
-        )
-        .subscribe({
-
-         
-next: (blob: Blob) => {
-
-  console.log('Réponse PDF reçue :', {
-    size: blob.size,
-    type: blob.type
-  });
-
-  if (
-    !blob ||
-    blob.size === 0 ||
-    blob.type !== 'application/pdf'
-  ) {
-    this.isLoading.set(false);
-
+  if (!this.typeRapportActif) {
     this.messageService.add({
-      severity: 'error',
-      summary: 'Réponse PDF invalide',
-      detail:
-        'Le serveur n’a pas retourné un document PDF valide.'
+      severity: 'warn',
+      summary: 'Attention',
+      detail: 'Veuillez d’abord générer un rapport.'
     });
 
     return;
   }
 
-  this.telechargerBlob(
-    blob,
-    `Rapport_Encaissement_Recouvrement_${dateDebut}_${dateFin}.pdf`
-  );
+const contratsSelectionnes = this.contratsFiltres;
 
-  this.isLoading.set(false);
-
-  this.messageService.add({
-    severity: 'success',
-    summary: 'Export terminé',
-    detail:
-      'Le rapport d’encaissement et de recouvrement PDF a été généré avec succès.'
-  });
-},
-
-
-         
-error: async (err: any) => {
-  console.error(
-    'Erreur HTTP export PDF recouvrement :',
-    err
-  );
-
-  let messageErreur = 'Erreur inconnue du serveur.';
-
-  if (err.error instanceof Blob) {
-    try {
-      const contenu = await err.error.text();
-
-      try {
-        const json = JSON.parse(contenu);
-        messageErreur =
-          json.message ??
-          json.Message ??
-          json.title ??
-          contenu;
-      } catch {
-        messageErreur = contenu || messageErreur;
+const payload =
+  this.typeRapportActif === 'contrats'
+    ? {
+        criteres: {
+          statut: this.getLibelleStatutContratPdf(),
+          echeance: this.getLibelleEcheanceContratPdf()
+        },
+        contrats: contratsSelectionnes
       }
-    } catch {
-      messageErreur = 'Impossible de lire la réponse du serveur.';
-    }
-  } else {
-    messageErreur =
-      err.error?.message ??
-      err.error?.Message ??
-      err.message ??
-      messageErreur;
+    : this.typeRapportActif === 'patrimoine'
+      ? this.rapportPatrimoine
+      : (
+          this.donneesBrutesGlobales ??
+          this.donneesRapport
+        );
+
+  if (payload === null || payload === undefined) {
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Attention',
+      detail: 'Aucune donnée à exporter.'
+    });
+
+    return;
   }
 
-  console.error('Détail de l’erreur PDF :', messageErreur);
+  this.isLoading.set(true);
 
-  this.isLoading.set(false);
+  // ========================================================
+  // 1. PDF SPÉCIFIQUE : RENTABILITÉ
+  // ========================================================
 
-  this.messageService.add({
-    severity: 'error',
-    summary: `Erreur HTTP ${err.status ?? ''}`,
-    detail: messageErreur
-  });
+  if (this.typeRapportActif === 'rentabilite') {
 
-  this.cdr.detectChanges();
-}
+    if (!this.paramDateDebut || !this.paramDateFin) {
+      this.isLoading.set(false);
 
-        });
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Période manquante',
+        detail: 'Les dates du rapport de rentabilité sont introuvables.'
+      });
 
       return;
     }
 
-    // --------------------------------------------------------
-    // EXPORT PDF DES AUTRES RAPPORTS
-    // --------------------------------------------------------
-
     this.rapportsService
-      .telechargerRapportPdf(
-        this.typeRapportActif,
-        this.rapportActifTitre,
-        payload
+      .telechargerRapportRentabilitePdf(
+        this.paramDateDebut,
+        this.paramDateFin
       )
       .subscribe({
 
         next: (blob: Blob) => {
+
           this.telechargerBlob(
             blob,
-            `Rapport_${this.typeRapportActif}_${this.getDateFichier()}.pdf`
+            `Rapport_Rentabilite_${this.getDateFichier()}.pdf`
           );
 
           this.isLoading.set(false);
@@ -2230,23 +2949,592 @@ error: async (err: any) => {
           this.messageService.add({
             severity: 'success',
             summary: 'Export terminé',
-            detail: 'Le rapport PDF a été généré avec succès.'
+            detail: 'Le rapport de rentabilité PDF a été généré avec succès.'
           });
         },
 
         error: (err: unknown) => {
-          console.error('Erreur téléchargement PDF :', err);
+
+          console.error(
+            'Erreur téléchargement PDF rentabilité :',
+            err
+          );
+
           this.isLoading.set(false);
 
           this.messageService.add({
             severity: 'error',
             summary: 'Erreur',
-            detail: 'Impossible de générer le fichier PDF.'
+            detail: 'Impossible de générer le PDF de rentabilité.'
           });
         }
       });
+
+    return;
   }
 
+  // ========================================================
+  // 2. PDF SPÉCIFIQUE : ÉTAT LOCATIF
+  // ========================================================
+
+  if (this.typeRapportActif === 'etat-locatif') {
+
+    if (
+      !this.paramDateRapport ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(this.paramDateRapport)
+    ) {
+      this.isLoading.set(false);
+
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Date manquante',
+        detail: 'La date du rapport d’état locatif est introuvable.'
+      });
+
+      return;
+    }
+
+    this.rapportsService
+      .telechargerRapportEtatLocatifPdf(
+        this.paramDateRapport
+      )
+      .subscribe({
+
+        next: (blob: Blob) => {
+
+          this.telechargerBlob(
+            blob,
+            `Etat_Locatif_${this.paramDateRapport}.pdf`
+          );
+
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Export terminé',
+            detail: 'Le rapport d’état locatif PDF a été généré avec succès.'
+          });
+        },
+
+        error: (err: unknown) => {
+
+          console.error(
+            'Erreur téléchargement PDF état locatif :',
+            err
+          );
+
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Impossible de générer le PDF de l’état locatif.'
+          });
+        }
+      });
+
+    return;
+  }
+
+  // ========================================================
+  // 3. PDF SPÉCIFIQUE : ENCAISSEMENT ET RECOUVREMENT
+  // ========================================================
+
+  if (this.typeRapportActif === 'encaissement-recouvrement') {
+
+    const dateDebut = this.recouvrementDateDebut;
+    const dateFin = this.recouvrementDateFin;
+
+    if (
+      !this.rapportRecouvrement ||
+      !dateDebut ||
+      !dateFin ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(dateDebut) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(dateFin) ||
+      dateDebut > dateFin
+    ) {
+      this.isLoading.set(false);
+
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Période invalide',
+        detail:
+          'Le rapport doit être chargé avec une période valide avant son export.'
+      });
+
+      return;
+    }
+
+    this.rapportsService
+      .telechargerRapportEncaissementRecouvrementPdf(
+        dateDebut,
+        dateFin
+      )
+      .subscribe({
+
+        next: (blob: Blob) => {
+
+          console.log('Réponse PDF recouvrement :', {
+            size: blob.size,
+            type: blob.type
+          });
+
+          if (
+            !blob ||
+            blob.size === 0 ||
+            blob.type !== 'application/pdf'
+          ) {
+            this.isLoading.set(false);
+
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Réponse PDF invalide',
+              detail:
+                'Le serveur n’a pas retourné un document PDF valide.'
+            });
+
+            return;
+          }
+
+          this.telechargerBlob(
+            blob,
+            `Rapport_Encaissement_Recouvrement_${dateDebut}_${dateFin}.pdf`
+          );
+
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Export terminé',
+            detail:
+              'Le rapport d’encaissement et de recouvrement PDF a été généré avec succès.'
+          });
+        },
+
+        error: async (err: any) => {
+
+          console.error(
+            'Erreur HTTP export PDF recouvrement :',
+            err
+          );
+
+          let messageErreur = 'Erreur inconnue du serveur.';
+
+          if (err.error instanceof Blob) {
+
+            try {
+              const contenu = await err.error.text();
+
+              try {
+                const json = JSON.parse(contenu);
+
+                messageErreur =
+                  json.message ??
+                  json.Message ??
+                  json.title ??
+                  contenu;
+
+              } catch {
+                messageErreur = contenu || messageErreur;
+              }
+
+            } catch {
+              messageErreur =
+                'Impossible de lire la réponse du serveur.';
+            }
+
+          } else {
+
+            messageErreur =
+              err.error?.message ??
+              err.error?.Message ??
+              err.message ??
+              messageErreur;
+          }
+
+          console.error(
+            'Détail de l’erreur PDF :',
+            messageErreur
+          );
+
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'error',
+            summary: `Erreur HTTP ${err.status ?? ''}`,
+            detail: messageErreur
+          });
+
+          this.cdr.detectChanges();
+        }
+      });
+
+    return;
+  }
+
+  // ========================================================
+  // 4. PDF SPÉCIFIQUE : MAINTENANCE ET INTERVENTIONS
+  // ========================================================
+
+  if (this.typeRapportActif === 'maintenance') {
+
+    const dateDebut = this.maintenanceDateDebut;
+    const dateFin = this.maintenanceDateFin;
+
+    if (
+      !this.rapportMaintenance ||
+      !dateDebut ||
+      !dateFin ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(dateDebut) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(dateFin) ||
+      dateDebut > dateFin
+    ) {
+      this.isLoading.set(false);
+
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Période invalide',
+        detail:
+          'Le rapport de maintenance doit être chargé avec une période valide avant son export.'
+      });
+
+      return;
+    }
+
+
+    
+    this.rapportsService
+      .telechargerRapportMaintenancePdf(
+        dateDebut,
+        dateFin
+      )
+      .subscribe({
+
+        next: (blob: Blob) => {
+
+          console.log('Réponse PDF maintenance :', {
+            size: blob.size,
+            type: blob.type
+          });
+
+          if (
+            !blob ||
+            blob.size === 0 ||
+            blob.type !== 'application/pdf'
+          ) {
+            this.isLoading.set(false);
+
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Réponse PDF invalide',
+              detail:
+                'Le serveur n’a pas retourné un document PDF valide.'
+            });
+
+            return;
+          }
+
+          this.telechargerBlob(
+            blob,
+            `Rapport_Maintenance_${dateDebut}_${dateFin}.pdf`
+          );
+
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Export terminé',
+            detail:
+              'Le rapport de maintenance PDF a été généré avec succès.'
+          });
+        },
+
+        error: async (err: any) => {
+
+          console.error(
+            'Erreur HTTP export PDF maintenance :',
+            err
+          );
+
+          let messageErreur = 'Erreur inconnue du serveur.';
+
+          if (err.error instanceof Blob) {
+
+            try {
+              const contenu = await err.error.text();
+
+              try {
+                const json = JSON.parse(contenu);
+
+                messageErreur =
+                  json.message ??
+                  json.Message ??
+                  json.title ??
+                  contenu;
+
+              } catch {
+                messageErreur = contenu || messageErreur;
+              }
+
+            } catch {
+              messageErreur =
+                'Impossible de lire la réponse du serveur.';
+            }
+
+          } else {
+
+            messageErreur =
+              err.error?.message ??
+              err.error?.Message ??
+              err.message ??
+              messageErreur;
+          }
+
+          console.error(
+            'Détail de l’erreur PDF maintenance :',
+            messageErreur
+          );
+
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'error',
+            summary: `Erreur HTTP ${err.status ?? ''}`,
+            detail: messageErreur
+          });
+
+          this.cdr.detectChanges();
+        }
+      });
+
+    return;
+  }
+
+
+  // ========================================================
+// PDF SPÉCIFIQUE : PATRIMOINE IMMOBILIER
+// ========================================================
+
+if (this.typeRapportActif === 'patrimoine') {
+
+  if (
+    !this.rapportPatrimoine ||
+    !this.rapportPatrimoine.biens
+  ) {
+    this.isLoading.set(false);
+
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Rapport indisponible',
+      detail:
+        'Veuillez d’abord charger le rapport du patrimoine immobilier.'
+    });
+
+    return;
+  }
+
+  this.rapportsService
+    .telechargerRapportPatrimoinePdf()
+    .subscribe({
+
+      next: (blob: Blob) => {
+
+        if (
+          !blob ||
+          blob.size === 0 ||
+          blob.type !== 'application/pdf'
+        ) {
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Réponse PDF invalide',
+            detail:
+              'Le serveur n’a pas retourné un document PDF valide.'
+          });
+
+          return;
+        }
+
+        this.telechargerBlob(
+          blob,
+          `Rapport_Patrimoine_${this.getDateFichier()}.pdf`
+        );
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Export terminé',
+          detail:
+            'Le rapport du patrimoine immobilier PDF a été généré avec succès.'
+        });
+      },
+
+      error: (err: unknown) => {
+
+        console.error(
+          'Erreur téléchargement PDF patrimoine :',
+          err
+        );
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail:
+            'Impossible de générer le PDF du patrimoine immobilier.'
+        });
+
+        this.cdr.detectChanges();
+      }
+    });
+
+  return;
+}
+
+// ========================================================
+// PDF SPÉCIFIQUE : RÉSULTAT IMMOBILIER APRÈS FISCALITÉ
+// ========================================================
+
+if (this.typeRapportActif === 'resultat-fiscal') {
+
+  const societeId = this.authService.currentSocieteId;
+  const dateDebut = this.resultatFiscalDateDebut;
+  const dateFin = this.resultatFiscalDateFin;
+
+  if (
+    !this.rapportResultatFiscal ||
+    !societeId ||
+    !dateDebut ||
+    !dateFin
+  ) {
+    this.isLoading.set(false);
+
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Rapport indisponible',
+      detail:
+        'Veuillez d’abord générer le rapport fiscal avec une période valide.'
+    });
+
+    return;
+  }
+
+  this.rapportsService
+    .telechargerRapportResultatFiscalPdf(
+      societeId,
+      dateDebut,
+      dateFin
+    )
+    .subscribe({
+
+      next: (blob: Blob) => {
+
+        if (
+          !blob ||
+          blob.size === 0 ||
+          blob.type !== 'application/pdf'
+        ) {
+          this.isLoading.set(false);
+
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Réponse PDF invalide',
+            detail:
+              'Le serveur n’a pas retourné un document PDF valide.'
+          });
+
+          return;
+        }
+
+        this.telechargerBlob(
+          blob,
+          `Rapport_Resultat_Fiscal_${dateDebut}_${dateFin}.pdf`
+        );
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Export terminé',
+          detail:
+            'Le rapport fiscal PDF a été généré avec succès.'
+        });
+      },
+
+      error: (err: unknown) => {
+
+        console.error(
+          'Erreur téléchargement PDF résultat fiscal :',
+          err
+        );
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail:
+            'Impossible de générer le PDF du résultat fiscal.'
+        });
+
+        this.cdr.detectChanges();
+      }
+    });
+
+  return;
+}
+
+  // ========================================================
+  // 5. EXPORT PDF GÉNÉRIQUE DES AUTRES RAPPORTS
+  // ========================================================
+
+  this.rapportsService
+    .telechargerRapportPdf(
+      this.typeRapportActif,
+      this.rapportActifTitre,
+      payload
+    )
+    .subscribe({
+
+      next: (blob: Blob) => {
+
+        this.telechargerBlob(
+          blob,
+          `Rapport_${this.typeRapportActif}_${this.getDateFichier()}.pdf`
+        );
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Export terminé',
+          detail: 'Le rapport PDF a été généré avec succès.'
+        });
+      },
+
+      error: (err: unknown) => {
+
+        console.error(
+          'Erreur téléchargement PDF :',
+          err
+        );
+
+        this.isLoading.set(false);
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de générer le fichier PDF.'
+        });
+      }
+    });
+}
+
+
+  
   // ==========================================================
   // TÉLÉCHARGEMENT DU BLOB
   // ==========================================================

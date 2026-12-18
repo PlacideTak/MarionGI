@@ -164,9 +164,6 @@ namespace MarionGI.Persistence.Migrations
                     b.Property<DateTime?>("DateFacture")
                         .HasColumnType("datetime");
 
-                    b.Property<DateTime?>("DatePaiement")
-                        .HasColumnType("datetime");
-
                     b.Property<DateTime?>("DateSuppression")
                         .HasColumnType("datetime");
 
@@ -993,6 +990,57 @@ namespace MarionGI.Persistence.Migrations
                     b.ToTable("Paiements");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.PaiementChargeBien", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChargeBienId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CheminJustificatif")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DatePaiement")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateSuppression")
+                        .HasColumnType("datetime");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ModePaiement")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("MontantPaye")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Observations")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("ReferencePaiement")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChargeBienId", "DatePaiement")
+                        .HasDatabaseName("IX_PaiementsChargesBiens_ChargeBienId_DatePaiement");
+
+                    b.ToTable("PaiementsChargesBiens", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PaiementsChargesBiens_MontantPaye", "[MontantPaye] > 0");
+                        });
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.ParametreFiscal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1307,9 +1355,99 @@ namespace MarionGI.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DeclarationFiscaleId");
+                    b.HasIndex("DeclarationFiscaleId", "ReferencePaiement")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ReglementsFiscaux_Declaration_Reference")
+                        .HasFilter("[ReferencePaiement] IS NOT NULL AND [EstSupprime] = 0");
 
                     b.ToTable("ReglementsFiscaux");
+                });
+
+            modelBuilder.Entity("MarionGI.Domain.Entities.RemboursementCaution", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CheminJustificatif")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ContratId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DateRemboursement")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateSuppression")
+                        .HasColumnType("datetime");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ModePaiement")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("MontantRembourse")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Observations")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReferencePaiement")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContratId");
+
+                    b.ToTable("RemboursementCaution");
+                });
+
+            modelBuilder.Entity("MarionGI.Domain.Entities.RetenueCaution", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CheminJustificatif")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ContratId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime>("DateRetenue")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateSuppression")
+                        .HasColumnType("datetime");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("MontantRetenu")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Motif")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Observations")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContratId");
+
+                    b.ToTable("RetenueCaution");
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.Societe", b =>
@@ -2176,6 +2314,17 @@ namespace MarionGI.Persistence.Migrations
                     b.Navigation("Contrat");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.PaiementChargeBien", b =>
+                {
+                    b.HasOne("MarionGI.Domain.Entities.ChargeBien", "ChargeBien")
+                        .WithMany("Paiements")
+                        .HasForeignKey("ChargeBienId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ChargeBien");
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.ParametreFiscal", b =>
                 {
                     b.HasOne("MarionGI.Domain.Entities.RegimeFiscal", "RegimeFiscal")
@@ -2217,6 +2366,28 @@ namespace MarionGI.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("DeclarationFiscale");
+                });
+
+            modelBuilder.Entity("MarionGI.Domain.Entities.RemboursementCaution", b =>
+                {
+                    b.HasOne("MarionGI.Domain.Entities.Contrat", "Contrat")
+                        .WithMany("RemboursementsCaution")
+                        .HasForeignKey("ContratId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Contrat");
+                });
+
+            modelBuilder.Entity("MarionGI.Domain.Entities.RetenueCaution", b =>
+                {
+                    b.HasOne("MarionGI.Domain.Entities.Contrat", "Contrat")
+                        .WithMany("RetenuesCaution")
+                        .HasForeignKey("ContratId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Contrat");
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.TentativePaiement", b =>
@@ -2348,9 +2519,18 @@ namespace MarionGI.Persistence.Migrations
                     b.Navigation("ValeursFiscales");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.ChargeBien", b =>
+                {
+                    b.Navigation("Paiements");
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.Contrat", b =>
                 {
                     b.Navigation("Paiements");
+
+                    b.Navigation("RemboursementsCaution");
+
+                    b.Navigation("RetenuesCaution");
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.DeclarationFiscale", b =>

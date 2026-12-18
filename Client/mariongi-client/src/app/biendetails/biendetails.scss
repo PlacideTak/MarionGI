@@ -867,3 +867,54 @@
     gap: 0.5rem;
   }
 }
+
+
+
+/* En-tête de la fiche immobilière : contraste et lisibilité */
+.fiche-header-modern {
+  background: #1b5e20;
+  color: #ffffff;
+}
+
+.fiche-header-modern .fiche-eyebrow {
+  color: #e8f5e9;
+  opacity: 1;
+}
+
+.fiche-header-modern .fiche-title h1 {
+  color: #ffffff;
+}
+
+.fiche-header-modern .fiche-subtitle {
+  color: #e8f5e9;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.fiche-header-modern .fiche-subtitle span {
+  color: #e8f5e9;
+}
+
+.fiche-header-modern .fiche-subtitle i {
+  color: #ffffff;
+}
+
+/* Bouton Modifier le bien */
+:host ::ng-deep .fiche-header-modern .header-edit-button {
+  color: #1b5e20 !important;
+  background: #ffffff !important;
+  border: 1px solid #ffffff !important;
+  font-weight: 600;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+:host ::ng-deep .fiche-header-modern .header-edit-button:hover {
+  color: #164a1a !important;
+  background: #e8f5e9 !important;
+  border-color: #e8f5e9 !important;
+}
+
+:host ::ng-deep .fiche-header-modern .header-edit-button:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}

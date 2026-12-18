@@ -69,4 +69,3 @@ public class Paiement : BaseEntity
     public ICollection<TentativePaiement> Tentatives { get; set; }
     = new List<TentativePaiement>();
 }
-

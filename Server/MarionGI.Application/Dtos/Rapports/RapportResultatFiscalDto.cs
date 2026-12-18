@@ -47,5 +47,6 @@ public class RapportResultatFiscalDto
 
     // Date de génération du rapport.
     public DateTime DateGeneration { get; set; }
+    public decimal ResultatApresFiscalite { get; set; }
 }
 

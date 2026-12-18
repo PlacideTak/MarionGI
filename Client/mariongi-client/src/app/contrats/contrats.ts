@@ -184,6 +184,12 @@ export class Contrats implements OnInit {
     }
   ];
 
+  frequencePaiementOptions = [
+  { label: 'Mensuel', value: 1 },
+  { label: 'Trimestriel', value: 3 },
+  { label: 'Annuel', value: 12 }
+];
+
   private obtenirLibelleTypeUnite(
   type: TypeUniteLocative | number
     ): string {

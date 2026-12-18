@@ -398,21 +398,36 @@ export interface ComparaisonChargesBienDto {
 
 export interface DetailChargeBienDto {
   id: string;
+
   bienImmobilierId: string;
   referenceBien: string;
   nomBien: string;
+
   uniteLocativeId: string | null;
   referenceUnite: string | null;
+
   dateDepense: string;
+
   typeCharge: number;
   categorie: string;
   description: string;
+
   nomFournisseur: string | null;
+
   montantTTC: number;
+
+  // Nouveau : montant réellement payé.
+  montantPaye: number;
+
+  // Nouveau : solde restant à payer.
+  montantImpaye: number;
+
+  // Date du dernier paiement.
   datePaiement: string | null;
+
+  // Dépense intégralement réglée.
   estPayee: boolean;
 }
-
 
 export interface RapportChargesBiensDto {
   dateDebut: string;

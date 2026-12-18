@@ -66,6 +66,15 @@ public class MarionDbContext : DbContext
     public DbSet<ReglementFiscal> ReglementsFiscaux
     => Set<ReglementFiscal>();
 
+    public DbSet<PaiementChargeBien> PaiementsChargesBiens
+        => Set<PaiementChargeBien>();
+
+    public DbSet<RetenueCaution> RetenuesCaution
+    => Set<RetenueCaution>();
+
+    public DbSet<RemboursementCaution> RemboursementsCaution
+        => Set<RemboursementCaution>();
+
     // ============================================================
     // 2. Conventions EF Core
     // ============================================================
@@ -552,17 +561,27 @@ public class MarionDbContext : DbContext
                 .HasMaxLength(2000)
                 .IsRequired();
 
-            entity.Property(c => c.NomFournisseur).HasMaxLength(200);
-            entity.Property(c => c.NumeroContribuableFournisseur).HasMaxLength(100);
+            entity.Property(c => c.NomFournisseur)
+                .HasMaxLength(200);
+
+            entity.Property(c => c.NumeroContribuableFournisseur)
+                .HasMaxLength(100);
 
             entity.Property(c => c.MontantTTC)
                 .HasPrecision(18, 2)
                 .IsRequired();
 
-            entity.Property(c => c.MontantHT).HasPrecision(18, 2);
-            entity.Property(c => c.MontantTVA).HasPrecision(18, 2);
-            entity.Property(c => c.ReferenceFacture).HasMaxLength(100);
-            entity.Property(c => c.CheminJustificatif).HasMaxLength(1000);
+            entity.Property(c => c.MontantHT)
+                .HasPrecision(18, 2);
+
+            entity.Property(c => c.MontantTVA)
+                .HasPrecision(18, 2);
+
+            entity.Property(c => c.ReferenceFacture)
+                .HasMaxLength(100);
+
+            entity.Property(c => c.CheminJustificatif)
+                .HasMaxLength(1000);
 
             entity.Property(c => c.StatutDeductibilite)
                 .HasConversion<int>()
@@ -572,11 +591,19 @@ public class MarionDbContext : DbContext
             entity.Property(c => c.MontantDeductibleFiscalement)
                 .HasPrecision(18, 2);
 
-            entity.Property(c => c.JustificationNonDeductibilite).HasMaxLength(1000);
-            entity.Property(c => c.Observations).HasMaxLength(2000);
+            entity.Property(c => c.JustificationNonDeductibilite)
+                .HasMaxLength(1000);
 
-            entity.HasIndex(c => new { c.BienImmobilierId, c.DateDepense })
-                .HasDatabaseName("IX_ChargesBiens_BienImmobilierId_DateDepense");
+            entity.Property(c => c.Observations)
+                .HasMaxLength(2000);
+
+            entity.HasIndex(c => new
+            {
+                c.BienImmobilierId,
+                c.DateDepense
+            })
+                .HasDatabaseName(
+                    "IX_ChargesBiens_BienImmobilierId_DateDepense");
 
             entity.HasIndex(c => c.UniteLocativeId)
                 .HasDatabaseName("IX_ChargesBiens_UniteLocativeId");
@@ -591,6 +618,59 @@ public class MarionDbContext : DbContext
                 .WithMany(u => u.Charges)
                 .HasForeignKey(c => c.UniteLocativeId)
                 .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Une charge peut avoir plusieurs paiements.
+            entity.HasMany(c => c.Paiements)
+                .WithOne(p => p.ChargeBien)
+                .HasForeignKey(p => p.ChargeBienId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PaiementChargeBien>(entity =>
+        {
+            entity.ToTable("PaiementsChargesBiens", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_PaiementsChargesBiens_MontantPaye",
+                    "[MontantPaye] > 0");
+            });
+
+            entity.HasQueryFilter(p => !p.EstSupprime);
+
+            entity.Property(p => p.MontantPaye)
+                .HasPrecision(18, 2)
+                .IsRequired();
+
+            entity.Property(p => p.DatePaiement)
+                .IsRequired();
+
+            entity.Property(p => p.ModePaiement)
+                .HasConversion<int>()
+                .IsRequired();
+
+            entity.Property(p => p.ReferencePaiement)
+                .HasMaxLength(150);
+
+            entity.Property(p => p.CheminJustificatif)
+                .HasMaxLength(1000);
+
+            entity.Property(p => p.Observations)
+                .HasMaxLength(2000);
+
+            entity.HasIndex(p => new
+            {
+                p.ChargeBienId,
+                p.DatePaiement
+            })
+                .HasDatabaseName(
+                    "IX_PaiementsChargesBiens_ChargeBienId_DatePaiement");
+
+            entity.HasOne(p => p.ChargeBien)
+                .WithMany(c => c.Paiements)
+                .HasForeignKey(p => p.ChargeBienId)
+                .IsRequired()
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -1419,6 +1499,7 @@ public class MarionDbContext : DbContext
         });
 
 
+
         modelBuilder.Entity<ReglementFiscal>(entity =>
         {
             entity.HasKey(r => r.Id);
@@ -1438,6 +1519,99 @@ public class MarionDbContext : DbContext
             entity.HasOne(r => r.DeclarationFiscale)
                 .WithMany(d => d.Reglements)
                 .HasForeignKey(r => r.DeclarationFiscaleId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Une référence de paiement ne peut être utilisée
+            // qu'une seule fois pour une même déclaration.
+            entity.HasIndex(r => new
+            {
+                r.DeclarationFiscaleId,
+                r.ReferencePaiement
+            })
+                .IsUnique()
+                .HasDatabaseName("IX_ReglementsFiscaux_Declaration_Reference")
+                .HasFilter(
+                    "[ReferencePaiement] IS NOT NULL AND [EstSupprime] = 0");
+        });
+
+
+        modelBuilder.Entity<RetenueCaution>(entity =>
+        {
+            entity.ToTable("RetenueCaution", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_RetenuesCaution_MontantRetenu",
+                    "[MontantRetenu] > 0");
+            });
+
+            entity.HasQueryFilter(r => !r.EstSupprime);
+
+            entity.Property(r => r.MontantRetenu)
+                .HasPrecision(18, 2)
+                .IsRequired();
+
+            entity.Property(r => r.DateRetenue)
+                .IsRequired();
+
+            entity.Property(r => r.Motif)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(r => r.Description)
+                .HasMaxLength(2000);
+
+            entity.Property(r => r.CheminJustificatif)
+                .HasMaxLength(1000);
+
+            entity.Property(r => r.Observations)
+                .HasMaxLength(2000);
+
+            entity.HasIndex(r => r.ContratId)
+                .HasDatabaseName("IX_RetenuesCaution_ContratId");
+
+            entity.HasOne(r => r.Contrat)
+                .WithMany(c => c.RetenuesCaution)
+                .HasForeignKey(r => r.ContratId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RemboursementCaution>(entity =>
+        {
+            entity.ToTable("RemboursementCaution", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_RemboursementsCaution_MontantRembourse",
+                    "[MontantRembourse] > 0");
+            });
+
+            entity.HasQueryFilter(r => !r.EstSupprime);
+
+            entity.Property(r => r.MontantRembourse)
+                .HasPrecision(18, 2)
+                .IsRequired();
+
+            entity.Property(r => r.DateRemboursement)
+                .IsRequired();
+
+            entity.Property(r => r.ModePaiement)
+                .HasConversion<int>()
+                .IsRequired();
+
+            entity.Property(r => r.ReferencePaiement)
+                .HasMaxLength(150);
+
+            entity.Property(r => r.CheminJustificatif)
+                .HasMaxLength(1000);
+
+            entity.Property(r => r.Observations)
+                .HasMaxLength(2000);
+
+            entity.HasIndex(r => r.ContratId)
+                .HasDatabaseName("IX_RemboursementsCaution_ContratId");
+
+            entity.HasOne(r => r.Contrat)
+                .WithMany(c => c.RemboursementsCaution)
+                .HasForeignKey(r => r.ContratId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

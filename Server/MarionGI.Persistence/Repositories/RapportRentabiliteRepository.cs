@@ -110,17 +110,15 @@ public class RapportRentabiliteRepository : IRapportRentabiliteRepository
     // ============================================================
 
     public async Task<List<ChargeBien>> GetChargesByBiensAsync(
-        List<Guid> biensIds,
-        CancellationToken cancellationToken = default)
+     List<Guid> biensIds,
+     CancellationToken cancellationToken = default)
     {
-        if (biensIds.Count == 0)
-            return [];
-
         return await _context.ChargesBiens
             .AsNoTracking()
             .Where(c =>
                 !c.EstSupprime &&
                 biensIds.Contains(c.BienImmobilierId))
+            .Include(c => c.Paiements)
             .ToListAsync(cancellationToken);
     }
 

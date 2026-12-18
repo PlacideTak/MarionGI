@@ -69,7 +69,14 @@ builder.Services.AddScoped<IRapportPatrimoineRepository, RapportPatrimoineReposi
 builder.Services.AddScoped<IRapportPatrimoineService, RapportPatrimoineService>();
 builder.Services.AddScoped<IRapportResultatFiscalRepository, RapportResultatFiscalRepository>();
 builder.Services.AddScoped<IRapportResultatFiscalService, RapportResultatFiscalService>();
-
+builder.Services.AddScoped<IReglementFiscalRepository, ReglementFiscalRepository>();
+builder.Services.AddScoped<IReglementFiscalService, ReglementFiscalService>();
+builder.Services.AddScoped<IRetenueCautionRepository, RetenueCautionRepository>();
+builder.Services.AddScoped<IRemboursementCautionRepository, RemboursementCautionRepository>();
+builder.Services.AddScoped<IRetenueCautionService, RetenueCautionService>();
+builder.Services.AddScoped<IRemboursementCautionService, RemboursementCautionService>();
+builder.Services.AddScoped<ICautionContratRepository, CautionContratRepository>();
+builder.Services.AddScoped<ICautionContratService, CautionContratService>();
 // 🎯 AJOUT: Service métier pour les Contrats
 //builder.Services.AddScoped<IContratService, ContratService>();
 
@@ -202,7 +209,7 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole("Administrateur"));
 
     options.AddPolicy("GestionnaireOrAdmin", policy =>
-        policy.RequireRole("Administrateur", "Gestionnaire"));
+        policy.RequireRole("Administrateur","Admin", "Gestionnaire"));
 
     options.AddPolicy("PersonnelGestion", policy =>
         policy.RequireRole("Administrateur", "Gestionnaire", "Agent"));
@@ -271,6 +278,39 @@ builder.Services.AddAuthorization(options =>
             "Administrateur",
             "Gestionnaire"));
     //----
+    // ========================================================
+    // RÈGLEMENTS FISCAUX
+    // ========================================================
+
+    // Lecture : Administrateur et Gestionnaire
+    options.AddPolicy("ReglementsFiscaux.Read", policy =>
+        policy.RequireRole(
+            "Administrateur",
+            "Gestionnaire"));
+
+    // Création : Administrateur et Gestionnaire
+    options.AddPolicy("ReglementsFiscaux.Create", policy =>
+        policy.RequireRole(
+            "Administrateur",
+            "Gestionnaire"));
+
+    // Confirmation : Administrateur et Gestionnaire
+    options.AddPolicy("ReglementsFiscaux.Confirm", policy =>
+        policy.RequireRole(
+            "Administrateur",
+            "Gestionnaire"));
+
+    // Rejet : Administrateur et Gestionnaire
+    options.AddPolicy("ReglementsFiscaux.Reject", policy =>
+        policy.RequireRole(
+            "Administrateur",
+            "Gestionnaire"));
+
+    // Annulation : Administrateur et Gestionnaire
+    options.AddPolicy("ReglementsFiscaux.Cancel", policy =>
+        policy.RequireRole(
+            "Administrateur",
+            "Gestionnaire"));
     // ========================================================
     // DECLARATIONS CHARGES FISCALES DES BIENS
     // ========================================================

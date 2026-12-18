@@ -31,15 +31,19 @@ public class RapportRentabiliteService : IRapportRentabiliteService
                 "La date de fin doit être supérieure ou égale à la date de début.");
 
         var debut = dateDebut.Date;
-        var finExclusive = dateFin.Date.AddDays(1);
+        var fin = dateFin.Date;
+        var finExclusive = fin.AddDays(1);
 
         var rapport = new RapportRentabiliteDto
         {
             DateDebut = debut,
-            DateFin = dateFin.Date
+            DateFin = fin
         };
 
-        // 1. Récupération des biens de la société.
+        // ========================================================
+        // 1. RÉCUPÉRATION DES BIENS DE LA SOCIÉTÉ
+        // ========================================================
+
         var biens = await _repository.GetBiensBySocieteAsync(
             societeId,
             cancellationToken);
@@ -51,7 +55,10 @@ public class RapportRentabiliteService : IRapportRentabiliteService
             .Select(b => b.Id)
             .ToList();
 
-        // 2. Récupération des unités.
+        // ========================================================
+        // 2. RÉCUPÉRATION DES UNITÉS LOCATIVES
+        // ========================================================
+
         var unites = await _repository.GetUnitesByBiensAsync(
             biensIds,
             cancellationToken);
@@ -60,28 +67,46 @@ public class RapportRentabiliteService : IRapportRentabiliteService
             .Select(u => u.Id)
             .ToList();
 
-        // 3. Identification des unités occupées à la date de fin du rapport.
+        // ========================================================
+        // 3. OCCUPATION À LA DATE DE FIN DU RAPPORT
+        // ========================================================
+
         var unitesOccupeesIds =
             await _repository.GetUnitesOccupeesALaDateAsync(
                 unitesIds,
-                dateFin.Date,
+                fin,
                 cancellationToken);
 
         var unitesOccupees = unitesOccupeesIds.ToHashSet();
 
-        // 4. Paiements confirmés.
+        // ========================================================
+        // 4. PAIEMENTS LOCATIFS CONFIRMÉS
+        // ========================================================
+
         var paiements = await _repository.GetPaiementsConfirmesAsync(
             unitesIds,
             debut,
             finExclusive,
             cancellationToken);
 
-        // 5. Dépenses des biens.
+        // ========================================================
+        // 5. CHARGES ET PAIEMENTS DES CHARGES
+        // ========================================================
+
         var depenses = await _repository.GetChargesByBiensAsync(
             biensIds,
             cancellationToken);
 
-        // 6. Construction des résultats par bien.
+        // IMPORTANT :
+        // Le repository doit charger la navigation Paiements
+        // de chaque ChargeBien.
+        //
+        // Les paiements supprimés logiquement sont exclus.
+
+        // ========================================================
+        // 6. INITIALISATION DES RÉSULTATS PAR BIEN
+        // ========================================================
+
         var resultats = biens.ToDictionary(
             b => b.Id,
             b => new RentabiliteBienDto
@@ -95,7 +120,10 @@ public class RapportRentabiliteService : IRapportRentabiliteService
                 ValeurEstimee = b.ValeurEstimee
             });
 
-        // 7. Indicateurs d'occupation à la date de fin du rapport.
+        // ========================================================
+        // 7. INDICATEURS D'OCCUPATION
+        // ========================================================
+
         foreach (var bien in biens)
         {
             var resultat = resultats[bien.Id];
@@ -106,17 +134,14 @@ public class RapportRentabiliteService : IRapportRentabiliteService
 
             resultat.NombreUnites = unitesBien.Count;
 
-            // Unités disposant d'un contrat actif à la date de référence.
             resultat.NombreUnitesOccupees = unitesBien
                 .Count(u => unitesOccupees.Contains(u.Id));
 
-            // Unités disponibles à la date de référence.
             resultat.NombreUnitesDisponibles = unitesBien
                 .Count(u =>
                     u.Statut == StatutDisponibilite.Disponible &&
                     !unitesOccupees.Contains(u.Id));
 
-            // Unités en travaux à la date de référence.
             resultat.NombreUnitesEnTravaux = unitesBien
                 .Count(u =>
                     u.Statut == StatutDisponibilite.EnTravaux);
@@ -128,7 +153,11 @@ public class RapportRentabiliteService : IRapportRentabiliteService
                     2)
                 : 0m;
         }
-        // 8. Ventilation des paiements confirmés.
+
+        // ========================================================
+        // 8. VENTILATION DES ENCAISSEMENTS LOCATIFS
+        // ========================================================
+
         foreach (var paiement in paiements)
         {
             var bienId = paiement.Contrat
@@ -140,25 +169,33 @@ public class RapportRentabiliteService : IRapportRentabiliteService
             switch (paiement.TypePaiement)
             {
                 case TypePaiement.Loyer:
+
                     resultat.TotalLoyersEncaisse +=
                         paiement.MontantLoyerEncaisse
                         ?? paiement.Montant;
+
                     break;
 
                 case TypePaiement.ChargesLocatives:
+
                     resultat.TotalChargesLocativesEncaisse +=
                         paiement.MontantChargesLocativesEncaisse
                         ?? paiement.Montant;
+
                     break;
 
                 case TypePaiement.Caution:
+
                     resultat.TotalCautionsEncaisse +=
                         paiement.Montant;
+
                     break;
 
                 case TypePaiement.Autre:
+
                     resultat.TotalAutresEncaissements +=
                         paiement.Montant;
+
                     break;
             }
 
@@ -167,7 +204,10 @@ public class RapportRentabiliteService : IRapportRentabiliteService
                 paiement.FraisTransaction ?? 0m;
         }
 
-        // 9. Calcul des dépenses engagées et payées.
+        // ========================================================
+        // 9. CALCUL DES DÉPENSES ENGAGÉES ET PAYÉES
+        // ========================================================
+
         foreach (var depense in depenses)
         {
             if (!resultats.TryGetValue(
@@ -177,7 +217,10 @@ public class RapportRentabiliteService : IRapportRentabiliteService
                 continue;
             }
 
-            // Dépenses engagées pendant la période.
+            // ----------------------------------------------------
+            // Dépenses engagées pendant la période
+            // ----------------------------------------------------
+
             if (depense.DateDepense >= debut &&
                 depense.DateDepense < finExclusive)
             {
@@ -185,47 +228,58 @@ public class RapportRentabiliteService : IRapportRentabiliteService
                     depense.MontantTTC;
             }
 
-            // Dépenses effectivement payées pendant la période.
-            if (depense.DatePaiement.HasValue &&
-                depense.DatePaiement.Value >= debut &&
-                depense.DatePaiement.Value < finExclusive)
-            {
-                resultat.TotalDepensesPayees +=
-                    depense.MontantTTC;
-            }
+            // ----------------------------------------------------
+            // Paiements réellement effectués pendant la période
+            // ----------------------------------------------------
+
+            var montantPayePendantPeriode = depense.Paiements
+                .Where(p =>
+                    !p.EstSupprime &&
+                    p.DatePaiement >= debut &&
+                    p.DatePaiement < finExclusive)
+                .Sum(p => p.MontantPaye);
+
+            resultat.TotalDepensesPayees +=
+                montantPayePendantPeriode;
         }
 
-        // 10. Calcul des deux résultats opérationnels.
+        // ========================================================
+        // 10. CALCUL DES RÉSULTATS OPÉRATIONNELS
+        // ========================================================
+
         foreach (var resultat in resultats.Values)
         {
-            // Revenus réellement encaissés.
-            // Les cautions sont volontairement exclues.
+            // Les cautions ne sont pas des revenus d'exploitation.
             var revenusExploitation =
                 resultat.TotalLoyersEncaisse
                 + resultat.TotalChargesLocativesEncaisse
                 + resultat.TotalAutresEncaissements;
 
             // Résultat opérationnel de trésorerie :
-            // revenus encaissés - dépenses payées - frais de transaction.
+            // Revenus encaissés - dépenses effectivement payées
+            // - frais de transaction.
+
             resultat.ResultatOperationnelTresorerie =
                 revenusExploitation
                 - resultat.TotalDepensesPayees
                 - resultat.TotalFraisTransaction;
 
             // Résultat opérationnel après dépenses engagées :
-            // revenus encaissés - dépenses engagées - frais de transaction.
+            // Revenus encaissés - dépenses engagées
+            // - frais de transaction.
+
             resultat.ResultatOperationnelEngage =
                 revenusExploitation
                 - resultat.TotalDepensesEngagees
                 - resultat.TotalFraisTransaction;
 
-            // Compatibilité avec les anciennes utilisations
-            // de ResultatNetOperationnel.
+            // Compatibilité avec les anciennes utilisations.
+
             resultat.ResultatNetOperationnel =
                 resultat.ResultatOperationnelTresorerie;
 
-            // Les rendements restent calculés sur le résultat
-            // opérationnel de trésorerie.
+            // Rendements calculés sur le résultat de trésorerie.
+
             resultat.RendementSurAcquisition =
                 CalculerRendement(
                     resultat.ResultatOperationnelTresorerie,
@@ -237,39 +291,75 @@ public class RapportRentabiliteService : IRapportRentabiliteService
                     resultat.ValeurEstimee);
         }
 
-        // 11. Ventilation des charges.
+        // ========================================================
+        // 11. VENTILATION DES CHARGES PAR TYPE
+        // ========================================================
+
         foreach (var resultat in resultats.Values)
         {
-            resultat.VentilationCharges = depenses
+            var depensesBien = depenses
                 .Where(d =>
-                    d.BienImmobilierId == resultat.BienImmobilierId &&
-                    d.DateDepense >= debut &&
-                    d.DateDepense < finExclusive)
+                    d.BienImmobilierId == resultat.BienImmobilierId)
+                .ToList();
+
+            resultat.VentilationCharges = depensesBien
                 .GroupBy(d => d.TypeCharge)
-                .Select(g => new VentilationChargeRentabiliteDto
+                .Select(g =>
                 {
-                    TypeCharge = g.Key,
-
-                    MontantEngage = g.Sum(d => d.MontantTTC),
-
-                    MontantPaye = g
+                    // Montant engagé pendant la période.
+                    var depensesEngagees = g
                         .Where(d =>
-                            d.DatePaiement.HasValue &&
-                            d.DatePaiement.Value >= debut &&
-                            d.DatePaiement.Value < finExclusive)
-                        .Sum(d => d.MontantTTC),
+                            d.DateDepense >= debut &&
+                            d.DateDepense < finExclusive)
+                        .ToList();
 
-                    NombreDepenses = g.Count()
+                    var montantEngage = depensesEngagees
+                        .Sum(d => d.MontantTTC);
+
+                    // Paiements réellement effectués pendant la période.
+                    // Ils peuvent concerner des charges engagées
+                    // avant la période du rapport.
+
+                    var montantPaye = g
+                        .SelectMany(d => d.Paiements)
+                        .Where(p =>
+                            !p.EstSupprime &&
+                            p.DatePaiement >= debut &&
+                            p.DatePaiement < finExclusive)
+                        .Sum(p => p.MontantPaye);
+
+                    return new VentilationChargeRentabiliteDto
+                    {
+                        TypeCharge = g.Key,
+
+                        MontantEngage = montantEngage,
+
+                        MontantPaye = montantPaye,
+
+                        NombreDepenses = depensesEngagees.Count
+                    };
                 })
+                // Conserver uniquement les catégories
+                // ayant une activité pendant la période.
+                .Where(c =>
+                    c.MontantEngage > 0m ||
+                    c.MontantPaye > 0m)
                 .OrderByDescending(c => c.MontantEngage)
                 .ToList();
         }
+
+        // ========================================================
+        // 12. CONSTRUCTION DE LA LISTE DES BIENS
+        // ========================================================
 
         rapport.Biens = resultats.Values
             .OrderBy(b => b.Nom)
             .ToList();
 
-        // 12. Synthèse globale.
+        // ========================================================
+        // 13. SYNTHÈSE GLOBALE
+        // ========================================================
+
         var synthese = rapport.Synthese;
 
         synthese.NombreBiens = rapport.Biens.Count;
@@ -295,15 +385,12 @@ public class RapportRentabiliteService : IRapportRentabiliteService
         synthese.TotalFraisTransaction =
             rapport.Biens.Sum(b => b.TotalFraisTransaction);
 
-        // Résultat opérationnel de trésorerie global.
         synthese.ResultatOperationnelTresorerie =
             rapport.Biens.Sum(b => b.ResultatOperationnelTresorerie);
 
-        // Résultat opérationnel après dépenses engagées global.
         synthese.ResultatOperationnelEngage =
             rapport.Biens.Sum(b => b.ResultatOperationnelEngage);
 
-        // Compatibilité avec les anciennes utilisations.
         synthese.ResultatNetOperationnel =
             synthese.ResultatOperationnelTresorerie;
 
@@ -328,6 +415,10 @@ public class RapportRentabiliteService : IRapportRentabiliteService
 
         return rapport;
     }
+
+    // ============================================================
+    // CALCUL DU RENDEMENT
+    // ============================================================
 
     private static decimal? CalculerRendement(
         decimal resultatNet,

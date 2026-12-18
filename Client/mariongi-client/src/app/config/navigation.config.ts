@@ -73,6 +73,12 @@ export const APP_NAV_ITEMS: NavItem[] = [
         roles: LOCATION_ROLES
       },
       {
+        label: 'Gestion des cautions',
+        icon: 'pi pi-wallet',
+        route: 'cautions',
+        roles: GESTION_ROLES
+      },
+      {
         label: 'Incidents / Tickets',
         icon: 'pi pi-wrench',
         route: 'tickets',
@@ -130,6 +136,12 @@ export const APP_NAV_ITEMS: NavItem[] = [
         label: 'Déclarations fiscales',
         icon: 'pi pi-file-edit',
         route: 'declarationsfiscales',
+        roles: GESTION_ROLES
+      },
+      {
+        label: 'Règlements fiscaux',
+        icon: 'pi pi-money-bill',
+        route: 'reglementsfiscaux',
         roles: GESTION_ROLES
       },
       {

@@ -62,4 +62,10 @@ public class Contrat : BaseEntity
 
     // Paiements associés.
     public ICollection<Paiement> Paiements { get; set; } = [];
+
+    public ICollection<RetenueCaution> RetenuesCaution { get; set; }
+    = new List<RetenueCaution>();
+
+    public ICollection<RemboursementCaution> RemboursementsCaution { get; set; }
+        = new List<RemboursementCaution>();
 }

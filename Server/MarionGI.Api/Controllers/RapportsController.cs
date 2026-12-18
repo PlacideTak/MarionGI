@@ -1887,17 +1887,16 @@ public class RapportsController : ControllerBase
                         !c.EstSupprime &&
                         c.BienImmobilier != null &&
                         !c.BienImmobilier.EstSupprime &&
-                        c.BienImmobilier.SocieteId ==
-                            societeId.Value);
+                        c.BienImmobilier.SocieteId == societeId.Value);
 
             // ========================================================
             // 4. FILTRE PAR PÉRIODE
+            // La période porte sur la date de la dépense.
             // ========================================================
 
             if (dateDebut.HasValue)
             {
-                var debut =
-                    dateDebut.Value.Date;
+                var debut = dateDebut.Value.Date;
 
                 query = query.Where(c =>
                     c.DateDepense >= debut);
@@ -1919,8 +1918,7 @@ public class RapportsController : ControllerBase
             if (bienImmobilierId.HasValue)
             {
                 query = query.Where(c =>
-                    c.BienImmobilierId ==
-                        bienImmobilierId.Value);
+                    c.BienImmobilierId == bienImmobilierId.Value);
             }
 
             // ========================================================
@@ -1935,27 +1933,65 @@ public class RapportsController : ControllerBase
 
             // ========================================================
             // 7. FILTRE PAR STATUT DE PAIEMENT
+            //
+            // Payees   : dépenses intégralement réglées.
+            // Impayees : dépenses non réglées ou partiellement réglées.
             // ========================================================
 
             if (statutNormalise == "payees")
             {
                 query = query.Where(c =>
-                    c.DatePaiement.HasValue);
+                    (c.Paiements
+                        .Where(p => !p.EstSupprime)
+                        .Sum(p => (decimal?)p.MontantPaye) ?? 0m)
+                    >= c.MontantTTC);
             }
             else if (statutNormalise == "impayees")
             {
                 query = query.Where(c =>
-                    !c.DatePaiement.HasValue);
+                    (c.Paiements
+                        .Where(p => !p.EstSupprime)
+                        .Sum(p => (decimal?)p.MontantPaye) ?? 0m)
+                    < c.MontantTTC);
             }
 
             // ========================================================
-            // 8. RÉCUPÉRATION DES DÉPENSES
+            // 8. RÉCUPÉRATION DES DÉPENSES ET DE LEURS PAIEMENTS
+            // ========================================================
+
+            var charges =
+                await query
+                    .Include(c => c.BienImmobilier)
+                    .Include(c => c.UniteLocative)
+                    .Include(c => c.Paiements.Where(p => !p.EstSupprime))
+                    .OrderByDescending(c => c.DateDepense)
+                    .ToListAsync();
+
+            // ========================================================
+            // 9. CONSTRUCTION DES DÉTAILS
             // ========================================================
 
             var depenses =
-                await query
-                    .OrderByDescending(c => c.DateDepense)
-                    .Select(c => new DetailChargeBienDto
+                charges.Select(c =>
+                {
+                    var paiements =
+                        c.Paiements
+                            .Where(p => !p.EstSupprime)
+                            .ToList();
+
+                    var montantPaye =
+                        paiements.Sum(p => p.MontantPaye);
+
+                    var montantImpaye =
+                        Math.Max(0m, c.MontantTTC - montantPaye);
+
+                    var dateDernierPaiement =
+                        paiements
+                            .OrderByDescending(p => p.DatePaiement)
+                            .Select(p => (DateTime?)p.DatePaiement)
+                            .FirstOrDefault();
+
+                    return new DetailChargeBienDto
                     {
                         Id = c.Id,
 
@@ -1963,10 +1999,10 @@ public class RapportsController : ControllerBase
                             c.BienImmobilierId,
 
                         ReferenceBien =
-                            c.BienImmobilier!.Reference,
+                            c.BienImmobilier.Reference,
 
                         NomBien =
-                            c.BienImmobilier!.Nom,
+                            c.BienImmobilier.Nom,
 
                         UniteLocativeId =
                             c.UniteLocativeId,
@@ -1982,6 +2018,9 @@ public class RapportsController : ControllerBase
                         TypeCharge =
                             c.TypeCharge,
 
+                        Categorie =
+                            ObtenirCategorieCharge(c.TypeCharge),
+
                         Description =
                             c.Description,
 
@@ -1991,24 +2030,20 @@ public class RapportsController : ControllerBase
                         MontantTTC =
                             c.MontantTTC,
 
+                        MontantPaye =
+                            montantPaye,
+
+                        MontantImpaye =
+                            montantImpaye,
+
                         DatePaiement =
-                            c.DatePaiement,
+                            dateDernierPaiement,
 
                         EstPayee =
-                            c.DatePaiement.HasValue
-                    })
-                    .ToListAsync();
-
-            // ========================================================
-            // 9. ATTRIBUTION DES 7 CATÉGORIES FONCTIONNELLES
-            // ========================================================
-
-            foreach (var depense in depenses)
-            {
-                depense.Categorie =
-                    ObtenirCategorieCharge(
-                        depense.TypeCharge);
-            }
+                            montantImpaye == 0m
+                    };
+                })
+                .ToList();
 
             // ========================================================
             // 10. SYNTHÈSE FINANCIÈRE
@@ -2020,28 +2055,29 @@ public class RapportsController : ControllerBase
                     TotalDepenses =
                         depenses.Sum(d => d.MontantTTC),
 
+                    // Somme des décaissements réellement effectués.
                     TotalDepensesPayees =
-                        depenses
-                            .Where(d => d.EstPayee)
-                            .Sum(d => d.MontantTTC),
+                        depenses.Sum(d => d.MontantPaye),
 
+                    // Somme des soldes restant à payer.
                     TotalDepensesImpayees =
-                        depenses
-                            .Where(d => !d.EstPayee)
-                            .Sum(d => d.MontantTTC),
+                        depenses.Sum(d => d.MontantImpaye),
 
                     NombreDepenses =
                         depenses.Count,
 
+                    // Dépenses intégralement réglées.
                     NombreDepensesPayees =
                         depenses.Count(d => d.EstPayee),
 
+                    // Dépenses non réglées ou partiellement réglées.
                     NombreDepensesImpayees =
                         depenses.Count(d => !d.EstPayee)
                 };
 
             // ========================================================
             // 11. RÉPARTITION PAR CATÉGORIE
+            // La répartition porte sur le montant total des dépenses.
             // ========================================================
 
             var repartitionCategories =
@@ -2066,12 +2102,14 @@ public class RapportsController : ControllerBase
                                     2)
                                 : 0m
                     })
-                    .OrderByDescending(c =>
-                        c.MontantTotal)
+                    .OrderByDescending(c => c.MontantTotal)
                     .ToList();
 
             // ========================================================
             // 12. ÉVOLUTION MENSUELLE
+            // Regroupement par date de dépense.
+            // Les montants payés et impayés représentent l'état
+            // cumulé des dépenses de chaque mois.
             // ========================================================
 
             var aujourdHui =
@@ -2117,10 +2155,8 @@ public class RapportsController : ControllerBase
                 var depensesMois =
                     depenses
                         .Where(d =>
-                            d.DateDepense.Year ==
-                                moisCourant.Year &&
-                            d.DateDepense.Month ==
-                                moisCourant.Month)
+                            d.DateDepense.Year == moisCourant.Year &&
+                            d.DateDepense.Month == moisCourant.Month)
                         .ToList();
 
                 evolutionMensuelle.Add(
@@ -2139,18 +2175,13 @@ public class RapportsController : ControllerBase
                                     culture)),
 
                         MontantTotal =
-                            depensesMois.Sum(d =>
-                                d.MontantTTC),
+                            depensesMois.Sum(d => d.MontantTTC),
 
                         MontantPaye =
-                            depensesMois
-                                .Where(d => d.EstPayee)
-                                .Sum(d => d.MontantTTC),
+                            depensesMois.Sum(d => d.MontantPaye),
 
                         MontantImpaye =
-                            depensesMois
-                                .Where(d => !d.EstPayee)
-                                .Sum(d => d.MontantTTC)
+                            depensesMois.Sum(d => d.MontantImpaye)
                     });
 
                 moisCourant =
@@ -2184,18 +2215,15 @@ public class RapportsController : ControllerBase
                             g.Sum(d => d.MontantTTC),
 
                         MontantPaye =
-                            g.Where(d => d.EstPayee)
-                                .Sum(d => d.MontantTTC),
+                            g.Sum(d => d.MontantPaye),
 
                         MontantImpaye =
-                            g.Where(d => !d.EstPayee)
-                                .Sum(d => d.MontantTTC),
+                            g.Sum(d => d.MontantImpaye),
 
                         NombreDepenses =
                             g.Count()
                     })
-                    .OrderByDescending(b =>
-                        b.MontantTotal)
+                    .OrderByDescending(b => b.MontantTotal)
                     .ToList();
 
             // ========================================================
@@ -2233,9 +2261,7 @@ public class RapportsController : ControllerBase
         {
             _logger.LogError(
                 ex,
-                "Erreur lors de la génération du rapport des charges. " +
-                "Société={SocieteId}",
-                await GetSocieteIdUtilisateurConnecteAsync());
+                "Erreur lors de la génération du rapport des charges.");
 
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
@@ -2246,14 +2272,14 @@ public class RapportsController : ControllerBase
                         "des charges et dépenses immobilières.",
 
                     detail =
-                        ex.InnerException?.Message
-                        ?? ex.Message
+                        ex.InnerException?.Message ?? ex.Message
                 });
         }
     }
 
+
     // ============================================================
-    // 9. EXPORT PDF
+    // 10. EXPORT PDF
     // ============================================================
 
     [HttpPost("export-pdf")]

@@ -226,15 +226,20 @@
             {{ getTypeLibelle(unite.type) }}
           </td>
 
-          <td data-label="Bien immobilier">
-            <div class="location-cell">
-              <strong>{{ unite.bienReference || 'N/A' }}</strong>
-              <small *ngIf="unite.bienVille">
-                <i class="pi pi-map-marker"></i>
-                {{ unite.bienVille }}
+        <td data-label="Bien immobilier">
+          <div class="location-cell">
+            <strong>
+              {{ unite.bienReference || 'N/A' }}
+            </strong>
+              <small *ngIf="unite.bien?.nom || unite.bienNom">
+                 {{ unite.bien?.nom || unite.bienNom }}
               </small>
-            </div>
-          </td>
+            <small *ngIf="unite.bienVille">
+              <i class="pi pi-map-marker"></i>
+              {{ unite.bienVille }}
+            </small>
+          </div>
+        </td>
 
           <td data-label="Superficie" class="hide-tablet">
             <span class="surface-value">
@@ -960,20 +965,26 @@
     </div>
 
     <!-- BIEN IMMOBILIER -->
-    <div *ngIf="unite.bien" class="detail-section">
-      <h4><i class="pi pi-building"></i> Bien immobilier</h4>
+   <div *ngIf="unite.bien" class="detail-section">
+    <h4><i class="pi pi-building"></i> Bien immobilier</h4>
 
-      <div class="property-detail">
-        <strong>{{ unite.bien.reference }}</strong>
-        <span>{{ unite.bien.adresse }}</span>
-        <span>
-          {{ unite.bien.ville }}
-          <ng-container *ngIf="unite.bien.quartier">
-            — {{ unite.bien.quartier }}
-          </ng-container>
-        </span>
-      </div>
+    <div class="property-detail">
+      <strong>
+        {{ unite.bien.reference }}
+      </strong>
+      <small>
+          {{ unite.bien.nom }}
+      </small>
+      <span>{{ unite.bien.adresse }}</span>
+
+      <span>
+        {{ unite.bien.ville }}
+        <ng-container *ngIf="unite.bien.quartier">
+          — {{ unite.bien.quartier }}
+        </ng-container>
+      </span>
     </div>
+  </div>
 
     <!-- PHOTOS -->
     <div *ngIf="unite.photos.length > 0" class="detail-section">

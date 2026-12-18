@@ -71,13 +71,18 @@ public class SocietesController : ControllerBase
                 s => s.Actif == actif.Value);
         }
 
+
         var resultats = await query
             .OrderBy(s => s.Nom)
             .Select(s => new SocieteDto
             {
                 Id = s.Id,
                 TypePersonne = s.TypePersonne,
-                Nom = s.Nom,
+
+                Nom = s.TypePersonne == TypePersonne.PersonnePhysique
+                    ? (s.Prenom ?? "") + " " + (s.Nom ?? "")
+                    : s.Nom,
+
                 Prenom = s.Prenom,
                 FormeJuridique = s.FormeJuridique,
                 NumeroEntreprise = s.NumeroEntreprise,
@@ -107,6 +112,7 @@ public class SocietesController : ControllerBase
                         d => !d.EstSupprime)
             })
             .ToListAsync();
+
 
         return Ok(resultats);
     }

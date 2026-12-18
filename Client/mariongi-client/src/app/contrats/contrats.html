@@ -670,29 +670,34 @@
             </p-inputNumber>
           </div>
 
-          <div class="field">
-            <label for="frequencePaiement">
-              Fréquence de paiement
-              <span class="text-red-500">*</span>
-            </label>
+ 
+<div class="field">
+  <label for="frequencePaiement">
+    Fréquence de paiement
+    <span class="text-red-500">*</span>
+  </label>
 
-            <!--
-              À remplacer par un p-select lorsque les valeurs
-              exactes de l'enum FrequencePaiement seront confirmées.
-            -->
-            <p-inputNumber
-              inputId="frequencePaiement"
-              formControlName="frequencePaiement"
-              [min]="1"
-              [minFractionDigits]="0"
-              [maxFractionDigits]="0"
-              styleClass="w-full">
-            </p-inputNumber>
+  <p-select
+    inputId="frequencePaiement"
+    formControlName="frequencePaiement"
+    [options]="frequencePaiementOptions"
+    optionLabel="label"
+    optionValue="value"
+    placeholder="Sélectionner une fréquence"
+    styleClass="w-full contrat-select"
+    appendTo="body">
+  </p-select>
 
-            <small class="text-color-secondary">
-              Valeur numérique de l'enum côté API.
-            </small>
-          </div>
+  <small
+    class="p-error form-error"
+    *ngIf="
+      contratForm.get('frequencePaiement')?.touched &&
+      contratForm.get('frequencePaiement')?.invalid
+    ">
+    La fréquence de paiement est obligatoire.
+  </small>
+</div>
+
 
         </div>
 

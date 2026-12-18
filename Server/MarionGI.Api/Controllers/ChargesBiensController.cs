@@ -21,6 +21,7 @@ public class ChargesBiensController : ControllerBase
 
     // ============================================================
     // GET : api/ChargesBiens
+    // Liste des charges
     // ============================================================
     [HttpGet]
     [Authorize(Policy = "Charges.Read")]
@@ -108,7 +109,6 @@ public class ChargesBiensController : ControllerBase
 
                 DateDepense = c.DateDepense,
                 DateFacture = c.DateFacture,
-                DatePaiement = c.DatePaiement,
 
                 TypeCharge = c.TypeCharge,
                 Description = c.Description,
@@ -120,6 +120,31 @@ public class ChargesBiensController : ControllerBase
                 MontantTTC = c.MontantTTC,
                 MontantHT = c.MontantHT,
                 MontantTVA = c.MontantTVA,
+
+                MontantTotalPaye = c.Paiements
+                    .Where(p => !p.EstSupprime)
+                    .Sum(p => (decimal?)p.MontantPaye) ?? 0m,
+
+                SoldeRestant = c.MontantTTC -
+                    (c.Paiements
+                        .Where(p => !p.EstSupprime)
+                        .Sum(p => (decimal?)p.MontantPaye) ?? 0m),
+
+                Paiements = c.Paiements
+                    .Where(p => !p.EstSupprime)
+                    .OrderByDescending(p => p.DatePaiement)
+                    .Select(p => new PaiementChargeBienDto
+                    {
+                        Id = p.Id,
+                        MontantPaye = p.MontantPaye,
+                        DatePaiement = p.DatePaiement,
+                        ModePaiement = p.ModePaiement,
+                        ReferencePaiement = p.ReferencePaiement,
+                        CheminJustificatif = p.CheminJustificatif,
+                        Observations = p.Observations,
+                        DateCreation = p.DateCreation
+                    })
+                    .ToList(),
 
                 ReferenceFacture = c.ReferenceFacture,
                 CheminJustificatif = c.CheminJustificatif,
@@ -143,6 +168,7 @@ public class ChargesBiensController : ControllerBase
 
     // ============================================================
     // GET : api/ChargesBiens/{id}
+    // Détail d'une charge et de ses paiements
     // ============================================================
     [HttpGet("{id:guid}")]
     [Authorize(Policy = "Charges.Read")]
@@ -176,7 +202,6 @@ public class ChargesBiensController : ControllerBase
 
                 DateDepense = c.DateDepense,
                 DateFacture = c.DateFacture,
-                DatePaiement = c.DatePaiement,
 
                 TypeCharge = c.TypeCharge,
                 Description = c.Description,
@@ -188,6 +213,31 @@ public class ChargesBiensController : ControllerBase
                 MontantTTC = c.MontantTTC,
                 MontantHT = c.MontantHT,
                 MontantTVA = c.MontantTVA,
+
+                MontantTotalPaye = c.Paiements
+                    .Where(p => !p.EstSupprime)
+                    .Sum(p => (decimal?)p.MontantPaye) ?? 0m,
+
+                SoldeRestant = c.MontantTTC -
+                    (c.Paiements
+                        .Where(p => !p.EstSupprime)
+                        .Sum(p => (decimal?)p.MontantPaye) ?? 0m),
+
+                Paiements = c.Paiements
+                    .Where(p => !p.EstSupprime)
+                    .OrderByDescending(p => p.DatePaiement)
+                    .Select(p => new PaiementChargeBienDto
+                    {
+                        Id = p.Id,
+                        MontantPaye = p.MontantPaye,
+                        DatePaiement = p.DatePaiement,
+                        ModePaiement = p.ModePaiement,
+                        ReferencePaiement = p.ReferencePaiement,
+                        CheminJustificatif = p.CheminJustificatif,
+                        Observations = p.Observations,
+                        DateCreation = p.DateCreation
+                    })
+                    .ToList(),
 
                 ReferenceFacture = c.ReferenceFacture,
                 CheminJustificatif = c.CheminJustificatif,
@@ -219,6 +269,7 @@ public class ChargesBiensController : ControllerBase
 
     // ============================================================
     // POST : api/ChargesBiens
+    // Création d'une charge
     // ============================================================
     [HttpPost]
     [Authorize(Policy = "Charges.Create")]
@@ -292,7 +343,6 @@ public class ChargesBiensController : ControllerBase
 
             DateDepense = request.DateDepense,
             DateFacture = request.DateFacture,
-            DatePaiement = request.DatePaiement,
 
             TypeCharge = request.TypeCharge,
             Description = request.Description.Trim(),
@@ -308,7 +358,6 @@ public class ChargesBiensController : ControllerBase
             ReferenceFacture = NettoyerTexte(request.ReferenceFacture),
             CheminJustificatif = NettoyerTexte(request.CheminJustificatif),
 
-            // Toute nouvelle charge doit être qualifiée fiscalement.
             StatutDeductibilite = StatutDeductibilite.AQualifier,
             MontantDeductibleFiscalement = null,
             JustificationNonDeductibilite = null,
@@ -336,12 +385,15 @@ public class ChargesBiensController : ControllerBase
                 charge.DateDepense,
                 charge.TypeCharge,
                 charge.MontantTTC,
+                MontantTotalPaye = 0m,
+                SoldeRestant = charge.MontantTTC,
                 charge.StatutDeductibilite
             });
     }
 
     // ============================================================
     // PUT : api/ChargesBiens/{id}
+    // Modification d'une charge
     // ============================================================
     [HttpPut("{id:guid}")]
     [Authorize(Policy = "Charges.Update")]
@@ -387,6 +439,22 @@ public class ChargesBiensController : ControllerBase
             });
         }
 
+        var montantTotalPaye = await _context.PaiementsChargesBiens
+            .AsNoTracking()
+            .Where(p =>
+                p.ChargeBienId == id &&
+                !p.EstSupprime)
+            .SumAsync(p => (decimal?)p.MontantPaye, cancellationToken) ?? 0m;
+
+        if (request.MontantTTC < montantTotalPaye)
+        {
+            return BadRequest(new
+            {
+                message =
+                    $"Le montant TTC ne peut pas être inférieur au montant déjà payé ({montantTotalPaye:N2})."
+            });
+        }
+
         var bienExiste = await _context.BiensImmobiliers
             .AsNoTracking()
             .AnyAsync(b =>
@@ -423,14 +491,11 @@ public class ChargesBiensController : ControllerBase
             }
         }
 
-        // Vérifier si les données ayant une incidence fiscale
-        // ont été modifiées.
         var qualificationARevoir =
             charge.BienImmobilierId != request.BienImmobilierId ||
             charge.UniteLocativeId != request.UniteLocativeId ||
             charge.DateDepense != request.DateDepense ||
             charge.DateFacture != request.DateFacture ||
-            charge.DatePaiement != request.DatePaiement ||
             charge.TypeCharge != request.TypeCharge ||
             charge.Description != request.Description.Trim() ||
             charge.NomFournisseur != NettoyerTexte(request.NomFournisseur) ||
@@ -447,7 +512,6 @@ public class ChargesBiensController : ControllerBase
 
         charge.DateDepense = request.DateDepense;
         charge.DateFacture = request.DateFacture;
-        charge.DatePaiement = request.DatePaiement;
 
         charge.TypeCharge = request.TypeCharge;
         charge.Description = request.Description.Trim();
@@ -465,8 +529,6 @@ public class ChargesBiensController : ControllerBase
 
         charge.Observations = NettoyerTexte(request.Observations);
 
-        // Une modification des données fiscales invalide
-        // la qualification précédemment effectuée.
         if (qualificationARevoir)
         {
             charge.StatutDeductibilite =
@@ -491,11 +553,108 @@ public class ChargesBiensController : ControllerBase
             charge.DateDepense,
             charge.TypeCharge,
             charge.MontantTTC,
+            MontantTotalPaye = montantTotalPaye,
+            SoldeRestant = charge.MontantTTC - montantTotalPaye,
             charge.StatutDeductibilite,
             charge.MontantDeductibleFiscalement
         });
     }
 
+    // ============================================================
+    // POST : api/ChargesBiens/{id}/paiements
+    // Enregistrement d'un paiement réel
+    // ============================================================
+    [HttpPost("{id:guid}/paiements")]
+    [Authorize(Policy = "Charges.Update")]
+    public async Task<IActionResult> AjouterPaiement(
+        Guid id,
+        [FromBody] CreerPaiementChargeBienRequest request,
+        CancellationToken cancellationToken)
+    {
+        var societeId = GetSocieteId();
+
+        if (societeId == null)
+            return Unauthorized(new { message = "Société introuvable." });
+
+        var erreur = ValiderPaiement(request);
+
+        if (erreur != null)
+            return BadRequest(new { message = erreur });
+
+        var charge = await _context.ChargesBiens
+            .FirstOrDefaultAsync(c =>
+                c.Id == id &&
+                !c.EstSupprime &&
+                !c.BienImmobilier.EstSupprime &&
+                c.BienImmobilier.SocieteId == societeId.Value,
+                cancellationToken);
+
+        if (charge == null)
+        {
+            return NotFound(new
+            {
+                message = "Charge introuvable."
+            });
+        }
+
+        var montantTotalPaye = await _context.PaiementsChargesBiens
+            .AsNoTracking()
+            .Where(p =>
+                p.ChargeBienId == id &&
+                !p.EstSupprime)
+            .SumAsync(p => (decimal?)p.MontantPaye, cancellationToken) ?? 0m;
+
+        var soldeRestant = charge.MontantTTC - montantTotalPaye;
+
+        if (request.MontantPaye > soldeRestant)
+        {
+            return BadRequest(new
+            {
+                message =
+                    $"Le paiement dépasse le solde restant. Solde disponible : {soldeRestant:N2}."
+            });
+        }
+
+        var paiement = new PaiementChargeBien
+        {
+            Id = Guid.NewGuid(),
+
+            ChargeBienId = charge.Id,
+
+            MontantPaye = request.MontantPaye,
+            DatePaiement = request.DatePaiement,
+            ModePaiement = request.ModePaiement,
+
+            ReferencePaiement = NettoyerTexte(request.ReferencePaiement),
+            CheminJustificatif = NettoyerTexte(request.CheminJustificatif),
+            Observations = NettoyerTexte(request.Observations),
+
+            DateCreation = DateTime.UtcNow,
+            EstSupprime = false
+        };
+
+        _context.PaiementsChargesBiens.Add(paiement);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        var nouveauTotalPaye = montantTotalPaye + paiement.MontantPaye;
+        var nouveauSolde = charge.MontantTTC - nouveauTotalPaye;
+
+        return CreatedAtAction(
+            nameof(GetCharge),
+            new { id = charge.Id },
+            new
+            {
+                message = "Paiement enregistré avec succès.",
+                paiement.Id,
+                paiement.ChargeBienId,
+                paiement.MontantPaye,
+                paiement.DatePaiement,
+                paiement.ModePaiement,
+                MontantTotalPaye = nouveauTotalPaye,
+                SoldeRestant = nouveauSolde
+            });
+    }
 
     // ============================================================
     // PUT : api/ChargesBiens/{id}/qualification-fiscale
@@ -542,7 +701,6 @@ public class ChargesBiensController : ControllerBase
         var justification = NettoyerTexte(
             request.JustificationNonDeductibilite);
 
-        // Vérification du montant déductible
         switch (request.StatutDeductibilite)
         {
             case StatutDeductibilite.AQualifier:
@@ -623,7 +781,6 @@ public class ChargesBiensController : ControllerBase
                 break;
         }
 
-        // Enregistrement de la qualification fiscale
         charge.StatutDeductibilite = request.StatutDeductibilite;
 
         charge.MontantDeductibleFiscalement =
@@ -698,7 +855,7 @@ public class ChargesBiensController : ControllerBase
     }
 
     // ============================================================
-    // VALIDATION DES DONNÉES
+    // VALIDATION DES DONNÉES D'UNE CHARGE
     // ============================================================
     private static string? ValiderCharge(
         DateTime dateDepense,
@@ -725,8 +882,8 @@ public class ChargesBiensController : ControllerBase
         if (description.Trim().Length > 2000)
             return "La description ne doit pas dépasser 2000 caractères.";
 
-        if (montantTTC < 0)
-            return "Le montant TTC ne peut pas être négatif.";
+        if (montantTTC <= 0)
+            return "Le montant TTC doit être supérieur à zéro.";
 
         if (montantHT.HasValue && montantHT.Value < 0)
             return "Le montant HT ne peut pas être négatif.";
@@ -754,6 +911,33 @@ public class ChargesBiensController : ControllerBase
             return "Le chemin du justificatif ne doit pas dépasser 1000 caractères.";
 
         if (DepasseLongueur(observations, 2000))
+            return "Les observations ne doivent pas dépasser 2000 caractères.";
+
+        return null;
+    }
+
+    // ============================================================
+    // VALIDATION D'UN PAIEMENT
+    // ============================================================
+    private static string? ValiderPaiement(
+        CreerPaiementChargeBienRequest request)
+    {
+        if (request.MontantPaye <= 0)
+            return "Le montant payé doit être supérieur à zéro.";
+
+        if (request.DatePaiement == default)
+            return "La date du paiement est obligatoire.";
+
+        if (!Enum.IsDefined(typeof(ModePaiement), request.ModePaiement))
+            return "Le mode de paiement est invalide.";
+
+        if (DepasseLongueur(request.ReferencePaiement, 200))
+            return "La référence du paiement ne doit pas dépasser 200 caractères.";
+
+        if (DepasseLongueur(request.CheminJustificatif, 1000))
+            return "Le chemin du justificatif ne doit pas dépasser 1000 caractères.";
+
+        if (DepasseLongueur(request.Observations, 2000))
             return "Les observations ne doivent pas dépasser 2000 caractères.";
 
         return null;
@@ -788,7 +972,7 @@ public class ChargesBiensController : ControllerBase
 }
 
 // ============================================================
-// DTO DE CONSULTATION
+// DTO DE CONSULTATION D'UNE CHARGE
 // ============================================================
 public class ChargeBienListeDto
 {
@@ -802,7 +986,6 @@ public class ChargeBienListeDto
 
     public DateTime DateDepense { get; set; }
     public DateTime? DateFacture { get; set; }
-    public DateTime? DatePaiement { get; set; }
 
     public TypeCharge TypeCharge { get; set; }
     public string Description { get; set; } = string.Empty;
@@ -813,6 +996,11 @@ public class ChargeBienListeDto
     public decimal MontantTTC { get; set; }
     public decimal? MontantHT { get; set; }
     public decimal? MontantTVA { get; set; }
+
+    public decimal MontantTotalPaye { get; set; }
+    public decimal SoldeRestant { get; set; }
+
+    public List<PaiementChargeBienDto> Paiements { get; set; } = new();
 
     public string? ReferenceFacture { get; set; }
     public string? CheminJustificatif { get; set; }
@@ -831,7 +1019,26 @@ public class ChargeBienListeDto
 }
 
 // ============================================================
-// DTO DE CRÉATION
+// DTO DE CONSULTATION D'UN PAIEMENT
+// ============================================================
+public class PaiementChargeBienDto
+{
+    public Guid Id { get; set; }
+
+    public decimal MontantPaye { get; set; }
+    public DateTime DatePaiement { get; set; }
+
+    public ModePaiement ModePaiement { get; set; }
+
+    public string? ReferencePaiement { get; set; }
+    public string? CheminJustificatif { get; set; }
+    public string? Observations { get; set; }
+
+    public DateTime DateCreation { get; set; }
+}
+
+// ============================================================
+// DTO DE CRÉATION D'UNE CHARGE
 // ============================================================
 public class CreerChargeBienRequest
 {
@@ -840,7 +1047,6 @@ public class CreerChargeBienRequest
 
     public DateTime DateDepense { get; set; }
     public DateTime? DateFacture { get; set; }
-    public DateTime? DatePaiement { get; set; }
 
     public TypeCharge TypeCharge { get; set; }
     public string Description { get; set; } = string.Empty;
@@ -859,10 +1065,26 @@ public class CreerChargeBienRequest
 }
 
 // ============================================================
-// DTO DE MODIFICATION
+// DTO DE MODIFICATION D'UNE CHARGE
 // ============================================================
 public class ModifierChargeBienRequest : CreerChargeBienRequest
 {
+}
+
+// ============================================================
+// DTO DE CRÉATION D'UN PAIEMENT
+// ============================================================
+public class CreerPaiementChargeBienRequest
+{
+    public decimal MontantPaye { get; set; }
+
+    public DateTime DatePaiement { get; set; }
+
+    public ModePaiement ModePaiement { get; set; }
+
+    public string? ReferencePaiement { get; set; }
+    public string? CheminJustificatif { get; set; }
+    public string? Observations { get; set; }
 }
 
 // ============================================================

@@ -1,0 +1,613 @@
+
+<p-toast></p-toast>
+
+<div class="page-container">
+
+  <!-- EN-TÊTE -->
+  <div class="page-header">
+    <div>
+      <h2>Gestion des cautions</h2>
+      <p>
+        Suivi des cautions encaissées, des retenues et des remboursements
+        après la fin d'un contrat.
+      </p>
+    </div>
+
+    <p-button
+      label="Actualiser"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      (onClick)="actualiser()">
+    </p-button>
+  </div>
+
+  <!-- SÉLECTION DU CONTRAT -->
+  <div class="section-card">
+    <div class="section-heading">
+      <h3>Sélection du contrat</h3>
+    </div>
+
+    <div class="form-field">
+      <label for="contrat">Contrat expiré ou résilié</label>
+
+      <p-select
+        inputId="contrat"
+        [options]="contratsOptions"
+        [(ngModel)]="selectedContratId"
+        (onChange)="onContratChange($event.value)"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Sélectionner un contrat"
+        [filter]="true"
+        filterPlaceholder="Rechercher un contrat..."
+        [showClear]="true"
+        [loading]="loadingContrats"
+        styleClass="w-full">
+      </p-select>
+    </div>
+  </div>
+
+  @if (loadingSituation) {
+    <div class="loading-container">
+      <i class="pi pi-spin pi-spinner"></i>
+      <span>Chargement de la situation de caution...</span>
+    </div>
+  }
+
+  @if (situation && !loadingSituation) {
+
+    <!-- INFORMATIONS DU CONTRAT -->
+    <div class="section-card">
+      <div class="section-heading">
+        <h3>Situation du contrat</h3>
+
+        <p-tag
+          [value]="getStatutLabel(situation.statutContrat)"
+          [severity]="getStatutSeverity(situation.statutContrat)">
+        </p-tag>
+      </div>
+
+      @if (contratSelectionne) {
+        <div class="contrat-info">
+
+          <div>
+            <span>Référence</span>
+            <strong>{{ contratSelectionne.reference }}</strong>
+          </div>
+
+          <div>
+            <span>Locataire</span>
+            <strong>
+              {{ contratSelectionne.locataire?.prenom }}
+              {{ contratSelectionne.locataire?.nom }}
+            </strong>
+          </div>
+
+          <div>
+            <span>Unité locative</span>
+            <strong>
+              {{ contratSelectionne.uniteLocative?.reference }}
+            </strong>
+          </div>
+
+          <div>
+            <span>Bien immobilier</span>
+            <strong>
+              {{ contratSelectionne.uniteLocative?.bienReference }}
+            </strong>
+          </div>
+
+        </div>
+      }
+    </div>
+
+    <!-- RÉSUMÉ FINANCIER -->
+    <div class="stats-grid">
+
+      <div class="stat-card">
+        <span class="stat-label">Caution prévue</span>
+        <strong>{{ formaterMontant(situation.montantCautionPrevu) }}</strong>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Caution encaissée</span>
+        <strong>{{ formaterMontant(situation.montantCautionEncaissee) }}</strong>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Total des retenues</span>
+        <strong>{{ formaterMontant(situation.totalRetenu) }}</strong>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Total remboursé</span>
+        <strong>{{ formaterMontant(situation.totalRembourse) }}</strong>
+      </div>
+
+      <div class="stat-card stat-card-highlight">
+        <span class="stat-label">Solde disponible</span>
+        <strong>{{ formaterMontant(situation.soldeDisponible) }}</strong>
+      </div>
+
+    </div>
+
+    <!-- OPÉRATIONS -->
+    <div class="section-card">
+      <div class="section-heading">
+        <div>
+          <h3>Opérations sur la caution</h3>
+          <p>Enregistrer une retenue ou un remboursement.</p>
+        </div>
+      </div>
+
+      <div class="actions-container">
+
+        <p-button
+          label="Nouvelle retenue"
+          icon="pi pi-minus-circle"
+          severity="warn"
+          [disabled]="!canManageCaution || situation.soldeDisponible <= 0"
+          (onClick)="ouvrirFormulaireRetenue()">
+        </p-button>
+
+        <p-button
+          label="Nouveau remboursement"
+          icon="pi pi-wallet"
+          severity="success"
+          [disabled]="!canManageCaution || situation.soldeDisponible <= 0"
+          (onClick)="ouvrirFormulaireRemboursement()">
+        </p-button>
+
+      </div>
+
+      @if (situation.montantCautionEncaissee <= 0) {
+        <p class="empty-info">
+          Aucune caution confirmée n'a été encaissée pour ce contrat.
+          Aucune retenue ou aucun remboursement ne peut être enregistré.
+        </p>
+      } @else if (situation.soldeDisponible <= 0) {
+        <p class="empty-info">
+          Le solde de la caution est nul. Aucune nouvelle opération n'est possible.
+        </p>
+      }
+    </div>
+
+    <!-- HISTORIQUE DES RETENUES -->
+    <div class="section-card">
+      <div class="section-heading">
+        <h3>Historique des retenues</h3>
+        <span class="count-badge">{{ retenues.length }}</span>
+      </div>
+
+      <p-table
+        [value]="retenues"
+        [tableStyle]="{'min-width':'700px'}"
+        [paginator]="retenues.length > 5"
+        [rows]="5"
+        [showCurrentPageReport]="true"
+        currentPageReportTemplate="{first} à {last} sur {totalRecords} retenue(s)"
+        [rowHover]="true"
+        responsiveLayout="scroll">
+
+        <ng-template pTemplate="header">
+          <tr>
+            <th>Date</th>
+            <th>Motif</th>
+            <th>Description</th>
+            <th class="text-right">Montant retenu</th>
+          </tr>
+        </ng-template>
+
+        <ng-template pTemplate="body" let-retenue>
+          <tr>
+            <td>{{ retenue.dateRetenue | date:'dd/MM/yyyy' }}</td>
+            <td>{{ retenue.motif }}</td>
+            <td>{{ retenue.description || '—' }}</td>
+            <td class="text-right">
+              {{ formaterMontant(retenue.montantRetenu) }}
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="4" class="empty-table">
+              Aucune retenue enregistrée pour ce contrat.
+            </td>
+          </tr>
+        </ng-template>
+
+      </p-table>
+    </div>
+
+    <!-- HISTORIQUE DES REMBOURSEMENTS -->
+    <div class="section-card">
+      <div class="section-heading">
+        <h3>Historique des remboursements</h3>
+        <span class="count-badge">{{ remboursements.length }}</span>
+      </div>
+
+      <p-table
+        [value]="remboursements"
+        [tableStyle]="{'min-width':'750px'}"
+        [paginator]="remboursements.length > 5"
+        [rows]="5"
+        [showCurrentPageReport]="true"
+        currentPageReportTemplate="{first} à {last} sur {totalRecords} remboursement(s)"
+        [rowHover]="true"
+        responsiveLayout="scroll">
+
+        <ng-template pTemplate="header">
+          <tr>
+            <th>Date</th>
+            <th>Mode de paiement</th>
+            <th>Référence</th>
+            <th class="text-right">Montant remboursé</th>
+          </tr>
+        </ng-template>
+
+        <ng-template pTemplate="body" let-remboursement>
+          <tr>
+            <td>
+              {{ remboursement.dateRemboursement | date:'dd/MM/yyyy' }}
+            </td>
+            <td>
+              {{ getModePaiementLabel(remboursement.modePaiement) }}
+            </td>
+            <td>{{ remboursement.referencePaiement || '—' }}</td>
+            <td class="text-right">
+              {{ formaterMontant(remboursement.montantRembourse) }}
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="4" class="empty-table">
+              Aucun remboursement enregistré pour ce contrat.
+            </td>
+          </tr>
+        </ng-template>
+
+      </p-table>
+    </div>
+
+  } @else if (!selectedContratId && !loadingContrats) {
+
+    <div class="empty-state">
+      <i class="pi pi-wallet"></i>
+      <h3>Aucun contrat sélectionné</h3>
+      <p>Sélectionnez un contrat pour consulter sa situation de caution.</p>
+    </div>
+
+  }
+
+  <!-- ====================================================== -->
+  <!-- DIALOGUE : NOUVELLE RETENUE -->
+  <!-- ====================================================== -->
+
+  <p-dialog
+    header="Nouvelle retenue de caution"
+    [(visible)]="dialogRetenueVisible"
+    [modal]="true"
+    [style]="{ width: '540px', maxWidth: '95vw' }"
+    [breakpoints]="{ '960px': '65vw', '640px': '95vw' }"
+    [draggable]="false"
+    [resizable]="false"
+    [closeOnEscape]="!enregistrementEnCours"
+    [closable]="!enregistrementEnCours"
+    styleClass="caution-dialog">
+
+    <div class="dialog-content">
+
+      <!-- INTRODUCTION -->
+      <div class="dialog-intro compact">
+        <div class="dialog-intro-icon warning-icon">
+          <i class="pi pi-minus-circle"></i>
+        </div>
+
+        <div>
+          <h4>Retenue sur la caution</h4>
+          <p>Montant conservé par le propriétaire.</p>
+        </div>
+      </div>
+
+      <!-- SOLDE DISPONIBLE -->
+      <div class="balance-info compact">
+        <div>
+          <span>Solde disponible</span>
+          <small>Montant maximal autorisé</small>
+        </div>
+
+        <strong>
+          {{ formaterMontant(situation?.soldeDisponible) }}
+        </strong>
+      </div>
+
+      <!-- MONTANT ET DATE -->
+      <div class="dialog-form-grid">
+
+        <div class="form-field">
+          <label for="montantRetenu">
+            Montant retenu (FCFA)
+            <span class="required-mark">*</span>
+          </label>
+
+          <input
+            id="montantRetenu"
+            type="number"
+            min="1"
+            [max]="situation?.soldeDisponible ?? 0"
+            step="1"
+            [(ngModel)]="retenueForm.montantRetenu"
+            name="montantRetenu"
+            class="form-control"
+            placeholder="Ex. : 50000">
+        </div>
+
+        <div class="form-field">
+          <label for="dateRetenue">
+            Date de la retenue
+            <span class="required-mark">*</span>
+          </label>
+
+          <input
+            id="dateRetenue"
+            type="date"
+            [(ngModel)]="retenueForm.dateRetenue"
+            name="dateRetenue"
+            class="form-control">
+        </div>
+
+      </div>
+
+      <!-- MOTIF -->
+      <div class="form-field">
+        <label for="motifRetenue">
+          Motif de la retenue
+          <span class="required-mark">*</span>
+        </label>
+
+        <input
+          id="motifRetenue"
+          type="text"
+          [(ngModel)]="retenueForm.motif"
+          name="motifRetenue"
+          maxlength="200"
+          class="form-control"
+          placeholder="Ex. : Réparations locatives">
+      </div>
+
+      <!-- DESCRIPTION -->
+      <div class="form-field">
+        <label for="descriptionRetenue">
+          Description des dommages ou réparations
+        </label>
+
+        <textarea
+          id="descriptionRetenue"
+          [(ngModel)]="retenueForm.description"
+          name="descriptionRetenue"
+          rows="2"
+          maxlength="1000"
+          class="form-control"
+          placeholder="Précisez les réparations ou dépenses concernées...">
+        </textarea>
+      </div>
+
+      <!-- OBSERVATIONS -->
+      <div class="form-field">
+        <label for="observationsRetenue">
+          Observations complémentaires
+        </label>
+
+        <textarea
+          id="observationsRetenue"
+          [(ngModel)]="retenueForm.observations"
+          name="observationsRetenue"
+          rows="2"
+          maxlength="1000"
+          class="form-control"
+          placeholder="Informations complémentaires...">
+        </textarea>
+      </div>
+
+      <div class="required-info">
+        <span class="required-mark">*</span>
+        Champs obligatoires
+      </div>
+
+    </div>
+
+    <ng-template pTemplate="footer">
+
+      <p-button
+        label="Annuler"
+        icon="pi pi-times"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="enregistrementEnCours"
+        (onClick)="dialogRetenueVisible = false">
+      </p-button>
+
+      <p-button
+        label="Enregistrer"
+        icon="pi pi-check"
+        severity="warn"
+        [loading]="enregistrementEnCours"
+        [disabled]="enregistrementEnCours"
+        (onClick)="enregistrerRetenue()">
+      </p-button>
+
+    </ng-template>
+
+  </p-dialog>
+
+  <!-- ====================================================== -->
+  <!-- DIALOGUE : NOUVEAU REMBOURSEMENT -->
+  <!-- ====================================================== -->
+
+  <p-dialog
+    header="Nouveau remboursement de caution"
+    [(visible)]="dialogRemboursementVisible"
+    [modal]="true"
+    [style]="{ width: '540px', maxWidth: '95vw' }"
+    [breakpoints]="{ '960px': '65vw', '640px': '95vw' }"
+    [draggable]="false"
+    [resizable]="false"
+    [closeOnEscape]="!enregistrementEnCours"
+    [closable]="!enregistrementEnCours"
+    styleClass="caution-dialog">
+
+    <div class="dialog-content">
+
+      <!-- INTRODUCTION -->
+      <div class="dialog-intro compact">
+        <div class="dialog-intro-icon success-icon">
+          <i class="pi pi-wallet"></i>
+        </div>
+
+        <div>
+          <h4>Remboursement au locataire</h4>
+          <p>Enregistrement du montant effectivement remboursé.</p>
+        </div>
+      </div>
+
+      <!-- SOLDE DISPONIBLE -->
+      <div class="balance-info compact">
+        <div>
+          <span>Solde disponible</span>
+          <small>Montant maximal remboursable</small>
+        </div>
+
+        <strong>
+          {{ formaterMontant(situation?.soldeDisponible) }}
+        </strong>
+      </div>
+
+      <!-- MONTANT ET DATE -->
+      <div class="dialog-form-grid">
+
+        <div class="form-field">
+          <label for="montantRembourse">
+            Montant remboursé (FCFA)
+            <span class="required-mark">*</span>
+          </label>
+
+          <input
+            id="montantRembourse"
+            type="number"
+            min="1"
+            [max]="situation?.soldeDisponible ?? 0"
+            step="1"
+            [(ngModel)]="remboursementForm.montantRembourse"
+            name="montantRembourse"
+            class="form-control"
+            placeholder="Ex. : 230000">
+        </div>
+
+        <div class="form-field">
+          <label for="dateRemboursement">
+            Date du remboursement
+            <span class="required-mark">*</span>
+          </label>
+
+          <input
+            id="dateRemboursement"
+            type="date"
+            [(ngModel)]="remboursementForm.dateRemboursement"
+            name="dateRemboursement"
+            class="form-control">
+        </div>
+
+      </div>
+
+      <!-- MODE DE PAIEMENT ET RÉFÉRENCE -->
+      <div class="dialog-form-grid">
+
+        <div class="form-field">
+          <label for="modePaiement">
+            Mode de paiement
+            <span class="required-mark">*</span>
+          </label>
+
+          <p-select
+            inputId="modePaiement"
+            [options]="modePaiementOptions"
+            [(ngModel)]="remboursementForm.modePaiement"
+            name="modePaiement"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Sélectionner"
+            [showClear]="true"
+            styleClass="w-full">
+          </p-select>
+        </div>
+
+        <div class="form-field">
+          <label for="referencePaiement">
+            Référence du paiement
+          </label>
+
+          <input
+            id="referencePaiement"
+            type="text"
+            [(ngModel)]="remboursementForm.referencePaiement"
+            name="referencePaiement"
+            maxlength="150"
+            class="form-control"
+            placeholder="N° transaction ou reçu">
+        </div>
+
+      </div>
+
+      <!-- OBSERVATIONS -->
+      <div class="form-field">
+        <label for="observationsRemboursement">
+          Observations
+        </label>
+
+        <textarea
+          id="observationsRemboursement"
+          [(ngModel)]="remboursementForm.observations"
+          name="observationsRemboursement"
+          rows="2"
+          maxlength="1000"
+          class="form-control"
+          placeholder="Informations complémentaires...">
+        </textarea>
+      </div>
+
+      <div class="required-info">
+        <span class="required-mark">*</span>
+        Champs obligatoires
+      </div>
+
+    </div>
+
+    <ng-template pTemplate="footer">
+
+      <p-button
+        label="Annuler"
+        icon="pi pi-times"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="enregistrementEnCours"
+        (onClick)="dialogRemboursementVisible = false">
+      </p-button>
+
+      <p-button
+        label="Enregistrer"
+        icon="pi pi-check"
+        severity="success"
+        [loading]="enregistrementEnCours"
+        [disabled]="enregistrementEnCours"
+        (onClick)="enregistrerRemboursement()">
+      </p-button>
+
+    </ng-template>
+
+  </p-dialog>
+
+</div>

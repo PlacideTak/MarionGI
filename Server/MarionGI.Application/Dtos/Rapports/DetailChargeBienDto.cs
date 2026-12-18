@@ -28,7 +28,15 @@ public class DetailChargeBienDto
 
     public decimal MontantTTC { get; set; }
 
+    // Somme des paiements réellement effectués.
+    public decimal MontantPaye { get; set; }
+
+    // Solde restant à payer.
+    public decimal MontantImpaye { get; set; }
+
+    // Date du dernier paiement effectué.
     public DateTime? DatePaiement { get; set; }
 
+    // Vrai uniquement si la dépense est intégralement payée.
     public bool EstPayee { get; set; }
 }

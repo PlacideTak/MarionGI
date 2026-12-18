@@ -4,8 +4,6 @@ using MarionGI.Domain.Enums;
 using MarionGI.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
 
-namespace MarionGI.Persistence.Repositories;
-
 public class RapportResultatFiscalRepository
     : IRapportResultatFiscalRepository
 {
@@ -13,7 +11,8 @@ public class RapportResultatFiscalRepository
 
     public RapportResultatFiscalRepository(MarionDbContext context)
     {
-        _context = context;
+        _context = context
+            ?? throw new ArgumentNullException(nameof(context));
     }
 
     // ============================================================
@@ -26,6 +25,7 @@ public class RapportResultatFiscalRepository
         DateTime dateFin,
         CancellationToken cancellationToken)
     {
+        var debut = dateDebut.Date;
         var dateFinExclusive = dateFin.Date.AddDays(1);
 
         var query = _context.Paiements
@@ -33,7 +33,7 @@ public class RapportResultatFiscalRepository
             .Where(p =>
                 !p.EstSupprime &&
                 p.StatutTransaction == StatutTransaction.Confirme &&
-                p.DatePaiement >= dateDebut &&
+                p.DatePaiement >= debut &&
                 p.DatePaiement < dateFinExclusive &&
                 !p.Contrat.EstSupprime &&
                 !p.Contrat.UniteLocative.EstSupprime &&
@@ -90,6 +90,7 @@ public class RapportResultatFiscalRepository
             DateTime dateFin,
             CancellationToken cancellationToken)
     {
+        var debut = dateDebut.Date;
         var dateFinExclusive = dateFin.Date.AddDays(1);
 
         return await _context.DeclarationsChargesBiens
@@ -98,20 +99,16 @@ public class RapportResultatFiscalRepository
             .Where(c =>
                 !c.EstSupprime &&
 
-                // Déclaration fiscale concernée.
                 !c.DeclarationFiscale.EstSupprime &&
                 c.DeclarationFiscale.SocieteId == societeId &&
 
-                // Charge et bien immobilier.
                 !c.ChargeBien.EstSupprime &&
                 !c.ChargeBien.BienImmobilier.EstSupprime &&
                 c.ChargeBien.BienImmobilier.SocieteId == societeId &&
 
-                // Période demandée.
-                c.DateDepense >= dateDebut &&
+                c.DateDepense >= debut &&
                 c.DateDepense < dateFinExclusive &&
 
-                // Seules les charges déductibles sont retenues.
                 (
                     c.StatutDeductibilite ==
                         StatutDeductibilite.Deductible ||
@@ -120,7 +117,6 @@ public class RapportResultatFiscalRepository
                         StatutDeductibilite.PartiellementDeductible
                 ) &&
 
-                // Montant fiscalement déductible renseigné.
                 c.MontantDeductibleFiscalement.HasValue &&
                 c.MontantDeductibleFiscalement.Value > 0m
             )
@@ -143,6 +139,7 @@ public class RapportResultatFiscalRepository
 
         return await _context.DeclarationsFiscales
             .AsNoTracking()
+            .Include(d => d.Reglements.Where(r => !r.EstSupprime))
             .Where(d =>
                 !d.EstSupprime &&
                 d.SocieteId == societeId &&
@@ -153,9 +150,12 @@ public class RapportResultatFiscalRepository
             .ToListAsync(cancellationToken);
     }
 
+
+
     // ============================================================
     // 4. RÈGLEMENTS FISCAUX
     // ============================================================
+
 
     public async Task<List<ReglementFiscal>>
         ObtenirReglementsFiscalAsync(
@@ -164,6 +164,7 @@ public class RapportResultatFiscalRepository
             DateTime dateFin,
             CancellationToken cancellationToken)
     {
+        var debut = dateDebut.Date;
         var dateFinExclusive = dateFin.Date.AddDays(1);
 
         return await _context.ReglementsFiscaux
@@ -173,7 +174,7 @@ public class RapportResultatFiscalRepository
                 !r.EstSupprime &&
                 !r.DeclarationFiscale.EstSupprime &&
                 r.DeclarationFiscale.SocieteId == societeId &&
-                r.DatePaiement >= dateDebut &&
+                r.DatePaiement >= debut &&
                 r.DatePaiement < dateFinExclusive)
             .OrderBy(r => r.DatePaiement)
             .ToListAsync(cancellationToken);
@@ -218,6 +219,7 @@ public class RapportResultatFiscalRepository
             DateTime dateFin,
             CancellationToken cancellationToken)
     {
+        var debut = dateDebut.Date;
         var dateFinExclusive = dateFin.Date.AddDays(1);
 
         var anneeDebut = dateDebut.Year;
@@ -231,15 +233,12 @@ public class RapportResultatFiscalRepository
                 p.AnneeFiscale >= anneeDebut &&
                 p.AnneeFiscale <= anneeFin &&
 
-                // Le paramètre doit être valide pendant
-                // au moins une partie de la période demandée.
                 p.DateDebutValidite < dateFinExclusive &&
                 (
                     !p.DateFinValidite.HasValue ||
-                    p.DateFinValidite.Value >= dateDebut
+                    p.DateFinValidite.Value >= debut
                 ) &&
 
-                // Paramètres généraux ou du régime demandé.
                 (
                     p.RegimeFiscalId == null ||
                     (
@@ -253,12 +252,50 @@ public class RapportResultatFiscalRepository
     }
 
     // ============================================================
+    // 7. CHARGES RÉELLES EFFECTIVEMENT PAYÉES
+    // ============================================================
+
+    public async Task<List<ChargeBien>>
+        ObtenirChargesReellesPayeesAsync(
+            Guid societeId,
+            DateTime dateDebut,
+            DateTime dateFin,
+            CancellationToken cancellationToken)
+    {
+        var debut = dateDebut.Date;
+        var dateFinExclusive = dateFin.Date.AddDays(1);
+
+        return await _context.ChargesBiens
+            .AsNoTracking()
+            .Include(c => c.BienImmobilier)
+
+            // Seuls les paiements actifs de la période sont chargés.
+            .Include(c => c.Paiements.Where(p =>
+                !p.EstSupprime &&
+                p.DatePaiement >= debut &&
+                p.DatePaiement < dateFinExclusive))
+
+            .Where(c =>
+                !c.EstSupprime &&
+                !c.BienImmobilier.EstSupprime &&
+                c.BienImmobilier.SocieteId == societeId &&
+
+                c.Paiements.Any(p =>
+                    !p.EstSupprime &&
+                    p.DatePaiement >= debut &&
+                    p.DatePaiement < dateFinExclusive)
+            )
+            .OrderBy(c => c.DateDepense)
+            .ToListAsync(cancellationToken);
+    }
+
+    // ============================================================
     // 8. NOM DE LA SOCIÉTÉ
     // ============================================================
 
     public async Task<string> ObtenirNomSocieteAsync(
-     Guid societeId,
-     CancellationToken cancellationToken)
+        Guid societeId,
+        CancellationToken cancellationToken)
     {
         var societe = await _context.Societes
             .AsNoTracking()
@@ -279,9 +316,10 @@ public class RapportResultatFiscalRepository
                 $"Aucun propriétaire actif trouvé pour l'identifiant {societeId}.");
         }
 
-        var nomAffichage = societe.TypePersonne == TypePersonne.PersonnePhysique
-            ? $"{societe.Prenom} {societe.Nom}".Trim()
-            : societe.Nom.Trim();
+        var nomAffichage =
+            societe.TypePersonne == TypePersonne.PersonnePhysique
+                ? $"{societe.Prenom} {societe.Nom}".Trim()
+                : societe.Nom.Trim();
 
         if (string.IsNullOrWhiteSpace(nomAffichage))
         {
@@ -290,32 +328,5 @@ public class RapportResultatFiscalRepository
         }
 
         return nomAffichage;
-    }
-
-    // ============================================================
-    // 7. CHARGES RÉELLES EFFECTIVEMENT PAYÉES
-    // ============================================================
-
-    public async Task<List<ChargeBien>>
-        ObtenirChargesReellesPayeesAsync(
-            Guid societeId,
-            DateTime dateDebut,
-            DateTime dateFin,
-            CancellationToken cancellationToken)
-    {
-        var dateFinExclusive = dateFin.Date.AddDays(1);
-
-        return await _context.ChargesBiens
-            .AsNoTracking()
-            .Include(c => c.BienImmobilier)
-            .Where(c =>
-                !c.EstSupprime &&
-                !c.BienImmobilier.EstSupprime &&
-                c.BienImmobilier.SocieteId == societeId &&
-                c.DatePaiement.HasValue &&
-                c.DatePaiement.Value >= dateDebut &&
-                c.DatePaiement.Value < dateFinExclusive)
-            .OrderBy(c => c.DatePaiement)
-            .ToListAsync(cancellationToken);
     }
 }

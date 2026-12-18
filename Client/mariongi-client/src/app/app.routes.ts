@@ -125,6 +125,16 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./dossiersfiscaux/dossiersfiscaux').then(m => m.DossiersFiscaux)
           },
+          {
+            path: 'reglementsfiscaux',
+            loadComponent: () =>
+              import('./reglementsfiscaux/reglementsfiscaux').then(m => m.ReglementsFiscaux)
+          },
+          {
+            path: 'cautions',
+            loadComponent: () =>
+              import('./cautions/cautions').then(m => m.Cautions)
+          },
         ]
       }
     ]

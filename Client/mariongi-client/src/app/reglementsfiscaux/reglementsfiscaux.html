@@ -1,0 +1,443 @@
+
+<p-toast></p-toast>
+<p-confirmDialog></p-confirmDialog>
+
+<div class="page-container">
+
+  <!-- EN-TÊTE -->
+  <div class="page-header">
+    <div>
+      <h2>Règlements fiscaux</h2>
+      <p>Suivi des paiements et des règlements des déclarations fiscales.</p>
+    </div>
+
+    <p-button
+      label="Nouveau règlement"
+      icon="pi pi-plus"
+      (onClick)="ouvrirNouveauReglement()">
+    </p-button>
+  </div>
+
+  <!-- INDICATEURS -->
+  <div class="stats-grid">
+
+    <div class="stat-card">
+      <div class="stat-icon total">
+        <i class="pi pi-list"></i>
+      </div>
+      <div>
+        <span class="stat-label">Nombre de règlements</span>
+        <strong>{{ nombreReglements }}</strong>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon confirme">
+        <i class="pi pi-check-circle"></i>
+      </div>
+      <div>
+        <span class="stat-label">Total confirmé</span>
+        <strong>{{ formaterMontant(totalConfirme) }}</strong>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon attente">
+        <i class="pi pi-clock"></i>
+      </div>
+      <div>
+        <span class="stat-label">Total en attente</span>
+        <strong>{{ formaterMontant(totalEnAttente) }}</strong>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FILTRES -->
+  <div class="filter-card">
+
+    <div class="filter-header">
+      <h3>Filtres</h3>
+
+      <p-button
+        label="Réinitialiser"
+        icon="pi pi-refresh"
+        severity="secondary"
+        [text]="true"
+        (onClick)="reinitialiserFiltres()">
+      </p-button>
+    </div>
+
+    <div class="filters-grid">
+
+      <div class="filter-field">
+        <label>Année fiscale</label>
+
+        <p-select
+          [options]="anneesDisponibles"
+          [(ngModel)]="filtreAnnee"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Toutes les années"
+          [showClear]="true"
+          appendTo="body">
+        </p-select>
+      </div>
+
+      <div class="filter-field">
+        <label>Type d'impôt</label>
+
+        <p-select
+          [options]="typeImpotOptions"
+          [(ngModel)]="filtreTypeImpot"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Tous les types"
+          [showClear]="true"
+          appendTo="body">
+        </p-select>
+      </div>
+
+      <div class="filter-field">
+        <label>Statut du règlement</label>
+
+        <p-select
+          [options]="statutOptions"
+          [(ngModel)]="filtreStatut"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Tous les statuts"
+          [showClear]="true"
+          appendTo="body">
+        </p-select>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- TABLEAU -->
+  <div class="table-card">
+
+    <div class="table-header">
+      <h3>Historique des règlements</h3>
+
+      <span class="result-count">
+        {{ reglementsFiltres.length }} résultat(s)
+      </span>
+    </div>
+
+    <p-table
+      [value]="reglementsFiltres"
+      [loading]="isLoading"
+      [paginator]="true"
+      [rows]="10"
+      [rowsPerPageOptions]="[10, 20, 50]"
+      [responsiveLayout]="'scroll'"
+      sortField="datePaiement"
+      [sortOrder]="-1"
+      dataKey="id"
+      emptyMessage="Aucun règlement fiscal trouvé.">
+
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Déclaration</th>
+          <th>Type de règlement</th>
+          <th>Date de paiement</th>
+          <th>Montant</th>
+          <th>Mode de paiement</th>
+          <th>Référence</th>
+          <th>Statut</th>
+          <th>Actions</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-reglement>
+        <tr>
+
+          <td>
+            <strong>
+              {{ getDeclarationLabel(reglement.declarationFiscaleId) }}
+            </strong>
+          </td>
+
+          <td>
+            {{ getTypeReglementLabel(reglement.typeReglement) }}
+          </td>
+
+          <td>
+            {{ formaterDate(reglement.datePaiement) }}
+          </td>
+
+          <td class="montant-cell">
+            {{ formaterMontant(reglement.montant) }}
+          </td>
+
+          <td>
+            {{ getModePaiementLabel(reglement.modePaiement) }}
+          </td>
+
+          <td>
+            {{ reglement.referencePaiement || '-' }}
+          </td>
+
+          <td>
+            <p-tag
+              [value]="getStatutLabel(reglement.statut)"
+              [severity]="getStatutSeverity(reglement.statut)">
+            </p-tag>
+          </td>
+
+          <td>
+            <div class="actions">
+
+              <p-button
+                *ngIf="reglement.statut === 1"
+                icon="pi pi-check"
+                severity="success"
+                [rounded]="true"
+                [text]="true"
+                pTooltip="Confirmer"
+                (onClick)="confirmerReglement(reglement)">
+              </p-button>
+
+              <p-button
+                *ngIf="reglement.statut === 1"
+                icon="pi pi-times"
+                severity="danger"
+                [rounded]="true"
+                [text]="true"
+                pTooltip="Rejeter"
+                (onClick)="ouvrirDialogRejet(reglement)">
+              </p-button>
+
+              <p-button
+                *ngIf="reglement.statut === 1 || reglement.statut === 2"
+                icon="pi pi-ban"
+                severity="secondary"
+                [rounded]="true"
+                [text]="true"
+                pTooltip="Annuler"
+                (onClick)="annulerReglement(reglement)">
+              </p-button>
+
+              <span
+                *ngIf="reglement.statut === 3 || reglement.statut === 4"
+                class="no-action">
+                -
+              </span>
+
+            </div>
+          </td>
+
+        </tr>
+      </ng-template>
+
+    </p-table>
+  </div>
+
+</div>
+
+<!-- ========================================================= -->
+<!-- DIALOGUE : NOUVEAU RÈGLEMENT -->
+<!-- ========================================================= -->
+
+<p-dialog
+  header="Enregistrer un règlement fiscal"
+  [(visible)]="afficherDialog"
+  [modal]="true"
+  [style]="{ width: '650px', maxWidth: '95vw' }"
+  [draggable]="false"
+  [resizable]="false">
+
+  <div class="dialog-form">
+
+    <div class="form-field full-width">
+      <label>Déclaration fiscale <span class="required">*</span></label>
+
+      <p-select
+        [options]="declarationOptions"
+        [(ngModel)]="declarationFiscaleId"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Sélectionner une déclaration"
+        [filter]="true"
+        filterPlaceholder="Rechercher une déclaration"
+        [showClear]="true"
+        appendTo="body"
+        (onChange)="onDeclarationChange()">
+      </p-select>
+    </div>
+
+    <div class="balance-info" *ngIf="declarationFiscaleId">
+
+      <span>Solde restant à payer</span>
+
+      <strong *ngIf="!isLoadingSolde && soldeRestant !== null">
+        {{ formaterMontant(soldeRestant) }}
+      </strong>
+
+      <span *ngIf="isLoadingSolde">
+        Chargement du solde...
+      </span>
+
+      <span
+        class="balance-zero"
+        *ngIf="!isLoadingSolde && soldeRestant === null">
+        Solde indisponible
+      </span>
+
+    </div>
+
+    <div class="form-field">
+      <label>Type de règlement <span class="required">*</span></label>
+
+      <p-select
+        [options]="typeReglementOptions"
+        [(ngModel)]="typeReglement"
+        optionLabel="label"
+        optionValue="value"
+        appendTo="body">
+      </p-select>
+    </div>
+
+    <div class="form-field">
+      <label>Montant (FCFA) <span class="required">*</span></label>
+
+      <p-inputnumber
+        [(ngModel)]="montant"
+        mode="decimal"
+        [min]="0"
+        [minFractionDigits]="0"
+        [maxFractionDigits]="0"
+        placeholder="Montant du règlement">
+      </p-inputnumber>
+    </div>
+
+    <div class="form-field">
+      <label>Date de paiement <span class="required">*</span></label>
+
+      <p-datepicker
+        [(ngModel)]="datePaiement"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        [showButtonBar]="true"
+        appendTo="body"
+        placeholder="Date de paiement">
+      </p-datepicker>
+    </div>
+
+    <div class="form-field">
+      <label>Mode de paiement <span class="required">*</span></label>
+
+      <p-select
+        [options]="modePaiementOptions"
+        [(ngModel)]="modePaiement"
+        optionLabel="label"
+        optionValue="value"
+        appendTo="body">
+      </p-select>
+    </div>
+
+    <div class="form-field">
+      <label>Référence du paiement</label>
+
+      <input
+        pInputText
+        [(ngModel)]="referencePaiement"
+        placeholder="Référence de transaction"
+      />
+    </div>
+
+    <div class="form-field">
+      <label>Référence de quittance</label>
+
+      <input
+        pInputText
+        [(ngModel)]="referenceQuittance"
+        placeholder="Référence de quittance"
+      />
+    </div>
+
+    <div class="form-field full-width">
+      <label>Observations</label>
+
+      <textarea
+        pTextarea
+        [(ngModel)]="observations"
+        rows="3"
+        [autoResize]="true"
+        placeholder="Observations éventuelles">
+      </textarea>
+    </div>
+
+  </div>
+
+  <ng-template pTemplate="footer">
+
+    <p-button
+      label="Fermer"
+      severity="secondary"
+      [outlined]="true"
+      (onClick)="afficherDialog = false">
+    </p-button>
+
+    <p-button
+      label="Enregistrer"
+      icon="pi pi-check"
+      [loading]="isSaving"
+      [disabled]="isSaving || isLoadingSolde"
+      (onClick)="enregistrerReglement()">
+    </p-button>
+
+  </ng-template>
+
+</p-dialog>
+
+<!-- ========================================================= -->
+<!-- DIALOGUE : REJET -->
+<!-- ========================================================= -->
+
+<p-dialog
+  header="Rejeter un règlement fiscal"
+  [(visible)]="afficherDialogRejet"
+  [modal]="true"
+  [style]="{ width: '500px', maxWidth: '95vw' }"
+  [draggable]="false"
+  [resizable]="false">
+
+  <div class="dialog-form">
+
+    <div class="form-field full-width">
+      <label>Motif du rejet <span class="required">*</span></label>
+
+      <textarea
+        pTextarea
+        [(ngModel)]="motifRejet"
+        rows="4"
+        [autoResize]="true"
+        placeholder="Préciser le motif du rejet">
+      </textarea>
+    </div>
+
+  </div>
+
+  <ng-template pTemplate="footer">
+
+    <p-button
+      label="Fermer"
+      severity="secondary"
+      [outlined]="true"
+      (onClick)="afficherDialogRejet = false">
+    </p-button>
+
+    <p-button
+      label="Rejeter le règlement"
+      icon="pi pi-times"
+      severity="danger"
+      [loading]="isSaving"
+      (onClick)="rejeterReglement()">
+    </p-button>
+
+  </ng-template>
+
+</p-dialog>

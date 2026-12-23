@@ -152,8 +152,8 @@ namespace MarionGI.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CheminJustificatif")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("datetime");
@@ -172,8 +172,8 @@ namespace MarionGI.Persistence.Migrations
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
@@ -183,8 +183,8 @@ namespace MarionGI.Persistence.Migrations
                         .HasColumnType("nvarchar(1000)");
 
                     b.Property<decimal?>("MontantDeductibleFiscalement")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal?>("MontantHT")
                         .HasPrecision(18, 2)
@@ -195,8 +195,8 @@ namespace MarionGI.Persistence.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("MontantTVA")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("NomFournisseur")
                         .HasMaxLength(200)
@@ -211,13 +211,11 @@ namespace MarionGI.Persistence.Migrations
                         .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("ReferenceFacture")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<int>("StatutDeductibilite")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasColumnType("int");
 
                     b.Property<int>("TypeCharge")
                         .HasColumnType("int");
@@ -227,13 +225,24 @@ namespace MarionGI.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UniteLocativeId")
-                        .HasDatabaseName("IX_ChargesBiens_UniteLocativeId");
-
                     b.HasIndex("BienImmobilierId", "DateDepense")
-                        .HasDatabaseName("IX_ChargesBiens_BienImmobilierId_DateDepense");
+                        .HasDatabaseName("IX_ChargesBiens_Bien_Date")
+                        .HasFilter("[EstSupprime] = 0");
 
-                    b.ToTable("ChargesBiens", (string)null);
+                    b.HasIndex("UniteLocativeId", "DateDepense")
+                        .HasDatabaseName("IX_ChargesBiens_Unite_Date")
+                        .HasFilter("[EstSupprime] = 0");
+
+                    b.ToTable("ChargesBiens", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ChargesBiens_MontantDeductible", "[MontantDeductibleFiscalement] IS NULL OR ([MontantDeductibleFiscalement] >= 0 AND [MontantDeductibleFiscalement] <= [MontantTTC])");
+
+                            t.HasCheckConstraint("CK_ChargesBiens_MontantHT", "[MontantHT] IS NULL OR [MontantHT] >= 0");
+
+                            t.HasCheckConstraint("CK_ChargesBiens_MontantTTC", "[MontantTTC] > 0");
+
+                            t.HasCheckConstraint("CK_ChargesBiens_MontantTVA", "[MontantTVA] IS NULL OR [MontantTVA] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.Contrat", b =>
@@ -339,6 +348,54 @@ namespace MarionGI.Persistence.Migrations
                     b.ToTable("Contrats");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.DeclarationBienFiscal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BienImmobilierId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("DateSuppression")
+                        .HasColumnType("datetime");
+
+                    b.Property<Guid>("DeclarationFiscaleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("EstSupprime")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("MontantValeurRetenue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("TypeValeurRetenue")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ValeurFiscaleBienId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BienImmobilierId");
+
+                    b.HasIndex("ValeurFiscaleBienId");
+
+                    b.HasIndex("DeclarationFiscaleId", "BienImmobilierId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_DeclarationsBiensFiscaux_Declaration_Bien")
+                        .HasFilter("[EstSupprime] = 0");
+
+                    b.ToTable("DeclarationsBiensFiscaux", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DeclarationsBiensFiscaux_MontantValeurRetenue", "[MontantValeurRetenue] > 0");
+                        });
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.DeclarationChargeBien", b =>
                 {
                     b.Property<Guid>("Id")
@@ -426,6 +483,14 @@ namespace MarionGI.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("CodeRegleTauxCac")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CodeRegleTauxImpot")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime?>("DateCalcul")
                         .HasColumnType("datetime");
 
@@ -481,6 +546,14 @@ namespace MarionGI.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("ReferenceLegaleTauxCac")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReferenceLegaleTauxImpot")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<decimal?>("RevenuNetFoncier")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -501,7 +574,12 @@ namespace MarionGI.Persistence.Migrations
                         .HasDefaultValue(1);
 
                     b.Property<decimal?>("TauxCac")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("TauxImpotApplique")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal?>("TotalLoyersBruts")
                         .HasPrecision(18, 2)
@@ -512,22 +590,22 @@ namespace MarionGI.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BienImmobilierId");
+
                     b.HasIndex("DossierFiscalId");
 
                     b.HasIndex("OptionDeductionFiscaleId");
 
-                    b.HasIndex("BienImmobilierId", "AnneeFiscale")
-                        .IsUnique()
-                        .HasDatabaseName("IX_DeclarationsFiscales_ProprieteFonciere_Bien_Annee")
-                        .HasFilter("[EstSupprime] = 0 AND [TypeImpot] = 1 AND [BienImmobilierId] IS NOT NULL");
-
-                    b.HasIndex("SocieteId", "AnneeFiscale")
-                        .IsUnique()
-                        .HasDatabaseName("IX_DeclarationsFiscales_RevenusFonciers_Societe_Annee")
-                        .HasFilter("[EstSupprime] = 0 AND [TypeImpot] = 2 AND [BienImmobilierId] IS NULL");
-
                     b.HasIndex("SocieteId", "AnneeFiscale", "TypeImpot")
                         .HasDatabaseName("IX_DeclarationsFiscales_Societe_Annee_Type");
+
+                    b.HasIndex(new[] { "SocieteId", "AnneeFiscale" }, "IX_DeclarationsFiscales_ProprieteFonciere_Societe_Annee")
+                        .IsUnique()
+                        .HasFilter("[EstSupprime] = 0 AND [TypeImpot] = 1 AND [BienImmobilierId] IS NULL");
+
+                    b.HasIndex(new[] { "SocieteId", "AnneeFiscale" }, "IX_DeclarationsFiscales_RevenusFonciers_Societe_Annee")
+                        .IsUnique()
+                        .HasFilter("[EstSupprime] = 0 AND [TypeImpot] = 2 AND [BienImmobilierId] IS NULL");
 
                     b.ToTable("DeclarationsFiscales", (string)null);
                 });
@@ -1370,7 +1448,8 @@ namespace MarionGI.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CheminJustificatif")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<Guid>("ContratId")
                         .HasColumnType("uniqueidentifier");
@@ -1391,19 +1470,26 @@ namespace MarionGI.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("MontantRembourse")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Observations")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("ReferencePaiement")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ContratId");
+                    b.HasIndex("ContratId")
+                        .HasDatabaseName("IX_RemboursementsCaution_ContratId");
 
-                    b.ToTable("RemboursementCaution");
+                    b.ToTable("RemboursementCaution", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RemboursementsCaution_MontantRembourse", "[MontantRembourse] > 0");
+                        });
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.RetenueCaution", b =>
@@ -1413,7 +1499,8 @@ namespace MarionGI.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CheminJustificatif")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<Guid>("ContratId")
                         .HasColumnType("uniqueidentifier");
@@ -1428,26 +1515,34 @@ namespace MarionGI.Persistence.Migrations
                         .HasColumnType("datetime");
 
                     b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("bit");
 
                     b.Property<decimal>("MontantRetenu")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Motif")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Observations")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ContratId");
+                    b.HasIndex("ContratId")
+                        .HasDatabaseName("IX_RetenuesCaution_ContratId");
 
-                    b.ToTable("RetenueCaution");
+                    b.ToTable("RetenueCaution", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RetenuesCaution_MontantRetenu", "[MontantRetenu] > 0");
+                        });
                 });
 
             modelBuilder.Entity("MarionGI.Domain.Entities.Societe", b =>
@@ -2178,6 +2273,33 @@ namespace MarionGI.Persistence.Migrations
                     b.Navigation("UniteLocative");
                 });
 
+            modelBuilder.Entity("MarionGI.Domain.Entities.DeclarationBienFiscal", b =>
+                {
+                    b.HasOne("MarionGI.Domain.Entities.BienImmobilier", "BienImmobilier")
+                        .WithMany()
+                        .HasForeignKey("BienImmobilierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MarionGI.Domain.Entities.DeclarationFiscale", "DeclarationFiscale")
+                        .WithMany("BiensRetenus")
+                        .HasForeignKey("DeclarationFiscaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MarionGI.Domain.Entities.ValeurFiscaleBien", "ValeurFiscaleBien")
+                        .WithMany()
+                        .HasForeignKey("ValeurFiscaleBienId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BienImmobilier");
+
+                    b.Navigation("DeclarationFiscale");
+
+                    b.Navigation("ValeurFiscaleBien");
+                });
+
             modelBuilder.Entity("MarionGI.Domain.Entities.DeclarationChargeBien", b =>
                 {
                     b.HasOne("MarionGI.Domain.Entities.ChargeBien", "ChargeBien")
@@ -2535,6 +2657,8 @@ namespace MarionGI.Persistence.Migrations
 
             modelBuilder.Entity("MarionGI.Domain.Entities.DeclarationFiscale", b =>
                 {
+                    b.Navigation("BiensRetenus");
+
                     b.Navigation("ChargesRetenues");
 
                     b.Navigation("Reglements");

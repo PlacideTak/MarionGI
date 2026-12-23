@@ -15,6 +15,9 @@ public class CalculFiscalRepository : ICalculFiscalRepository
         _context = context;
     }
 
+    // ============================================================
+    // PARAMÈTRES FISCAUX
+    // ============================================================
 
     public async Task<List<ParametreFiscal>> ObtenirParametresFiscauxAsync(
         string codeRegime,
@@ -23,7 +26,7 @@ public class CalculFiscalRepository : ICalculFiscalRepository
         CancellationToken cancellationToken)
     {
         var debutAnnee = new DateTime(anneeFiscale, 1, 1);
-        var finAnnee = new DateTime(anneeFiscale, 12, 31, 23, 59, 59);
+        var finAnnee = debutAnnee.AddYears(1);
 
         return await _context.ParametresFiscaux
             .AsNoTracking()
@@ -32,7 +35,7 @@ public class CalculFiscalRepository : ICalculFiscalRepository
                 !p.EstSupprime &&
                 p.AnneeFiscale == anneeFiscale &&
                 p.TypeImpot == typeImpot &&
-                p.DateDebutValidite <= finAnnee &&
+                p.DateDebutValidite < finAnnee &&
                 (!p.DateFinValidite.HasValue ||
                  p.DateFinValidite.Value >= debutAnnee) &&
                 (
@@ -46,11 +49,55 @@ public class CalculFiscalRepository : ICalculFiscalRepository
             .ToListAsync(cancellationToken);
     }
 
+    // ============================================================
+    // VALEURS FISCALES DÉCLARATIVES
+    // ============================================================
+
+    public async Task<List<ValeurFiscaleBien>> ObtenirValeursDeclarativesAsync(
+        Guid societeId,
+        int anneeFiscale,
+        TypeValeurFiscale typeValeur,
+        CancellationToken cancellationToken)
+    {
+        return await _context.ValeursFiscalesBiens
+            .AsNoTracking()
+            .Include(v => v.BienImmobilier)
+            .Where(v =>
+                !v.EstSupprime &&
+                v.AnneeFiscale == anneeFiscale &&
+                v.TypeValeur == typeValeur &&
+                v.BienImmobilier != null &&
+                !v.BienImmobilier.EstSupprime &&
+                v.BienImmobilier.SocieteId == societeId)
+            .OrderBy(v => v.BienImmobilier.Reference)
+            .ToListAsync(cancellationToken);
+    }
+
+    // ============================================================
+    // BIENS ACTIFS D'UNE SOCIÉTÉ
+    // ============================================================
+
+    public async Task<List<BienImmobilier>> ObtenirBiensActifsAsync(
+        Guid societeId,
+        CancellationToken cancellationToken)
+    {
+        return await _context.BiensImmobiliers
+            .AsNoTracking()
+            .Where(b =>
+                !b.EstSupprime &&
+                b.SocieteId == societeId)
+            .OrderBy(b => b.Reference)
+            .ToListAsync(cancellationToken);
+    }
+
+    // ============================================================
+    // LOYERS ENCAISSÉS PAR TRIMESTRE
+    // ============================================================
 
     public async Task<Dictionary<int, decimal>> CalculerLoyersParTrimestreAsync(
-    Guid societeId,
-    int anneeFiscale,
-    CancellationToken cancellationToken)
+        Guid societeId,
+        int anneeFiscale,
+        CancellationToken cancellationToken)
     {
         var debutAnnee = new DateTime(anneeFiscale, 1, 1);
         var finAnnee = debutAnnee.AddYears(1);
@@ -121,6 +168,10 @@ public class CalculFiscalRepository : ICalculFiscalRepository
         return resultats;
     }
 
+    // ============================================================
+    // RÉCUPÉRER UNE DÉCLARATION
+    // ============================================================
+
     public async Task<DeclarationFiscale?> ObtenirDeclarationAsync(
         Guid declarationId,
         Guid societeId,
@@ -133,6 +184,10 @@ public class CalculFiscalRepository : ICalculFiscalRepository
                 !d.EstSupprime,
                 cancellationToken);
     }
+
+    // ============================================================
+    // OPTION DE DÉDUCTION
+    // ============================================================
 
     public async Task<OptionDeductionFiscale?> ObtenirOptionDeductionAsync(
         Guid optionId,
@@ -149,6 +204,10 @@ public class CalculFiscalRepository : ICalculFiscalRepository
                 !o.EstSupprime,
                 cancellationToken);
     }
+
+    // ============================================================
+    // VÉRIFIER L'EXISTENCE D'UN BIEN
+    // ============================================================
 
     public async Task<bool> BienExisteAsync(
         Guid bienImmobilierId,
@@ -177,9 +236,6 @@ public class CalculFiscalRepository : ICalculFiscalRepository
         var debutAnnee = new DateTime(anneeFiscale, 1, 1);
         var debutAnneeSuivante = debutAnnee.AddYears(1);
 
-        // Paiements confirmés, encaissés pendant l'année fiscale
-        // et appartenant à la société concernée.
-
         var query = _context.Paiements
             .AsNoTracking()
             .Where(p =>
@@ -190,22 +246,17 @@ public class CalculFiscalRepository : ICalculFiscalRepository
                 !p.Contrat.EstSupprime &&
                 !p.Contrat.UniteLocative.EstSupprime &&
                 !p.Contrat.UniteLocative.BienImmobilier.EstSupprime &&
-                p.Contrat.UniteLocative.BienImmobilier.SocieteId ==
-                    societeId);
+                p.Contrat.UniteLocative.BienImmobilier.SocieteId == societeId);
 
         if (bienImmobilierId.HasValue)
         {
             query = query.Where(p =>
                 p.Contrat.UniteLocative.BienImmobilierId ==
-                    bienImmobilierId.Value);
+                bienImmobilierId.Value);
         }
 
-        // Les anciens paiements sans TypePaiement ne peuvent pas
-        // être automatiquement considérés comme des loyers.
-        // Leur nature doit être régularisée.
-
-        var paiementSansType = await query.AnyAsync(p =>
-            p.TypePaiement == null,
+        var paiementSansType = await query.AnyAsync(
+            p => p.TypePaiement == null,
             cancellationToken);
 
         if (paiementSansType)
@@ -216,21 +267,16 @@ public class CalculFiscalRepository : ICalculFiscalRepository
                 "de paiement. Ces paiements historiques doivent être régularisés.");
         }
 
-        // Seuls les paiements de type Loyer sont contrôlés
-        // et comptabilisés dans les revenus fonciers.
-        //
-        // Les paiements de charges locatives, de caution et autres
-        // sont volontairement exclus de cette vérification.
+        var paiementsLoyers = query.Where(
+            p => p.TypePaiement == TypePaiement.Loyer);
 
-        var paiementsLoyers = query.Where(p =>
-            p.TypePaiement == TypePaiement.Loyer);
-
-        var paiementLoyerNonVentile = await paiementsLoyers.AnyAsync(p =>
-            p.MontantLoyerEncaisse == null ||
-            p.MontantChargesLocativesEncaisse == null ||
-            p.MontantLoyerEncaisse < 0m ||
-            p.MontantChargesLocativesEncaisse < 0m ||
-            p.MontantLoyerEncaisse +
+        var paiementLoyerNonVentile = await paiementsLoyers.AnyAsync(
+            p =>
+                p.MontantLoyerEncaisse == null ||
+                p.MontantChargesLocativesEncaisse == null ||
+                p.MontantLoyerEncaisse < 0m ||
+                p.MontantChargesLocativesEncaisse < 0m ||
+                p.MontantLoyerEncaisse +
                 p.MontantChargesLocativesEncaisse != p.Montant,
             cancellationToken);
 
@@ -241,10 +287,6 @@ public class CalculFiscalRepository : ICalculFiscalRepository
                 "un ou plusieurs paiements de loyer confirmés ne possèdent pas " +
                 "une ventilation fiable. Ces paiements doivent être régularisés.");
         }
-
-        // Additionner exclusivement les montants de loyers réellement encaissés.
-        // Les versements partiels sont pris en compte.
-        // Chaque paiement est comptabilisé une seule fois.
 
         return await paiementsLoyers.SumAsync(
             p => p.MontantLoyerEncaisse!.Value,
@@ -280,15 +322,10 @@ public class CalculFiscalRepository : ICalculFiscalRepository
                 c.DateDepense >= debutAnnee &&
                 c.DateDepense < debutAnneeSuivante);
 
-        // Pour une déclaration globale, aucune restriction
-        // par immeuble : toutes les charges retenues de la société
-        // sont récupérées.
-
         if (bienImmobilierId.HasValue)
         {
             query = query.Where(c =>
-                c.ChargeBien.BienImmobilierId ==
-                    bienImmobilierId.Value);
+                c.ChargeBien.BienImmobilierId == bienImmobilierId.Value);
         }
 
         return await query.ToListAsync(cancellationToken);
@@ -334,5 +371,178 @@ public class CalculFiscalRepository : ICalculFiscalRepository
         }
 
         return valeurs.SingleOrDefault();
+    }
+
+    // ============================================================
+    // REMPLACER LES BIENS RETENUS DANS UNE DÉCLARATION
+    // ============================================================
+
+    public async Task RemplacerBiensRetenusAsync(
+        Guid declarationId,
+        IReadOnlyCollection<DeclarationBienFiscal> biensRetenus,
+        CancellationToken cancellationToken)
+    {
+        if (declarationId == Guid.Empty)
+        {
+            throw new ArgumentException(
+                "L'identifiant de la déclaration est obligatoire.",
+                nameof(declarationId));
+        }
+
+        ArgumentNullException.ThrowIfNull(biensRetenus);
+
+        // 1. Vérifier que la déclaration existe et est active.
+
+        var declaration = await _context.DeclarationsFiscales
+            .FirstOrDefaultAsync(d =>
+                d.Id == declarationId &&
+                !d.EstSupprime,
+                cancellationToken);
+
+        if (declaration == null)
+        {
+            throw new InvalidOperationException(
+                "La déclaration fiscale est introuvable ou supprimée.");
+        }
+
+        if (declaration.TypeImpot != TypeImpotFiscal.ProprieteFonciere ||
+            declaration.BienImmobilierId.HasValue)
+        {
+            throw new InvalidOperationException(
+                "Les biens retenus ne peuvent être remplacés que pour une déclaration globale de propriété foncière.");
+        }
+
+        // 2. Valider les nouvelles lignes avant toute modification.
+
+        foreach (var bienRetenu in biensRetenus)
+        {
+            if (bienRetenu == null)
+            {
+                throw new InvalidOperationException(
+                    "Une ligne de bien retenu ne peut pas être nulle.");
+            }
+
+            if (bienRetenu.DeclarationFiscaleId != declarationId)
+            {
+                throw new InvalidOperationException(
+                    "Un bien retenu ne correspond pas à la déclaration fiscale.");
+            }
+
+            if (bienRetenu.BienImmobilierId == Guid.Empty ||
+                bienRetenu.ValeurFiscaleBienId == Guid.Empty)
+            {
+                throw new InvalidOperationException(
+                    "Les identifiants du bien et de sa valeur fiscale sont obligatoires.");
+            }
+
+            if (bienRetenu.MontantValeurRetenue <= 0m)
+            {
+                throw new InvalidOperationException(
+                    "Le montant de la valeur fiscale retenue doit être supérieur à zéro.");
+            }
+
+            if (!Enum.IsDefined(typeof(TypeValeurFiscale),
+                    bienRetenu.TypeValeurRetenue))
+            {
+                throw new InvalidOperationException(
+                    "Le type de valeur fiscale retenue est invalide.");
+            }
+        }
+
+        // 3. Refuser les doublons de biens.
+
+        var doublons = biensRetenus
+            .GroupBy(b => b.BienImmobilierId)
+            .Any(g => g.Count() > 1);
+
+        if (doublons)
+        {
+            throw new InvalidOperationException(
+                "Un même bien immobilier ne peut apparaître plusieurs fois dans une déclaration.");
+        }
+
+        // 4. Vérifier les biens et les valeurs fiscales en base.
+        // Chaque valeur doit appartenir au bien indiqué,
+        // à la société de la déclaration et à son année fiscale.
+
+        var valeursIds = biensRetenus
+            .Select(b => b.ValeurFiscaleBienId)
+            .Distinct()
+            .ToList();
+
+        var valeursExistantes = await _context.ValeursFiscalesBiens
+            .AsNoTracking()
+            .Where(v =>
+                valeursIds.Contains(v.Id) &&
+                !v.EstSupprime &&
+                v.AnneeFiscale == declaration.AnneeFiscale &&
+                v.TypeValeur == TypeValeurFiscale.Estimee &&
+                v.BienImmobilier != null &&
+                !v.BienImmobilier.EstSupprime &&
+                v.BienImmobilier.SocieteId == declaration.SocieteId)
+            .Select(v => new
+            {
+                v.Id,
+                v.BienImmobilierId,
+                v.Montant,
+                v.TypeValeur
+            })
+            .ToListAsync(cancellationToken);
+
+        if (valeursExistantes.Count != biensRetenus.Count)
+        {
+            throw new InvalidOperationException(
+                "Une ou plusieurs valeurs fiscales retenues sont introuvables, supprimées ou ne correspondent pas à la société et à l'année de la déclaration.");
+        }
+
+        var valeursParId = valeursExistantes.ToDictionary(v => v.Id);
+
+        foreach (var bienRetenu in biensRetenus)
+        {
+            if (!valeursParId.TryGetValue(
+                    bienRetenu.ValeurFiscaleBienId,
+                    out var valeur))
+            {
+                throw new InvalidOperationException(
+                    "La valeur fiscale associée à un bien retenu est introuvable.");
+            }
+
+            if (valeur.BienImmobilierId != bienRetenu.BienImmobilierId)
+            {
+                throw new InvalidOperationException(
+                    "La valeur fiscale retenue n'appartient pas au bien immobilier indiqué.");
+            }
+
+            if (valeur.Montant != bienRetenu.MontantValeurRetenue ||
+                valeur.TypeValeur != bienRetenu.TypeValeurRetenue)
+            {
+                throw new InvalidOperationException(
+                    "Les informations de la valeur fiscale retenue ne correspondent plus à la valeur enregistrée.");
+            }
+        }
+
+        // 5. Récupérer les anciennes lignes actives.
+
+        var anciennesLignes = await _context.DeclarationsBiensFiscaux
+            .Where(d =>
+                d.DeclarationFiscaleId == declarationId &&
+                !d.EstSupprime)
+            .ToListAsync(cancellationToken);
+
+        // 6. Supprimer logiquement les anciennes lignes.
+
+        var dateSuppression = DateTime.UtcNow;
+
+        foreach (var ancienneLigne in anciennesLignes)
+        {
+            ancienneLigne.EstSupprime = true;
+            ancienneLigne.DateSuppression = dateSuppression;
+        }
+
+        // 7. Ajouter les nouvelles lignes.
+
+        await _context.DeclarationsBiensFiscaux.AddRangeAsync(
+            biensRetenus,
+            cancellationToken);
     }
 }

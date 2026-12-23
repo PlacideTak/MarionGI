@@ -1,4 +1,4 @@
-
+```html
 <p-toast position="top-right"></p-toast>
 
 <p-confirmDialog></p-confirmDialog>
@@ -30,63 +30,46 @@
 
   <div class="summary-grid">
 
-    <!-- Nombre d'options -->
     <div class="summary-card">
       <div class="summary-card__icon summary-card__icon--blue">
         <i class="pi pi-calculator"></i>
       </div>
 
       <div class="summary-card__content">
-        <span class="summary-card__label">
-          Nombre d'options
-        </span>
-
-        <strong class="summary-card__value">
-          {{ nombreOptions }}
-        </strong>
-
+        <span class="summary-card__label">Nombre d'options</span>
+        <strong class="summary-card__value">{{ nombreOptions }}</strong>
         <span class="summary-card__description">
           Année fiscale sélectionnée
         </span>
       </div>
     </div>
 
-    <!-- Options verrouillées -->
     <div class="summary-card">
       <div class="summary-card__icon summary-card__icon--green">
         <i class="pi pi-lock"></i>
       </div>
 
       <div class="summary-card__content">
-        <span class="summary-card__label">
-          Options verrouillées
-        </span>
-
+        <span class="summary-card__label">Options verrouillées</span>
         <strong class="summary-card__value">
           {{ nombreOptionsVerrouillees }}
         </strong>
-
         <span class="summary-card__description">
           Options protégées
         </span>
       </div>
     </div>
 
-    <!-- Options modifiables -->
     <div class="summary-card">
       <div class="summary-card__icon summary-card__icon--orange">
         <i class="pi pi-pencil"></i>
       </div>
 
       <div class="summary-card__content">
-        <span class="summary-card__label">
-          Options modifiables
-        </span>
-
+        <span class="summary-card__label">Options modifiables</span>
         <strong class="summary-card__value">
           {{ nombreOptionsModifiables }}
         </strong>
-
         <span class="summary-card__description">
           Options non verrouillées
         </span>
@@ -96,7 +79,7 @@
   </div>
 
   <!-- ========================================================
-       FILTRES DE RECHERCHE
+       FILTRES
        ======================================================== -->
 
   <div class="content-card">
@@ -113,9 +96,7 @@
     <div class="filters-grid">
 
       <div class="filter-field">
-        <label for="anneeFiltre">
-          Année fiscale
-        </label>
+        <label for="anneeFiltre">Année fiscale</label>
 
         <input
           id="anneeFiltre"
@@ -150,7 +131,7 @@
   </div>
 
   <!-- ========================================================
-       LISTE DES OPTIONS FISCALES
+       LISTE DES OPTIONS
        ======================================================== -->
 
   <div class="content-card">
@@ -180,35 +161,36 @@
       dataKey="id"
       emptyMessage="Aucune option de déduction fiscale trouvée.">
 
-      <!-- En-tête -->
       <ng-template pTemplate="header">
         <tr>
+          <th>Société</th>
           <th>Année fiscale</th>
           <th>Mode de déduction</th>
           <th>Date de confirmation</th>
+          <th>Date de verrouillage</th>
           <th>Statut</th>
           <th>Observations</th>
           <th class="actions-column">Actions</th>
         </tr>
       </ng-template>
 
-      <!-- Corps -->
       <ng-template pTemplate="body" let-option>
         <tr>
 
-          <!-- Année fiscale -->
+          <td>
+            {{ option.nomSociete || 'Société courante' }}
+          </td>
+
           <td>
             <strong>{{ option.anneeFiscale }}</strong>
           </td>
 
-          <!-- Mode de déduction -->
           <td>
             <span class="mode-label">
               {{ libelleModeDeduction(option.modeDeduction) }}
             </span>
           </td>
 
-          <!-- Date de confirmation -->
           <td>
             {{
               option.dateConfirmation
@@ -217,7 +199,14 @@
             }}
           </td>
 
-          <!-- Statut -->
+          <td>
+            {{
+              option.dateVerrouillage
+                ? (option.dateVerrouillage | date:'dd/MM/yyyy')
+                : '—'
+            }}
+          </td>
+
           <td>
             <p-tag
               [value]="option.estVerrouillee ? 'Verrouillée' : 'Modifiable'"
@@ -225,18 +214,15 @@
             </p-tag>
           </td>
 
-          <!-- Observations -->
           <td>
             <span class="observations">
               {{ option.observations || '—' }}
             </span>
           </td>
 
-          <!-- Actions -->
           <td>
             <div class="table-actions">
 
-              <!-- Modifier -->
               <p-button
                 icon="pi pi-pencil"
                 severity="secondary"
@@ -247,7 +233,6 @@
                 (onClick)="ouvrirModification(option)">
               </p-button>
 
-              <!-- Verrouiller -->
               <p-button
                 icon="pi pi-lock"
                 severity="success"
@@ -258,13 +243,13 @@
                 (onClick)="confirmerVerrouillage(option)">
               </p-button>
 
-              <!-- Supprimer -->
               <p-button
                 icon="pi pi-trash"
                 severity="danger"
                 [text]="true"
                 [rounded]="true"
                 pTooltip="Supprimer"
+                [disabled]="estVerrouillee(option)"
                 (onClick)="confirmerSuppression(option)">
               </p-button>
 
@@ -274,10 +259,10 @@
         </tr>
       </ng-template>
 
-      <!-- État vide -->
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="6">
+          <td colspan="8">
+
             <div class="empty-state">
               <i class="pi pi-calculator"></i>
 
@@ -298,6 +283,7 @@
                 (onClick)="ouvrirCreation()">
               </p-button>
             </div>
+
           </td>
         </tr>
       </ng-template>
@@ -324,7 +310,6 @@
     ? 'Modifier une option fiscale'
     : 'Nouvelle option de déduction fiscale'">
 
-  <!-- Introduction -->
   <div class="dialog-intro">
     <p>
       Définissez le mode de déduction fiscale applicable
@@ -332,12 +317,12 @@
     </p>
   </div>
 
-  <!-- Formulaire -->
   <form [formGroup]="formulaire">
 
     <div class="form-grid">
 
       <!-- Année fiscale -->
+
       <div class="form-field full-width">
 
         <label for="anneeFiscale">
@@ -366,6 +351,7 @@
       </div>
 
       <!-- Mode de déduction -->
+
       <div class="form-field full-width">
 
         <label for="modeDeduction">
@@ -400,7 +386,33 @@
 
       </div>
 
+      <!-- Date de confirmation -->
+
+      <div class="form-field full-width">
+
+        <label for="dateConfirmation">
+          Date de confirmation
+        </label>
+
+        <p-datepicker
+          inputId="dateConfirmation"
+          formControlName="dateConfirmation"
+          dateFormat="dd/mm/yy"
+          [showIcon]="true"
+          [showButtonBar]="true"
+          appendTo="body"
+          styleClass="w-full"
+          placeholder="Sélectionner une date">
+        </p-datepicker>
+
+        <small class="field-hint">
+          Date à laquelle la société confirme son choix de déduction fiscale.
+        </small>
+
+      </div>
+
       <!-- Observations -->
+
       <div class="form-field full-width">
 
         <label for="observations">
@@ -422,11 +434,34 @@
 
       </div>
 
+      <!-- Information sur le verrouillage -->
+
+      @if (modeModification && estOptionVerrouillee) {
+        <div class="form-field full-width">
+
+          <p-tag
+            value="Option verrouillée"
+            severity="success">
+          </p-tag>
+
+          <small class="field-hint">
+            Cette option est verrouillée et ne peut plus être modifiée.
+          </small>
+
+          @if (dateVerrouillageFormulaire) {
+            <small class="field-hint">
+              Date de verrouillage :
+              {{ dateVerrouillageFormulaire | date:'dd/MM/yyyy' }}
+            </small>
+          }
+
+        </div>
+      }
+
     </div>
 
   </form>
 
-  <!-- Pied du dialogue -->
   <ng-template pTemplate="footer">
 
     <div class="dialog-actions">
@@ -446,7 +481,7 @@
           : 'Créer l’option'"
         icon="pi pi-check"
         [loading]="enregistrement"
-        [disabled]="enregistrement"
+        [disabled]="enregistrement || estOptionVerrouillee"
         (onClick)="enregistrer()">
       </p-button>
 
@@ -455,3 +490,4 @@
   </ng-template>
 
 </p-dialog>
+```

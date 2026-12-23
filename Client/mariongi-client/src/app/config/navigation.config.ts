@@ -1,3 +1,4 @@
+
 import { NavItem } from '../dashboard/dashboard.models';
 import { ROLES } from '../models/gestimmo.models';
 
@@ -96,10 +97,12 @@ export const APP_NAV_ITEMS: NavItem[] = [
     label: 'Fiscalité',
     icon: 'pi pi-calculator',
     children: [
+
+      // 1. CONFIGURATION FISCALE
       {
-        label: 'Options de déduction',
-        icon: 'pi pi-sliders-h',
-        route: 'optionsdeductionfiscales',
+        label: 'Régimes fiscaux',
+        icon: 'pi pi-briefcase',
+        route: 'regimesfiscaux',
         roles: GESTION_ROLES
       },
       {
@@ -109,29 +112,32 @@ export const APP_NAV_ITEMS: NavItem[] = [
         roles: GESTION_ROLES
       },
       {
-        label: 'Régimes fiscaux',
-        icon: 'pi pi-briefcase',
-        route: 'regimesfiscaux',
-        roles: GESTION_ROLES
-      },
-      {
         label: 'Tranches IRPP',
         icon: 'pi pi-percentage',
         route: 'tranchesirpp',
         roles: GESTION_ROLES
       },
       {
-        label: 'Valeurs fiscales',
+        label: 'Valeurs fiscales des biens',
         icon: 'pi pi-chart-line',
         route: 'valeursfiscalesbiens',
         roles: GESTION_ROLES
       },
+      {
+        label: 'Options de déduction',
+        icon: 'pi pi-sliders-h',
+        route: 'optionsdeductionfiscales',
+        roles: GESTION_ROLES
+      },
+
+      // 2. GESTION DES CHARGES
       {
         label: 'Charges immobilières',
         icon: 'pi pi-wallet',
         route: 'chargesimmobilieres',
         roles: GESTION_ROLES
       },
+      // 3. DÉCLARATIONS ET CALCULS
       {
         label: 'Déclarations fiscales',
         icon: 'pi pi-file-edit',
@@ -139,17 +145,11 @@ export const APP_NAV_ITEMS: NavItem[] = [
         roles: GESTION_ROLES
       },
       {
-        label: 'Règlements fiscaux',
-        icon: 'pi pi-money-bill',
-        route: 'reglementsfiscaux',
-        roles: GESTION_ROLES
-      },
-      {
         label: 'Affectation des charges',
         icon: 'pi pi-list',
         route: 'declarationschargesbiens',
         roles: GESTION_ROLES
-      },
+      },      
       {
         label: 'Calcul fiscal',
         icon: 'pi pi-calculator',
@@ -158,8 +158,16 @@ export const APP_NAV_ITEMS: NavItem[] = [
       },
       {
         label: 'Dossiers fiscaux',
-        icon: 'pi pi-calculator',
+        icon: 'pi pi-folder',
         route: 'dossiersfiscaux',
+        roles: GESTION_ROLES
+      },
+
+      // 4. RÈGLEMENTS
+      {
+        label: 'Règlements fiscaux',
+        icon: 'pi pi-money-bill',
+        route: 'reglementsfiscaux',
         roles: GESTION_ROLES
       }
     ]

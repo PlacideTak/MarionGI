@@ -127,13 +127,20 @@
                 <td class="amount-cell">
                   {{ declaration.montantImpot | currency:'XAF':'symbol':'1.0-0' }}
                 </td>
-
-                <td>
-                  <p-tag
-                    [value]="getModeDeductionLibelle(declaration.modeDeduction)"
-                    severity="info">
-                  </p-tag>
-                </td>
+              <td>
+                <p-tag
+                  [value]="
+                    declaration.typeImpot === TypeImpotFiscal.ProprieteFonciere
+                      ? 'Non applicable'
+                      : getModeDeductionLibelle(declaration.modeDeduction)
+                  "
+                  [severity]="
+                    declaration.typeImpot === TypeImpotFiscal.ProprieteFonciere
+                      ? 'secondary'
+                      : 'info'
+                  ">
+                </p-tag>
+              </td>
 
                 <td>
                   {{ declaration.dateEcheance
@@ -279,7 +286,7 @@
 
           <div class="info-item">
             <span class="info-label">Mode de déduction</span>
-            <strong>{{ getModeDeductionLibelle(modeDeduction) }}</strong>
+            <strong>{{ modeDeductionLibelleAffiche }}</strong>
           </div>
 
           <div class="info-item">

@@ -1,4 +1,3 @@
-
 <p-toast
   position="top-right"
   [breakpoints]="{
@@ -428,287 +427,412 @@
       </p>
     </div>
 
-    <div class="form-grid">
 
-      <!-- Année fiscale -->
-      <div class="form-field">
-        <label for="anneeFiscale">
-          Année fiscale <span class="required">*</span>
-        </label>
+<div class="form-grid">
 
-        <p-inputnumber
-          inputId="anneeFiscale"
-          formControlName="anneeFiscale"
-          [useGrouping]="false"
-          [min]="2000"
-          [max]="2100"
-          [minFractionDigits]="0"
-          [maxFractionDigits]="0"
-          placeholder="Ex. : 2026"
-          styleClass="w-full"
-          [class.ng-invalid]="
-            parametreFiscalForm.get('anneeFiscale')?.invalid &&
-            parametreFiscalForm.get('anneeFiscale')?.touched
-          ">
-        </p-inputnumber>
+  <!-- Année fiscale -->
+  <div class="form-field">
+    <label for="anneeFiscale">
+      Année fiscale <span class="required">*</span>
+    </label>
 
-        @if (
-          parametreFiscalForm.get('anneeFiscale')?.invalid &&
-          parametreFiscalForm.get('anneeFiscale')?.touched
-        ) {
-          <small class="field-error">
-            Saisissez une année comprise entre 2000 et 2100.
-          </small>
-        }
+    <p-inputnumber
+      inputId="anneeFiscale"
+      formControlName="anneeFiscale"
+      [useGrouping]="false"
+      [min]="2000"
+      [max]="2100"
+      [minFractionDigits]="0"
+      [maxFractionDigits]="0"
+      placeholder="Ex. : 2026"
+      styleClass="w-full">
+    </p-inputnumber>
 
-        <small class="field-hint">
-          Année à laquelle la règle fiscale s'applique.
+    @if (
+      parametreFiscalForm.get('anneeFiscale')?.invalid &&
+      parametreFiscalForm.get('anneeFiscale')?.touched
+    ) {
+      <small class="field-error">
+        Saisissez une année comprise entre 2000 et 2100.
+      </small>
+    }
+
+    <small class="field-hint">
+      Année à laquelle la règle fiscale s'applique.
+    </small>
+  </div>
+
+  <!-- Code de règle -->
+  <div class="form-field">
+    <label for="codeRegle">
+      Code de règle <span class="required">*</span>
+    </label>
+
+    <input
+      id="codeRegle"
+      pInputText
+      type="text"
+      formControlName="codeRegle"
+      maxlength="100"
+      placeholder="Ex. : TAUX_REVENU_FONCIER"
+      autocomplete="off"
+      [class.ng-invalid]="
+        parametreFiscalForm.get('codeRegle')?.invalid &&
+        parametreFiscalForm.get('codeRegle')?.touched
+      "
+      [class.ng-dirty]="parametreFiscalForm.get('codeRegle')?.touched">
+
+    @if (
+      parametreFiscalForm.get('codeRegle')?.hasError('required') &&
+      parametreFiscalForm.get('codeRegle')?.touched
+    ) {
+      <small class="field-error">
+        Le code de règle est obligatoire.
+      </small>
+    }
+
+    @if (
+      parametreFiscalForm.get('codeRegle')?.hasError('maxlength') &&
+      parametreFiscalForm.get('codeRegle')?.touched
+    ) {
+      <small class="field-error">
+        Le code ne doit pas dépasser 100 caractères.
+      </small>
+    }
+
+    <small class="field-hint">
+      Identifiant stable et unique de la règle pour l'année fiscale.
+    </small>
+  </div>
+
+  <!-- Type d'impôt -->
+  <div class="form-field">
+    <label for="typeImpot">
+      Type d'impôt <span class="required">*</span>
+    </label>
+
+    <p-select
+      inputId="typeImpot"
+      formControlName="typeImpot"
+      [options]="typeImpotOptions"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Sélectionner un impôt"
+      styleClass="w-full"
+      appendTo="body">
+    </p-select>
+
+    @if (
+      parametreFiscalForm.get('typeImpot')?.invalid &&
+      parametreFiscalForm.get('typeImpot')?.touched
+    ) {
+      <small class="field-error">
+        Le type d'impôt est obligatoire.
+      </small>
+    }
+
+    <small class="field-hint">
+      Impôt ou taxe auquel se rapporte cette règle.
+    </small>
+  </div>
+
+  <!-- Régime fiscal -->
+  <div class="form-field">
+    <label for="regimeFiscalId">
+      Régime fiscal
+    </label>
+
+    <p-select
+      inputId="regimeFiscalId"
+      formControlName="regimeFiscalId"
+      [options]="regimeFiscalOptions"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Aucun régime spécifique"
+      [showClear]="true"
+      styleClass="w-full"
+      appendTo="body">
+    </p-select>
+
+    <small class="field-hint">
+      Facultatif. À renseigner lorsque la règle concerne un régime fiscal précis.
+    </small>
+  </div>
+
+  <!-- Description -->
+  <div class="form-field form-field--full">
+    <label for="description">
+      Description <span class="required">*</span>
+    </label>
+
+    <textarea
+      id="description"
+      pTextarea
+      formControlName="description"
+      rows="3"
+      maxlength="1000"
+      [autoResize]="true"
+      placeholder="Décrivez la règle fiscale et son application..."
+      [class.ng-invalid]="
+        parametreFiscalForm.get('description')?.invalid &&
+        parametreFiscalForm.get('description')?.touched
+      "
+      [class.ng-dirty]="parametreFiscalForm.get('description')?.touched">
+    </textarea>
+
+    @if (
+      parametreFiscalForm.get('description')?.hasError('required') &&
+      parametreFiscalForm.get('description')?.touched
+    ) {
+      <small class="field-error">
+        La description est obligatoire.
+      </small>
+    }
+
+    @if (
+      parametreFiscalForm.get('description')?.hasError('maxlength') &&
+      parametreFiscalForm.get('description')?.touched
+    ) {
+      <small class="field-error">
+        La description ne doit pas dépasser 1 000 caractères.
+      </small>
+    }
+
+    <small class="field-hint">
+      Maximum 1 000 caractères.
+    </small>
+  </div>
+
+  <!-- Type de paramètre -->
+  <div class="form-field">
+    <label for="typeParametre">
+      Type de paramètre <span class="required">*</span>
+    </label>
+
+    <p-select
+      inputId="typeParametre"
+      formControlName="typeParametre"
+      [options]="typeOptions"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Sélectionner un type"
+      styleClass="w-full"
+      appendTo="body">
+    </p-select>
+
+    @if (
+      parametreFiscalForm.get('typeParametre')?.invalid &&
+      parametreFiscalForm.get('typeParametre')?.touched
+    ) {
+      <small class="field-error">
+        Le type de paramètre est obligatoire.
+      </small>
+    }
+
+    <small class="field-hint">
+      Taux, montant fixe, pourcentage forfaitaire ou seuil.
+    </small>
+  </div>
+
+  <!-- Valeur -->
+  <div class="form-field">
+    <label for="valeur">
+      Valeur <span class="required">*</span>
+    </label>
+
+    <p-inputnumber
+      inputId="valeur"
+      formControlName="valeur"
+      [min]="0"
+      [minFractionDigits]="0"
+      [maxFractionDigits]="4"
+      [useGrouping]="false"
+      placeholder="Ex. : 0,10"
+      styleClass="w-full">
+    </p-inputnumber>
+
+    @if (
+      parametreFiscalForm.get('valeur')?.hasError('required') &&
+      parametreFiscalForm.get('valeur')?.touched
+    ) {
+      <small class="field-error">
+        La valeur est obligatoire.
+      </small>
+    }
+
+    @if (
+      parametreFiscalForm.get('valeur')?.hasError('min') &&
+      parametreFiscalForm.get('valeur')?.touched
+    ) {
+      <small class="field-error">
+        La valeur doit être supérieure ou égale à zéro.
+      </small>
+    }
+
+    <small class="field-hint">
+      Exemple : 0,10 représente 10 % pour un taux décimal.
+    </small>
+  </div>
+
+  <!-- Les trois dates -->
+  <div class="date-fields-row">
+
+    <!-- Début de validité -->
+    <div class="form-field">
+      <label for="dateDebutValidite">
+        Début de validité <span class="required">*</span>
+      </label>
+
+      <p-datepicker
+        inputId="dateDebutValidite"
+        formControlName="dateDebutValidite"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        [showButtonBar]="true"
+        placeholder="JJ/MM/AAAA"
+        styleClass="w-full"
+        appendTo="body">
+      </p-datepicker>
+
+      @if (
+        parametreFiscalForm.get('dateDebutValidite')?.invalid &&
+        parametreFiscalForm.get('dateDebutValidite')?.touched
+      ) {
+        <small class="field-error">
+          La date de début est obligatoire.
         </small>
-      </div>
-
-      <!-- Code de règle -->
-      <div class="form-field">
-        <label for="codeRegle">
-          Code de règle <span class="required">*</span>
-        </label>
-
-        <input
-          id="codeRegle"
-          pInputText
-          type="text"
-          formControlName="codeRegle"
-          maxlength="100"
-          placeholder="Ex. : IRPP_TAUX"
-          autocomplete="off"
-          [class.ng-invalid]="
-            parametreFiscalForm.get('codeRegle')?.invalid &&
-            parametreFiscalForm.get('codeRegle')?.touched
-          "
-          [class.ng-dirty]="parametreFiscalForm.get('codeRegle')?.touched">
-
-        @if (
-          parametreFiscalForm.get('codeRegle')?.hasError('required') &&
-          parametreFiscalForm.get('codeRegle')?.touched
-        ) {
-          <small class="field-error">
-            Le code de règle est obligatoire.
-          </small>
-        }
-
-        @if (
-          parametreFiscalForm.get('codeRegle')?.hasError('maxlength') &&
-          parametreFiscalForm.get('codeRegle')?.touched
-        ) {
-          <small class="field-error">
-            Le code ne doit pas dépasser 100 caractères.
-          </small>
-        }
-
-        <small class="field-hint">
-          Le code doit identifier clairement la règle fiscale.
-        </small>
-      </div>
-
-      <!-- Description -->
-      <div class="form-field form-field--full">
-        <label for="description">
-          Description <span class="required">*</span>
-        </label>
-
-        <textarea
-          id="description"
-          pTextarea
-          formControlName="description"
-          rows="3"
-          maxlength="1000"
-          [autoResize]="true"
-          placeholder="Décrivez la règle fiscale et son application..."
-          [class.ng-invalid]="
-            parametreFiscalForm.get('description')?.invalid &&
-            parametreFiscalForm.get('description')?.touched
-          "
-          [class.ng-dirty]="parametreFiscalForm.get('description')?.touched">
-        </textarea>
-
-        @if (
-          parametreFiscalForm.get('description')?.hasError('required') &&
-          parametreFiscalForm.get('description')?.touched
-        ) {
-          <small class="field-error">
-            La description est obligatoire.
-          </small>
-        }
-
-        @if (
-          parametreFiscalForm.get('description')?.hasError('maxlength') &&
-          parametreFiscalForm.get('description')?.touched
-        ) {
-          <small class="field-error">
-            La description ne doit pas dépasser 1 000 caractères.
-          </small>
-        }
-
-        <small class="field-hint">
-          Maximum 1 000 caractères.
-        </small>
-      </div>
-
-      <!-- Type de paramètre -->
-      <div class="form-field">
-        <label for="typeParametre">
-          Type de paramètre <span class="required">*</span>
-        </label>
-
-        <p-select
-          inputId="typeParametre"
-          formControlName="typeParametre"
-          [options]="typeOptions"
-          optionLabel="label"
-          optionValue="value"
-          placeholder="Sélectionner un type"
-          styleClass="w-full"
-          appendTo="body">
-        </p-select>
-
-        @if (
-          parametreFiscalForm.get('typeParametre')?.invalid &&
-          parametreFiscalForm.get('typeParametre')?.touched
-        ) {
-          <small class="field-error">
-            Le type de paramètre est obligatoire.
-          </small>
-        }
-
-        <small class="field-hint">
-          Précisez si la valeur représente un taux, un montant ou une autre donnée.
-        </small>
-      </div>
-
-      <!-- Valeur -->
-      <div class="form-field">
-        <label for="valeur">
-          Valeur <span class="required">*</span>
-        </label>
-
-        <p-inputnumber
-          inputId="valeur"
-          formControlName="valeur"
-          [min]="0"
-          [minFractionDigits]="0"
-          [maxFractionDigits]="4"
-          [useGrouping]="false"
-          placeholder="Ex. : 0.10"
-          styleClass="w-full"
-          [class.ng-invalid]="
-            parametreFiscalForm.get('valeur')?.invalid &&
-            parametreFiscalForm.get('valeur')?.touched
-          ">
-        </p-inputnumber>
-
-        @if (
-          parametreFiscalForm.get('valeur')?.hasError('required') &&
-          parametreFiscalForm.get('valeur')?.touched
-        ) {
-          <small class="field-error">
-            La valeur est obligatoire.
-          </small>
-        }
-
-        @if (
-          parametreFiscalForm.get('valeur')?.hasError('min') &&
-          parametreFiscalForm.get('valeur')?.touched
-        ) {
-          <small class="field-error">
-            La valeur doit être supérieure ou égale à zéro.
-          </small>
-        }
-
-        <small class="field-hint">
-          Pour un taux stocké sous forme décimale, 0,10 représente 10 %.
-        </small>
-      </div>
-
-      <!-- Date de début -->
-      <div class="form-field">
-        <label for="dateDebutValidite">
-          Début de validité <span class="required">*</span>
-        </label>
-
-        <p-datepicker
-          inputId="dateDebutValidite"
-          formControlName="dateDebutValidite"
-          dateFormat="dd/mm/yy"
-          [showIcon]="true"
-          [showButtonBar]="true"
-          placeholder="JJ/MM/AAAA"
-          styleClass="w-full"
-          appendTo="body">
-        </p-datepicker>
-
-        @if (
-          parametreFiscalForm.get('dateDebutValidite')?.invalid &&
-          parametreFiscalForm.get('dateDebutValidite')?.touched
-        ) {
-          <small class="field-error">
-            La date de début de validité est obligatoire.
-          </small>
-        }
-      </div>
-
-      <!-- Date de fin -->
-      <div class="form-field">
-        <label for="dateFinValidite">Fin de validité</label>
-
-        <p-datepicker
-          inputId="dateFinValidite"
-          formControlName="dateFinValidite"
-          dateFormat="dd/mm/yy"
-          [showIcon]="true"
-          [showButtonBar]="true"
-          [showClear]="true"
-          placeholder="Aucune date de fin"
-          styleClass="w-full"
-          appendTo="body">
-        </p-datepicker>
-
-        @if (
-          parametreFiscalForm.get('dateFinValidite')?.value &&
-          parametreFiscalForm.get('dateDebutValidite')?.value &&
-          parametreFiscalForm.get('dateFinValidite')?.value <
-            parametreFiscalForm.get('dateDebutValidite')?.value
-        ) {
-          <small class="field-error">
-            La date de fin doit être postérieure ou égale à la date de début.
-          </small>
-        }
-
-        <small class="field-hint">
-          Laissez vide si la règle n'a pas de date de fin définie.
-        </small>
-      </div>
-
+      }
     </div>
 
-    <div class="dialog-footer">
-      <button
-        pButton
-        type="button"
-        label="Annuler"
-        icon="pi pi-times"
-        class="p-button-outlined p-button-secondary"
-        [disabled]="saving"
-        (click)="fermerDialog()">
-      </button>
+    <!-- Fin de validité -->
+    <div class="form-field">
+      <label for="dateFinValidite">
+        Fin de validité
+      </label>
 
-      <button
-        pButton
-        type="submit"
-        [label]="isEditMode ? 'Enregistrer les modifications' : 'Créer le paramètre'"
-        [icon]="isEditMode ? 'pi pi-check' : 'pi pi-plus'"
-        [loading]="saving"
-        [disabled]="saving || parametreFiscalForm.invalid">
-      </button>
+      <p-datepicker
+        inputId="dateFinValidite"
+        formControlName="dateFinValidite"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        [showButtonBar]="true"
+        [showClear]="true"
+        placeholder="Aucune date de fin"
+        styleClass="w-full"
+        appendTo="body">
+      </p-datepicker>
+
+      <small class="field-hint">
+        Facultative.
+      </small>
     </div>
+
+    <!-- Dernière vérification -->
+    <div class="form-field">
+      <label for="dateDerniereVerification">
+        Dernière vérification
+      </label>
+
+      <p-datepicker
+        inputId="dateDerniereVerification"
+        formControlName="dateDerniereVerification"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        [showButtonBar]="true"
+        [showClear]="true"
+        placeholder="JJ/MM/AAAA"
+        styleClass="w-full"
+        appendTo="body">
+      </p-datepicker>
+
+      <small class="field-hint">
+        Date de vérification de la règle.
+      </small>
+    </div>
+
+  </div>
+
+  <!-- Référence légale -->
+  <div class="form-field form-field--full">
+    <label for="referenceLegale">
+      Référence légale
+    </label>
+
+    <textarea
+      id="referenceLegale"
+      pTextarea
+      formControlName="referenceLegale"
+      rows="2"
+      maxlength="500"
+      [autoResize]="true"
+      placeholder="Ex. : Code général des impôts du Cameroun, article concerné...">
+    </textarea>
+
+    @if (
+      parametreFiscalForm.get('referenceLegale')?.hasError('maxlength') &&
+      parametreFiscalForm.get('referenceLegale')?.touched
+    ) {
+      <small class="field-error">
+        La référence légale ne doit pas dépasser 500 caractères.
+      </small>
+    }
+
+    <small class="field-hint">
+      Texte juridique et articles qui fondent cette règle.
+    </small>
+  </div>
+
+  <!-- Conditions d'application -->
+  <div class="form-field form-field--full">
+    <label for="conditionsApplication">
+      Conditions d'application
+    </label>
+
+    <textarea
+      id="conditionsApplication"
+      pTextarea
+      formControlName="conditionsApplication"
+      rows="3"
+      maxlength="2000"
+      [autoResize]="true"
+      placeholder="Précisez les conditions, exceptions ou modalités particulières d'application...">
+    </textarea>
+
+    @if (
+      parametreFiscalForm.get('conditionsApplication')?.hasError('maxlength') &&
+      parametreFiscalForm.get('conditionsApplication')?.touched
+    ) {
+      <small class="field-error">
+        Les conditions ne doivent pas dépasser 2 000 caractères.
+      </small>
+    }
+
+    <small class="field-hint">
+      Facultatif. Précisez les conditions particulières d'application de la règle.
+    </small>
+  </div>
+
+</div>
+  <div class="dialog-footer">
+    <button
+      pButton
+      type="button"
+      label="Annuler"
+      icon="pi pi-times"
+      class="p-button-outlined p-button-secondary"
+      [disabled]="saving"
+      (click)="fermerDialog()">
+    </button>
+
+    <button
+      pButton
+      type="submit"
+      [label]="isEditMode ? 'Enregistrer les modifications' : 'Créer le paramètre'"
+      [icon]="isEditMode ? 'pi pi-check' : 'pi pi-plus'"
+      [loading]="saving"
+      [disabled]="saving || parametreFiscalForm.invalid">
+    </button>
+  </div>
 
   </form>
 </p-dialog>

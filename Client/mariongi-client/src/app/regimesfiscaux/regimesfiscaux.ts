@@ -1,3 +1,4 @@
+
 import { Component, OnInit, inject } from '@angular/core';
 
 import {
@@ -27,23 +28,21 @@ import {
   ConfirmationService
 } from 'primeng/api';
 
-// Service : classe utilisée à l'exécution
+// Services
 import { RegimesFiscauxService } from '../services/regimes-fiscaux.service';
+import { AuthService } from '../login/auth.service';
 
-// Modèles : types utilisés uniquement par TypeScript
+// Modèles
 import type {
   RegimeFiscalDto,
   CreerRegimeFiscalRequest,
   ModifierRegimeFiscalRequest
 } from '../models/gestimmo.models';
-import { AuthService } from '../login/auth.service';
-
 
 interface DropdownItem {
   label: string;
   value: boolean;
 }
-
 
 @Component({
   selector: 'app-regimes-fiscaux',
@@ -53,7 +52,6 @@ interface DropdownItem {
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
-
     TableModule,
     ButtonModule,
     DialogModule,
@@ -93,7 +91,6 @@ export class RegimesFiscaux implements OnInit {
   private readonly authService =
     inject(AuthService);
 
-
   // ============================================================
   // DONNÉES
   // ============================================================
@@ -106,7 +103,6 @@ export class RegimesFiscaux implements OnInit {
 
   filtreActif: boolean | null = null;
 
-
   // ============================================================
   // PERMISSIONS
   // ============================================================
@@ -114,7 +110,6 @@ export class RegimesFiscaux implements OnInit {
   canAccessRegimesFiscaux = false;
 
   canManageRegimesFiscaux = false;
-
 
   // ============================================================
   // DIALOGUE ET FORMULAIRE
@@ -129,7 +124,6 @@ export class RegimesFiscaux implements OnInit {
   selectedRegimeFiscalId?: string;
 
   saving = false;
-
 
   // ============================================================
   // OPTIONS
@@ -146,7 +140,6 @@ export class RegimesFiscaux implements OnInit {
     }
   ];
 
-
   // ============================================================
   // INITIALISATION
   // ============================================================
@@ -162,7 +155,6 @@ export class RegimesFiscaux implements OnInit {
     }
   }
 
-
   // ============================================================
   // PERMISSIONS
   // ============================================================
@@ -177,7 +169,6 @@ export class RegimesFiscaux implements OnInit {
       this.regimesFiscauxService
         .canManageRegimesFiscaux();
   }
-
 
   // ============================================================
   // FORMULAIRE
@@ -210,6 +201,21 @@ export class RegimesFiscaux implements OnInit {
         ]
       ],
 
+      // Période de validité
+      dateDebutValidite: [null],
+
+      dateFinValidite: [null],
+
+      // Référence juridique
+      referenceLegale: [
+        null,
+        [
+          Validators.maxLength(500)
+        ]
+      ],
+
+      dateDerniereVerification: [null],
+
       estActif: [
         true,
         Validators.required
@@ -217,6 +223,39 @@ export class RegimesFiscaux implements OnInit {
     });
   }
 
+  // ============================================================
+  // FORMATAGE DES DATES
+  // ============================================================
+
+  /**
+   * Convertit une date reçue de l'API en format YYYY-MM-DD.
+   * Ce format est nécessaire pour les champs HTML de type date.
+   */
+  private formaterDatePourInput(
+    date: string | null | undefined
+  ): string | null {
+
+    if (!date) {
+      return null;
+    }
+
+    return date.substring(0, 10);
+  }
+
+  /**
+   * Convertit une valeur vide en null.
+   * Les dates non vides restent au format YYYY-MM-DD.
+   */
+  private normaliserDate(
+    date: string | null | undefined
+  ): string | null {
+
+    if (!date || !String(date).trim()) {
+      return null;
+    }
+
+    return String(date).trim();
+  }
 
   // ============================================================
   // CHARGEMENT
@@ -252,7 +291,6 @@ export class RegimesFiscaux implements OnInit {
       });
   }
 
-
   // ============================================================
   // RECHERCHE ET FILTRES
   // ============================================================
@@ -269,7 +307,8 @@ export class RegimesFiscaux implements OnInit {
         !terme ||
         regime.code?.toLowerCase().includes(terme) ||
         regime.libelle?.toLowerCase().includes(terme) ||
-        regime.description?.toLowerCase().includes(terme);
+        regime.description?.toLowerCase().includes(terme) ||
+        regime.referenceLegale?.toLowerCase().includes(terme);
 
       const correspondStatut =
         this.filtreActif === null ||
@@ -279,12 +318,10 @@ export class RegimesFiscaux implements OnInit {
     });
   }
 
-
   onFiltreActifChange(value: boolean | null): void {
 
     this.filtreActif = value;
   }
-
 
   reinitialiserFiltres(): void {
 
@@ -292,7 +329,6 @@ export class RegimesFiscaux implements OnInit {
 
     this.filtreActif = null;
   }
-
 
   // ============================================================
   // AFFICHAGE DU STATUT
@@ -303,14 +339,12 @@ export class RegimesFiscaux implements OnInit {
     return estActif ? 'Actif' : 'Inactif';
   }
 
-
   getSeverity(
     estActif: boolean
   ): 'success' | 'secondary' {
 
     return estActif ? 'success' : 'secondary';
   }
-
 
   // ============================================================
   // CRÉATION
@@ -337,12 +371,19 @@ export class RegimesFiscaux implements OnInit {
 
       description: '',
 
+      dateDebutValidite: null,
+
+      dateFinValidite: null,
+
+      referenceLegale: null,
+
+      dateDerniereVerification: null,
+
       estActif: true
     });
 
     this.regimeFiscalDialog = true;
   }
-
 
   // ============================================================
   // MODIFICATION
@@ -386,12 +427,29 @@ export class RegimesFiscaux implements OnInit {
 
       description: regime.description ?? '',
 
+      dateDebutValidite:
+        this.formaterDatePourInput(
+          regime.dateDebutValidite
+        ),
+
+      dateFinValidite:
+        this.formaterDatePourInput(
+          regime.dateFinValidite
+        ),
+
+      referenceLegale:
+        regime.referenceLegale ?? null,
+
+      dateDerniereVerification:
+        this.formaterDatePourInput(
+          regime.dateDerniereVerification
+        ),
+
       estActif: regime.estActif
     });
 
     this.regimeFiscalDialog = true;
   }
-
 
   // ============================================================
   // SAUVEGARDE
@@ -433,6 +491,26 @@ export class RegimesFiscaux implements OnInit {
       description: String(
         formValue.description ?? ''
       ).trim(),
+
+      dateDebutValidite:
+        this.normaliserDate(
+          formValue.dateDebutValidite
+        ),
+
+      dateFinValidite:
+        this.normaliserDate(
+          formValue.dateFinValidite
+        ),
+
+      referenceLegale:
+        String(
+          formValue.referenceLegale ?? ''
+        ).trim() || null,
+
+      dateDerniereVerification:
+        this.normaliserDate(
+          formValue.dateDerniereVerification
+        ),
 
       estActif: Boolean(
         formValue.estActif
@@ -555,7 +633,6 @@ export class RegimesFiscaux implements OnInit {
       });
   }
 
-
   // ============================================================
   // FERMETURE DU DIALOGUE
   // ============================================================
@@ -576,10 +653,17 @@ export class RegimesFiscaux implements OnInit {
 
       description: '',
 
+      dateDebutValidite: null,
+
+      dateFinValidite: null,
+
+      referenceLegale: null,
+
+      dateDerniereVerification: null,
+
       estActif: true
     });
   }
-
 
   // ============================================================
   // SUPPRESSION LOGIQUE
@@ -653,7 +737,6 @@ export class RegimesFiscaux implements OnInit {
     });
   }
 
-
   // ============================================================
   // UTILITAIRES
   // ============================================================
@@ -664,7 +747,6 @@ export class RegimesFiscaux implements OnInit {
       ? id.substring(0, 8).toUpperCase()
       : 'N/A';
   }
-
 
   private afficherAccesRefuse(): void {
 
@@ -678,7 +760,6 @@ export class RegimesFiscaux implements OnInit {
         'Vous ne disposez pas des droits nécessaires pour effectuer cette opération.'
     });
   }
-
 
   // ============================================================
   // ERREURS HTTP

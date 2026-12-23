@@ -239,62 +239,65 @@ export class Calculfiscal implements OnInit, OnDestroy {
     }
   }
 
-  getPerimetreDeclaration(declaration: DeclarationFiscaleDto): string {
+getPerimetreDeclaration(declaration: DeclarationFiscaleDto): string {
 
-    if (
-      declaration.typeImpot === TypeImpotFiscal.RevenusFonciers &&
-      declaration.bienImmobilierId === null
-    ) {
-      return 'Patrimoine immobilier global';
-    }
-
-    if (
-      declaration.typeImpot === TypeImpotFiscal.ProprieteFonciere &&
-      declaration.bienImmobilierId
-    ) {
-      return declaration.bienImmobilier?.nom ?? 'Immeuble spécifique';
-    }
-
-    if (declaration.bienImmobilierId) {
-      return declaration.bienImmobilier?.nom ?? 'Immeuble spécifique';
-    }
-
-    return 'Société';
+  if (
+    (
+      declaration.typeImpot === TypeImpotFiscal.RevenusFonciers ||
+      declaration.typeImpot === TypeImpotFiscal.ProprieteFonciere
+    ) &&
+    declaration.bienImmobilierId == null
+  ) {
+    return 'Patrimoine immobilier global';
   }
+
+  if (declaration.bienImmobilierId) {
+    return declaration.bienImmobilier?.nom ?? 'Immeuble spécifique';
+  }
+
+  return 'Société';
+}
 
   getPerimetreDescription(): string {
 
-    if (!this.declaration) {
-      return '';
-    }
-
-    if (this.declarationGlobaleSociete) {
-
-      return 'Cette déclaration couvre les revenus fonciers de tous les immeubles appartenant à la société pour cette année fiscale. Les loyers et les charges sont donc pris en compte à l’échelle de l’ensemble du patrimoine immobilier.';
-    }
-
-    if (
-      this.declaration.typeImpot === TypeImpotFiscal.RevenusFonciers &&
-      !this.declarationGlobaleSociete
-    ) {
-
-      return 'Attention : une déclaration de revenus fonciers doit être globale à la société et ne doit pas être rattachée à un immeuble particulier.';
-    }
-
-    if (this.declarationParImmeuble) {
-
-      return 'Cette déclaration concerne uniquement l’immeuble indiqué.';
-    }
-
-    return 'Cette déclaration est rattachée à la société et à son année fiscale.';
+  if (!this.declaration) {
+    return '';
   }
+
+  if (this.estDeclarationProprieteFonciere) {
+    return 'Cette déclaration couvre l’ensemble du patrimoine immobilier de la société pour cette année fiscale. La base imposable est déterminée à partir des valeurs fiscales des biens immobiliers concernés.';
+  }
+
+  if (this.estDeclarationRevenusFonciers && this.declarationGlobaleSociete) {
+    return 'Cette déclaration couvre les revenus fonciers de tous les immeubles appartenant à la société pour cette année fiscale. Les loyers et les charges sont donc pris en compte à l’échelle de l’ensemble du patrimoine immobilier.';
+  }
+
+  if (this.estDeclarationRevenusFonciers) {
+    return 'Attention : une déclaration de revenus fonciers doit être globale à la société et ne doit pas être rattachée à un immeuble particulier.';
+  }
+
+  if (this.declarationParImmeuble) {
+    return 'Cette déclaration concerne uniquement l’immeuble indiqué.';
+  }
+
+  return 'Cette déclaration est rattachée à la société et à son année fiscale.';
+}
 
   get declarationGlobaleSociete(): boolean {
 
-    return this.declaration !== null &&
-      this.declaration.typeImpot === TypeImpotFiscal.RevenusFonciers &&
-      this.declaration.bienImmobilierId === null;
+  if (!this.declaration) {
+    return false;
   }
+
+  const type = this.declaration.typeImpot;
+
+  const typeGlobal =
+    type === TypeImpotFiscal.RevenusFonciers ||
+    type === TypeImpotFiscal.ProprieteFonciere;
+
+  return typeGlobal &&
+    this.declaration.bienImmobilierId == null;
+}
 
   get declarationParImmeuble(): boolean {
     return !!this.declaration?.bienImmobilierId;
@@ -312,24 +315,10 @@ export class Calculfiscal implements OnInit, OnDestroy {
       TypeImpotFiscal.ProprieteFonciere;
   }
 
-  /**
-   * Une déclaration calculable doit respecter son périmètre :
-   *
-   * - Revenus fonciers : déclaration globale à la société.
-   * - Propriété foncière : déclaration rattachée à un immeuble.
-   */
-  get declarationCalculable(): boolean {
-
-    if (this.estDeclarationRevenusFonciers) {
-      return this.declarationGlobaleSociete;
-    }
-
-    if (this.estDeclarationProprieteFonciere) {
-      return !!this.declaration?.bienImmobilierId;
-    }
-
-    return false;
-  }
+ 
+get declarationCalculable(): boolean {
+  return this.declarationGlobaleSociete;
+}
 
   /**
    * Autorise le bouton Calculer pour les deux types
@@ -717,6 +706,8 @@ export class Calculfiscal implements OnInit, OnDestroy {
     });
   }
 
+ 
+
   private retirerCharge(charge: ChargeDeclarationAffichee): void {
 
     this.calculFiscalService
@@ -759,63 +750,119 @@ export class Calculfiscal implements OnInit, OnDestroy {
   // LANCEMENT DU CALCUL FISCAL
   // ============================================================
 
-  calculer(): void {
 
-    if (!this.declarationId || this.enCoursCalcul) {
-      return;
-    }
+calculer(): void {
 
-    if (!this.declarationCalculable) {
-
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Déclaration non calculable',
-        detail: 'Le calcul est disponible uniquement pour une déclaration globale de revenus fonciers ou une déclaration de propriété foncière rattachée à un immeuble.'
-      });
-
-      return;
-    }
-
-    this.enCoursCalcul = true;
-
-    this.calculFiscalService
-      .calculer(this.declarationId)
-      .subscribe({
-
-        next: resultat => {
-
-          // Conserver immédiatement la réponse du calcul.
-          this.resultat = resultat;
-
-          this.enCoursCalcul = false;
-
-          // Recharger la déclaration sans effacer le résultat.
-          this.chargerDeclaration(true);
-
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Calcul terminé',
-            detail: resultat.message ||
-              'Le calcul fiscal a été effectué avec succès.'
-          });
-        },
-
-        error: (erreur: HttpErrorResponse) => {
-
-          this.enCoursCalcul = false;
-
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Erreur de calcul',
-            detail: this.obtenirMessageErreur(
-              erreur,
-              'Le calcul fiscal n’a pas pu être effectué.'
-            ),
-            life: 6000
-          });
-        }
-      });
+  if (!this.declarationId || this.enCoursCalcul) {
+    return;
   }
+
+  if (!this.declarationCalculable) {
+
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Déclaration non calculable',
+      detail: 'Le calcul est disponible uniquement pour les déclarations globales de revenus fonciers et de propriété foncière.'
+    });
+
+    return;
+  }
+
+  this.executerCalcul(false);
+}
+
+// ============================================================
+// EXÉCUTION DU CALCUL FISCAL
+// ============================================================
+
+private executerCalcul(confirmerPoursuite: boolean): void {
+
+  if (!this.declarationId || this.enCoursCalcul) {
+    return;
+  }
+
+  this.enCoursCalcul = true;
+
+  this.calculFiscalService
+    .calculer(this.declarationId, confirmerPoursuite)
+    .subscribe({
+
+      next: resultat => {
+
+        this.resultat = resultat;
+        this.enCoursCalcul = false;
+
+        this.chargerDeclaration(true);
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Calcul terminé',
+          detail: resultat.message ||
+            'Le calcul fiscal a été effectué avec succès.'
+        });
+      },
+
+      error: (erreur: HttpErrorResponse) => {
+
+        this.enCoursCalcul = false;
+
+        // Cas particulier : option de déduction non confirmée.
+        if (
+          erreur.status === 409 &&
+          erreur.error?.code === 'OPTION_DEDUCTION_NON_CONFIRMEE'
+        ) {
+          this.demanderConfirmationPoursuite(erreur);
+          return;
+        }
+
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur de calcul',
+          detail: this.obtenirMessageErreur(
+            erreur,
+            'Le calcul fiscal n’a pas pu être effectué.'
+          ),
+          life: 6000
+        });
+      }
+    });
+}
+
+// ============================================================
+// CONFIRMATION DE POURSUITE DU CALCUL
+// ============================================================
+
+private demanderConfirmationPoursuite(
+  erreur: HttpErrorResponse
+): void {
+
+  const message =
+    erreur.error?.message ??
+    'L’option de déduction fiscale n’a pas encore été confirmée. Voulez-vous néanmoins poursuivre le calcul ?';
+
+  this.confirmationService.confirm({
+
+    header: 'Option de déduction non confirmée',
+
+    message,
+
+    icon: 'pi pi-exclamation-triangle',
+
+    acceptLabel: 'Poursuivre le calcul',
+    rejectLabel: 'Annuler',
+
+    acceptButtonStyleClass: 'p-button-warning',
+    rejectButtonStyleClass: 'p-button-secondary',
+
+    accept: () => {
+
+      // Deuxième appel avec accord explicite.
+      // Ne confirme pas et ne verrouille pas l'option fiscale.
+      this.executerCalcul(true);
+    }
+  });
+}
+
 
   // ============================================================
   // ANNULATION D'UNE MODIFICATION LOCALE
@@ -843,6 +890,15 @@ export class Calculfiscal implements OnInit, OnDestroy {
 
     return 'Non défini';
   }
+
+  get modeDeductionLibelleAffiche(): string {
+
+  if (this.estDeclarationProprieteFonciere) {
+    return 'Non applicable';
+  }
+
+  return this.getModeDeductionLibelle(this.modeDeduction);
+}
 
   getStatutDeductibiliteLibelle(
     statut: StatutDeductibilite | number

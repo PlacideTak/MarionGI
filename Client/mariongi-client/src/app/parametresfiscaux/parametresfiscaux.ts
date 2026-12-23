@@ -1,3 +1,4 @@
+
 import { Component, OnInit, inject } from '@angular/core';
 
 import {
@@ -29,21 +30,26 @@ import {
   ConfirmationService
 } from 'primeng/api';
 
-import {
-  ParametresFiscauxService
-} from '../services/parametres-fiscaux.service';
+import { ParametresFiscauxService }
+  from '../services/parametres-fiscaux.service';
+
+import { RegimesFiscauxService }
+  from '../services/regimes-fiscaux.service';
 
 import type {
   ParametreFiscalDto,
   CreerParametreFiscalRequest,
-  ModifierParametreFiscalRequest
+  ModifierParametreFiscalRequest,
+  RegimeFiscalDto
 } from '../models/gestimmo.models';
 
-import { AuthService } from '../login/auth.service';
+// ============================================================
+// INTERFACES
+// ============================================================
 
 interface DropdownItem {
   label: string;
-  value: number;
+  value: number | string;
 }
 
 interface TypeParametreOption {
@@ -92,14 +98,14 @@ export class ParametresFiscaux implements OnInit {
   private readonly parametresFiscauxService =
     inject(ParametresFiscauxService);
 
+  private readonly regimesFiscauxService =
+    inject(RegimesFiscauxService);
+
   private readonly messageService =
     inject(MessageService);
 
   private readonly confirmationService =
     inject(ConfirmationService);
-
-  private readonly authService =
-    inject(AuthService);
 
   // ============================================================
   // DONNÉES
@@ -107,8 +113,11 @@ export class ParametresFiscaux implements OnInit {
 
   parametresFiscaux: ParametreFiscalDto[] = [];
 
+  regimesFiscaux: RegimeFiscalDto[] = [];
+
   loading = false;
   saving = false;
+  loadingRegimes = false;
 
   recherche = '';
 
@@ -125,6 +134,48 @@ export class ParametresFiscaux implements OnInit {
   canManageParametresFiscaux = false;
 
   // ============================================================
+  // OPTIONS DES LISTES DÉROULANTES
+  // ============================================================
+
+  /**
+   * Énumération C# TypeParametreFiscal.
+   *
+   * Taux = 1
+   * MontantFixe = 2
+   * PourcentageForfaitaire = 3
+   * Seuil = 4
+   */
+  typeOptions: TypeParametreOption[] = [
+    { label: 'Taux', value: 1 },
+    { label: 'Montant fixe', value: 2 },
+    { label: 'Pourcentage forfaitaire', value: 3 },
+    { label: 'Seuil', value: 4 }
+  ];
+
+  /**
+   * Énumération C# TypeImpotFiscal.
+   */
+  typeImpotOptions: DropdownItem[] = [
+    { label: 'Non défini', value: 0 },
+    { label: 'Propriété foncière', value: 1 },
+    { label: 'Revenus fonciers', value: 2 },
+    { label: 'Précompte sur loyers', value: 3 },
+    { label: 'IRPP', value: 4 },
+    { label: 'Impôt sur les sociétés', value: 5 },
+    { label: 'Plus-value immobilière', value: 6 },
+    { label: 'Droits d’enregistrement', value: 7 },
+    { label: 'TVA', value: 8 },
+    { label: 'Autre', value: 99 }
+  ];
+
+  /**
+   * Régimes fiscaux actifs récupérés depuis le backend.
+   *
+   * value correspond à RegimeFiscal.Id.
+   */
+  regimeFiscalOptions: DropdownItem[] = [];
+
+  // ============================================================
   // DIALOGUE ET FORMULAIRE
   // ============================================================
 
@@ -137,27 +188,17 @@ export class ParametresFiscaux implements OnInit {
   selectedParametreFiscalId?: string;
 
   // ============================================================
-  // TYPES DE PARAMÈTRES
-  // IMPORTANT : adapter les valeurs à l'énumération C# réelle.
-  // ============================================================
-
-typeOptions: TypeParametreOption[] = [
-  { label: 'Taux', value: 1 },
-  { label: 'Montant fixe', value: 2 },
-  { label: 'Pourcentage forfaitaire', value: 3 },
-  { label: 'Seuil', value: 4 }
-];
-
-  // ============================================================
   // INITIALISATION
   // ============================================================
 
   ngOnInit(): void {
     this.verifierPermissions();
+
     this.initForm();
 
     if (this.canAccessParametresFiscaux) {
       this.chargerParametresFiscaux();
+      this.chargerRegimesFiscaux();
     }
   }
 
@@ -166,6 +207,7 @@ typeOptions: TypeParametreOption[] = [
   // ============================================================
 
   private verifierPermissions(): void {
+
     this.canAccessParametresFiscaux =
       this.parametresFiscauxService
         .canAccessParametresFiscaux();
@@ -180,7 +222,9 @@ typeOptions: TypeParametreOption[] = [
   // ============================================================
 
   private initForm(): void {
+
     this.parametreFiscalForm = this.fb.group({
+
       anneeFiscale: [
         new Date().getFullYear(),
         [
@@ -196,6 +240,15 @@ typeOptions: TypeParametreOption[] = [
           Validators.required,
           Validators.maxLength(100)
         ]
+      ],
+
+      typeImpot: [
+        0,
+        Validators.required
+      ],
+
+      regimeFiscalId: [
+        null
       ],
 
       description: [
@@ -226,21 +279,39 @@ typeOptions: TypeParametreOption[] = [
 
       dateFinValidite: [
         null
+      ],
+
+      referenceLegale: [
+        '',
+        Validators.maxLength(1000)
+      ],
+
+      dateDerniereVerification: [
+        null
+      ],
+
+      conditionsApplication: [
+        '',
+        Validators.maxLength(2000)
       ]
+
     });
   }
 
   // ============================================================
-  // CHARGEMENT
+  // CHARGEMENT DES PARAMÈTRES FISCAUX
   // ============================================================
 
   chargerParametresFiscaux(): void {
+
     this.loading = true;
 
     this.parametresFiscauxService
       .getParametresFiscaux()
       .subscribe({
+
         next: (data: ParametreFiscalDto[]) => {
+
           this.parametresFiscaux =
             Array.isArray(data) ? [...data] : [];
 
@@ -250,14 +321,67 @@ typeOptions: TypeParametreOption[] = [
         },
 
         error: (err: HttpErrorResponse) => {
+
           this.loading = false;
 
           this.traiterErreurHttp(err, 'chargement');
         }
+
       });
   }
 
+  // ============================================================
+  // CHARGEMENT DES RÉGIMES FISCAUX
+  // ============================================================
+
+  chargerRegimesFiscaux(): void {
+
+    this.loadingRegimes = true;
+
+    this.regimesFiscauxService
+      .getRegimesFiscaux(true)
+      .subscribe({
+
+        next: (data: RegimeFiscalDto[]) => {
+
+          this.regimesFiscaux =
+            Array.isArray(data) ? [...data] : [];
+
+          this.regimeFiscalOptions =
+            this.regimesFiscaux.map(regime => ({
+              label: `${regime.code} - ${regime.libelle}`,
+              value: regime.id
+            }));
+
+          this.loadingRegimes = false;
+        },
+
+        error: (err: HttpErrorResponse) => {
+
+          this.loadingRegimes = false;
+
+          console.error(
+            'Erreur lors du chargement des régimes fiscaux :',
+            err
+          );
+
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail:
+              'Impossible de charger les régimes fiscaux actifs.'
+          });
+        }
+
+      });
+  }
+
+  // ============================================================
+  // ANNÉES FISCALES
+  // ============================================================
+
   private construireAnneesOptions(): void {
+
     const annees = new Set<number>();
 
     annees.add(new Date().getFullYear());
@@ -279,13 +403,19 @@ typeOptions: TypeParametreOption[] = [
   // ============================================================
 
   get parametresFiltres(): ParametreFiscalDto[] {
+
     const terme = this.recherche.trim().toLowerCase();
 
     return this.parametresFiscaux.filter(parametre => {
+
       const correspondRecherche =
         !terme ||
         parametre.codeRegle?.toLowerCase().includes(terme) ||
-        parametre.description?.toLowerCase().includes(terme);
+        parametre.description?.toLowerCase().includes(terme) ||
+        parametre.referenceLegale?.toLowerCase().includes(terme) ||
+        this.getTypeImpotLabel(parametre.typeImpot)
+          .toLowerCase()
+          .includes(terme);
 
       const correspondAnnee =
         this.filtreAnnee === null ||
@@ -298,20 +428,23 @@ typeOptions: TypeParametreOption[] = [
       return correspondRecherche &&
         correspondAnnee &&
         correspondType;
+
     });
   }
 
   reinitialiserFiltres(): void {
+
     this.recherche = '';
     this.filtreAnnee = null;
     this.filtreType = null;
   }
 
   // ============================================================
-  // AFFICHAGE
+  // AFFICHAGE DES TYPES DE PARAMÈTRES
   // ============================================================
 
   getTypeLabel(type: number): string {
+
     return this.typeOptions.find(
       option => option.value === type
     )?.label ?? 'Type inconnu';
@@ -320,21 +453,51 @@ typeOptions: TypeParametreOption[] = [
   getTypeSeverity(
     type: number
   ): 'info' | 'success' | 'warn' | 'secondary' {
+
     switch (type) {
-      case 0:
-        return 'info';
+
       case 1:
         return 'success';
+
       case 2:
         return 'warn';
+
+      case 3:
+        return 'info';
+
+      case 4:
+        return 'secondary';
+
       default:
         return 'secondary';
     }
   }
 
+  // ============================================================
+  // AFFICHAGE DES TYPES D'IMPÔTS
+  // ============================================================
+
+  getTypeImpotLabel(type: number): string {
+
+    return this.typeImpotOptions.find(
+      option => option.value === type
+    )?.label ?? 'Type d’impôt inconnu';
+  }
+
+  // ============================================================
+  // FORMATAGE DES VALEURS
+  // ============================================================
+
   formaterValeur(parametre: ParametreFiscalDto): string {
-    if (parametre.typeParametre === 0) {
-      return `${(parametre.valeur * 100).toLocaleString('fr-FR')} %`;
+
+    if (
+      parametre.typeParametre === 1 ||
+      parametre.typeParametre === 3
+    ) {
+
+      return `${(parametre.valeur * 100).toLocaleString('fr-FR', {
+        maximumFractionDigits: 4
+      })} %`;
     }
 
     return parametre.valeur.toLocaleString('fr-FR', {
@@ -343,27 +506,58 @@ typeOptions: TypeParametreOption[] = [
   }
 
   // ============================================================
+  // RÉINITIALISATION DU FORMULAIRE
+  // ============================================================
+
+  private valeursInitialesFormulaire(): Record<string, unknown> {
+
+    return {
+
+      anneeFiscale: new Date().getFullYear(),
+
+      codeRegle: '',
+
+      typeImpot: 0,
+
+      regimeFiscalId: null,
+
+      description: '',
+
+      valeur: 0,
+
+      typeParametre: null,
+
+      dateDebutValidite: new Date(),
+
+      dateFinValidite: null,
+
+      referenceLegale: '',
+
+      dateDerniereVerification: null,
+
+      conditionsApplication: ''
+
+    };
+  }
+
+  // ============================================================
   // CRÉATION
   // ============================================================
 
   openNew(): void {
+
     if (!this.canManageParametresFiscaux) {
       this.afficherAccesRefuse();
       return;
     }
 
     this.isEditMode = false;
+
     this.selectedParametreFiscalId = undefined;
 
-    this.parametreFiscalForm.reset({
-      anneeFiscale: new Date().getFullYear(),
-      codeRegle: '',
-      description: '',
-      valeur: 0,
-      typeParametre: null,
-      dateDebutValidite: new Date(),
-      dateFinValidite: null
-    });
+    this.parametreFiscalForm.reset(
+      this.valeursInitialesFormulaire()
+    );
 
     this.parametreFiscalDialog = true;
   }
@@ -375,36 +569,62 @@ typeOptions: TypeParametreOption[] = [
   editParametreFiscal(
     parametre: ParametreFiscalDto
   ): void {
+
     if (!this.canManageParametresFiscaux) {
       this.afficherAccesRefuse();
       return;
     }
 
     if (!parametre.id) {
+
       this.messageService.add({
         severity: 'error',
         summary: 'Erreur',
-        detail: 'L’identifiant du paramètre fiscal est introuvable.'
+        detail:
+          'L’identifiant du paramètre fiscal est introuvable.'
       });
 
       return;
     }
 
     this.isEditMode = true;
+
     this.selectedParametreFiscalId = parametre.id;
 
     this.parametreFiscalForm.reset({
+
       anneeFiscale: parametre.anneeFiscale,
+
       codeRegle: parametre.codeRegle ?? '',
+
+      typeImpot: parametre.typeImpot ?? 0,
+
+      regimeFiscalId: parametre.regimeFiscalId ?? null,
+
       description: parametre.description ?? '',
+
       valeur: parametre.valeur,
+
       typeParametre: parametre.typeParametre,
+
       dateDebutValidite:
         this.convertirDate(parametre.dateDebutValidite),
+
       dateFinValidite:
         parametre.dateFinValidite
           ? this.convertirDate(parametre.dateFinValidite)
-          : null
+          : null,
+
+      referenceLegale: parametre.referenceLegale ?? '',
+
+      dateDerniereVerification:
+        parametre.dateDerniereVerification
+          ? this.convertirDate(parametre.dateDerniereVerification)
+          : null,
+
+      conditionsApplication:
+        parametre.conditionsApplication ?? ''
+
     });
 
     this.parametreFiscalDialog = true;
@@ -415,6 +635,7 @@ typeOptions: TypeParametreOption[] = [
   // ============================================================
 
   saveParametreFiscal(): void {
+
     if (!this.canManageParametresFiscaux) {
       this.afficherAccesRefuse();
       return;
@@ -425,7 +646,9 @@ typeOptions: TypeParametreOption[] = [
     }
 
     if (this.parametreFiscalForm.invalid) {
+
       this.parametreFiscalForm.markAllAsTouched();
+
       return;
     }
 
@@ -439,10 +662,16 @@ typeOptions: TypeParametreOption[] = [
       ? this.convertirDate(value.dateFinValidite)
       : null;
 
+    const dateVerification =
+      value.dateDerniereVerification
+        ? this.convertirDate(value.dateDerniereVerification)
+        : null;
+
     if (
       !dateDebut ||
       (dateFin && dateFin.getTime() < dateDebut.getTime())
     ) {
+
       this.messageService.add({
         severity: 'error',
         summary: 'Dates invalides',
@@ -454,35 +683,69 @@ typeOptions: TypeParametreOption[] = [
     }
 
     const payload: CreerParametreFiscalRequest = {
+
       anneeFiscale: Number(value.anneeFiscale),
-      codeRegle: String(value.codeRegle ?? '').trim().toUpperCase(),
+
+      codeRegle: String(value.codeRegle ?? '')
+        .trim()
+        .toUpperCase(),
+
+      typeImpot: Number(value.typeImpot),
+
+      regimeFiscalId: value.regimeFiscalId || null,
+
       description: String(value.description ?? '').trim(),
+
       valeur: Number(value.valeur),
+
       typeParametre: Number(value.typeParametre),
-      dateDebutValidite: dateDebut.toISOString(),
+
+      dateDebutValidite:
+        this.formaterDatePourApi(dateDebut),
+
       dateFinValidite: dateFin
-        ? dateFin.toISOString()
-        : null
+        ? this.formaterDatePourApi(dateFin)
+        : null,
+
+      referenceLegale:
+        String(value.referenceLegale ?? '').trim() || null,
+
+      dateDerniereVerification: dateVerification
+        ? this.formaterDatePourApi(dateVerification)
+        : null,
+
+      conditionsApplication:
+        String(value.conditionsApplication ?? '').trim() || null
+
     };
 
     if (
       !payload.codeRegle ||
       !payload.description
     ) {
+
       this.parametreFiscalForm.markAllAsTouched();
+
       return;
     }
 
     this.saving = true;
 
+    // --------------------------------------------------------
+    // MODIFICATION
+    // --------------------------------------------------------
+
     if (this.isEditMode) {
+
       if (!this.selectedParametreFiscalId) {
+
         this.saving = false;
 
         this.messageService.add({
           severity: 'error',
           summary: 'Erreur',
-          detail: 'L’identifiant du paramètre fiscal est manquant.'
+          detail:
+            'L’identifiant du paramètre fiscal est manquant.'
         });
 
         return;
@@ -496,48 +759,66 @@ typeOptions: TypeParametreOption[] = [
           request
         )
         .subscribe({
+
           next: () => {
+
             this.saving = false;
 
             this.messageService.add({
               severity: 'success',
               summary: 'Succès',
-              detail: 'Paramètre fiscal modifié avec succès.'
+              detail:
+                'Paramètre fiscal modifié avec succès.'
             });
 
             this.fermerDialog();
+
             this.chargerParametresFiscaux();
           },
 
           error: (err: HttpErrorResponse) => {
+
             this.saving = false;
+
             this.traiterErreurHttp(err, 'modification');
           }
+
         });
 
       return;
     }
 
+    // --------------------------------------------------------
+    // CRÉATION
+    // --------------------------------------------------------
+
     this.parametresFiscauxService
       .createParametreFiscal(payload)
       .subscribe({
+
         next: () => {
+
           this.saving = false;
 
           this.messageService.add({
             severity: 'success',
             summary: 'Succès',
-            detail: 'Paramètre fiscal créé avec succès.'
+            detail:
+              'Paramètre fiscal créé avec succès.'
           });
 
           this.fermerDialog();
+
           this.chargerParametresFiscaux();
         },
 
         error: (err: HttpErrorResponse) => {
+
           this.saving = false;
+
           this.traiterErreurHttp(err, 'création');
         }
+
       });
   }
 
@@ -546,19 +827,16 @@ typeOptions: TypeParametreOption[] = [
   // ============================================================
 
   fermerDialog(): void {
+
     this.parametreFiscalDialog = false;
+
     this.isEditMode = false;
+
     this.selectedParametreFiscalId = undefined;
 
-    this.parametreFiscalForm.reset({
-      anneeFiscale: new Date().getFullYear(),
-      codeRegle: '',
-      description: '',
-      valeur: 0,
-      typeParametre: null,
-      dateDebutValidite: new Date(),
-      dateFinValidite: null
-    });
+    this.parametreFiscalForm.reset(
+      this.valeursInitialesFormulaire()
+    );
   }
 
   // ============================================================
@@ -568,6 +846,7 @@ typeOptions: TypeParametreOption[] = [
   deleteParametreFiscal(
     parametre: ParametreFiscalDto
   ): void {
+
     if (!this.canManageParametresFiscaux) {
       this.afficherAccesRefuse();
       return;
@@ -577,55 +856,151 @@ typeOptions: TypeParametreOption[] = [
       return;
     }
 
+    const id = parametre.id;
+
     this.confirmationService.confirm({
+
       message:
         `Voulez-vous vraiment supprimer le paramètre « ${parametre.codeRegle} » ?`,
 
       header: 'Confirmation de suppression',
+
       icon: 'pi pi-exclamation-triangle',
+
       acceptLabel: 'Oui, supprimer',
+
       rejectLabel: 'Annuler',
+
       acceptButtonStyleClass: 'p-button-danger',
 
       accept: () => {
+
         this.parametresFiscauxService
-          .deleteParametreFiscal(parametre.id)
+          .deleteParametreFiscal(id)
           .subscribe({
+
             next: () => {
+
               this.messageService.add({
                 severity: 'success',
                 summary: 'Succès',
-                detail: 'Paramètre fiscal supprimé avec succès.'
+                detail:
+                  'Paramètre fiscal supprimé avec succès.'
               });
 
               this.chargerParametresFiscaux();
             },
 
             error: (err: HttpErrorResponse) => {
+
               this.traiterErreurHttp(err, 'suppression');
             }
+
           });
       }
+
     });
   }
 
   // ============================================================
-  // UTILITAIRES
+  // UTILITAIRES DE DATE
   // ============================================================
 
-  private convertirDate(value: string | Date): Date {
-    return value instanceof Date
-      ? value
-      : new Date(value);
+  /**
+   * Convertit une date reçue du backend ou du formulaire
+   * en date locale, sans décalage du jour affiché.
+   */
+  private convertirDate(
+    value: string | Date | null | undefined
+  ): Date | null {
+
+    if (!value) {
+      return null;
+    }
+
+    if (value instanceof Date) {
+
+      if (Number.isNaN(value.getTime())) {
+        return null;
+      }
+
+      return new Date(
+        value.getFullYear(),
+        value.getMonth(),
+        value.getDate()
+      );
+    }
+
+    const correspondance =
+      /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+
+    if (correspondance) {
+
+      const annee = Number(correspondance[1]);
+      const mois = Number(correspondance[2]);
+      const jour = Number(correspondance[3]);
+
+      const date = new Date(annee, mois - 1, jour);
+
+      if (
+        date.getFullYear() !== annee ||
+        date.getMonth() !== mois - 1 ||
+        date.getDate() !== jour
+      ) {
+        return null;
+      }
+
+      return date;
+    }
+
+    const date = new Date(value);
+
+    return Number.isNaN(date.getTime())
+      ? null
+      : new Date(
+          date.getFullYear(),
+          date.getMonth(),
+          date.getDate()
+        );
   }
 
+  /**
+   * Transmet une date sans fuseau horaire.
+   *
+   * Cela évite qu'une date sélectionnée à minuit
+   * soit convertie en jour précédent par toISOString()
+   * dans les fuseaux horaires négatifs.
+   */
+  private formaterDatePourApi(date: Date): string {
+
+    const annee = date.getFullYear();
+
+    const mois = String(date.getMonth() + 1)
+      .padStart(2, '0');
+
+    const jour = String(date.getDate())
+      .padStart(2, '0');
+
+    return `${annee}-${mois}-${jour}T00:00:00`;
+  }
+
+  // ============================================================
+  // IDENTIFIANTS
+  // ============================================================
+
   getShortId(id?: string): string {
+
     return id
       ? id.substring(0, 8).toUpperCase()
       : 'N/A';
   }
 
+  // ============================================================
+  // ACCÈS REFUSÉ
+  // ============================================================
+
   private afficherAccesRefuse(): void {
+
     this.messageService.add({
       severity: 'warn',
       summary: 'Accès refusé',
@@ -635,7 +1010,7 @@ typeOptions: TypeParametreOption[] = [
   }
 
   // ============================================================
-  // ERREURS HTTP
+  // GESTION DES ERREURS HTTP
   // ============================================================
 
   private traiterErreurHttp(
@@ -646,12 +1021,14 @@ typeOptions: TypeParametreOption[] = [
       | 'modification'
       | 'suppression'
   ): void {
+
     console.error(
       `Erreur lors du ${action} du paramètre fiscal :`,
       err
     );
 
     if (err.status === 401) {
+
       this.messageService.add({
         severity: 'error',
         summary: 'Non authentifié',
@@ -663,10 +1040,12 @@ typeOptions: TypeParametreOption[] = [
     }
 
     if (err.status === 403) {
+
       this.messageService.add({
         severity: 'warn',
         summary: 'Accès refusé',
-        detail: 'Vous ne disposez pas des droits nécessaires.'
+        detail:
+          'Vous ne disposez pas des droits nécessaires.'
       });
 
       return;
@@ -680,6 +1059,7 @@ typeOptions: TypeParametreOption[] = [
       typeof apiMessage === 'string' &&
       apiMessage.trim()
     ) {
+
       this.messageService.add({
         severity: 'error',
         summary: 'Erreur',

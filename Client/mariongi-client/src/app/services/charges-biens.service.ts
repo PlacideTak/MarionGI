@@ -12,7 +12,8 @@ import {
   ModifierChargeBienRequest,
   SupprimerChargeBienResponse,
   TypeCharge,
-  StatutDeductibilite
+  StatutDeductibilite,
+  TYPES_CHARGES_OPTIONS
 } from '../models/gestimmo.models';
 
 // ============================================================
@@ -25,7 +26,7 @@ import {
 export class ChargesBiensService {
 
   private readonly http = inject(HttpClient);
-
+  readonly typesCharges = TYPES_CHARGES_OPTIONS;
   private readonly apiUrl =
     `${environment.apiUrl}/ChargesBiens`;
 
@@ -33,12 +34,7 @@ export class ChargesBiensService {
   // RÉFÉRENTIEL : TYPES DE CHARGES
   // ==========================================================
 
-  readonly typesCharges = [
-    { label: 'Taxe foncière', value: TypeCharge.TaxeFonciere },
-    { label: 'Entretien et réparations', value: TypeCharge.Entretien },
-    { label: 'Assurance', value: TypeCharge.Assurance },
-    { label: 'Intérêts d’emprunt', value: TypeCharge.InteretEmprunt }
-  ];
+
 
   // ==========================================================
   // RÉFÉRENTIEL : STATUTS DE DÉDUCTIBILITÉ
@@ -67,11 +63,13 @@ export class ChargesBiensService {
   // LIBELLÉ DU TYPE DE CHARGE
   // ==========================================================
 
-  getTypeChargeLibelle(type: TypeCharge): string {
-    return this.typesCharges.find(
-      t => t.value === type
-    )?.label ?? 'Inconnu';
-  }
+getTypeChargeLibelle(type: TypeCharge): string {
+  const valeur = Number(type);
+
+  return this.typesCharges.find(
+    t => t.value === valeur
+  )?.label ?? 'Inconnu';
+}
 
   // ==========================================================
   // LIBELLÉ DU STATUT DE DÉDUCTIBILITÉ

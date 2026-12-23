@@ -10,6 +10,7 @@ public class DeclarationFiscale : BaseEntity
     public virtual Societe Societe { get; set; } = null!;
 
     // Bien concerné, si la déclaration porte sur un bien précis.
+    // Null pour une déclaration globale.
     public Guid? BienImmobilierId { get; set; }
 
     public virtual BienImmobilier? BienImmobilier { get; set; }
@@ -26,8 +27,7 @@ public class DeclarationFiscale : BaseEntity
     // Montant déclaré ou calculé.
     public decimal MontantImpot { get; set; }
 
-    // Date limite de déclaration ou de paiement,
-    // selon l'obligation suivie.
+    // Date limite de déclaration ou de paiement.
     public DateTime? DateEcheance { get; set; }
 
     // Date effective de déclaration.
@@ -45,12 +45,12 @@ public class DeclarationFiscale : BaseEntity
     // Option annuelle de déduction retenue.
     public Guid? OptionDeductionFiscaleId { get; set; }
 
-    public virtual OptionDeductionFiscale? OptionDeductionFiscale {get; set; }
+    public virtual OptionDeductionFiscale? OptionDeductionFiscale { get; set; }
+
     public virtual ICollection<ReglementFiscal> Reglements { get; set; }
-    = new List<ReglementFiscal>();
+        = new List<ReglementFiscal>();
 
     // Copie du mode retenu au moment du calcul.
-    // Permet de préserver l'historique.
     public ModeDeductionCharges? ModeDeduction { get; set; }
 
     // Données du calcul des revenus fonciers.
@@ -72,8 +72,10 @@ public class DeclarationFiscale : BaseEntity
 
     public DateTime? DateCalcul { get; set; }
 
+    // Charges retenues pour le calcul des revenus fonciers.
     public virtual ICollection<DeclarationChargeBien> ChargesRetenues { get; set; }
-    = new List<DeclarationChargeBien>();
+        = new List<DeclarationChargeBien>();
+
     // Détail de l'impôt principal et des centimes additionnels communaux.
     public decimal? MontantImpotPrincipal { get; set; }
 
@@ -81,6 +83,7 @@ public class DeclarationFiscale : BaseEntity
 
     public decimal? MontantCac { get; set; }
 
+    // Dossier fiscal associé.
     public Guid DossierFiscalId { get; set; }
 
     public virtual DossierFiscal DossierFiscal { get; set; } = null!;
@@ -94,4 +97,20 @@ public class DeclarationFiscale : BaseEntity
     public DateTime? DateValidation { get; set; }
 
     public string? MotifRejet { get; set; }
+
+    // Copie des taux appliqués au moment du calcul.
+    public decimal? TauxImpotApplique { get; set; }
+
+    public string? CodeRegleTauxImpot { get; set; }
+
+    public string? ReferenceLegaleTauxImpot { get; set; }
+
+    public string? CodeRegleTauxCac { get; set; }
+
+    public string? ReferenceLegaleTauxCac { get; set; }
+
+    // Biens immobiliers retenus dans le calcul global
+    // de la taxe foncière.
+    public virtual ICollection<DeclarationBienFiscal> BiensRetenus { get; set; }
+        = new List<DeclarationBienFiscal>();
 }

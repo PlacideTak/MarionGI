@@ -6,9 +6,9 @@
 
   <!-- En-tête -->
   <header class="page-header">
-    <div>
+    <div class="page-header__text">
       <h1>Déclarations fiscales</h1>
-      <p>Suivez les obligations fiscales et le circuit de vérification de votre patrimoine immobilier.</p>
+      <p>Gestion et suivi des obligations fiscales de votre patrimoine immobilier.</p>
     </div>
 
     <p-button
@@ -18,15 +18,15 @@
     </p-button>
   </header>
 
-  <!-- Résumé des déclarations et paiements -->
-  <section class="summary-grid" aria-label="Résumé des déclarations fiscales">
+  <!-- Indicateurs essentiels -->
+  <section class="summary-grid" aria-label="Indicateurs fiscaux">
 
     <article class="summary-card">
       <div class="summary-card__icon summary-card__icon--blue">
-        <i class="pi pi-file" aria-hidden="true"></i>
+        <i class="pi pi-file"></i>
       </div>
       <div class="summary-card__content">
-        <span class="summary-card__label">Total des déclarations</span>
+        <span class="summary-card__label">Total</span>
         <strong class="summary-card__value">{{ declarations.length }}</strong>
         <span class="summary-card__description">Déclarations enregistrées</span>
       </div>
@@ -34,127 +34,34 @@
 
     <article class="summary-card">
       <div class="summary-card__icon summary-card__icon--orange">
-        <i class="pi pi-pencil" aria-hidden="true"></i>
+        <i class="pi pi-pencil"></i>
       </div>
       <div class="summary-card__content">
         <span class="summary-card__label">À préparer</span>
         <strong class="summary-card__value">{{ nombreDeclarationsAPreparer }}</strong>
-        <span class="summary-card__description">Déclarations à préparer</span>
+        <span class="summary-card__description">En attente de préparation</span>
       </div>
     </article>
 
     <article class="summary-card">
-      <div class="summary-card__icon summary-card__icon--orange">
-        <i class="pi pi-send" aria-hidden="true"></i>
+      <div class="summary-card__icon summary-card__icon--blue">
+        <i class="pi pi-search"></i>
       </div>
       <div class="summary-card__content">
-        <span class="summary-card__label">À déclarer</span>
-        <strong class="summary-card__value">{{ nombreDeclarationsADeclarer }}</strong>
-        <span class="summary-card__description">Déclarations à transmettre</span>
-      </div>
-    </article>
-
-    <article class="summary-card">
-      <div class="summary-card__icon summary-card__icon--green">
-        <i class="pi pi-check-circle" aria-hidden="true"></i>
-      </div>
-      <div class="summary-card__content">
-        <span class="summary-card__label">Déclarées</span>
-        <strong class="summary-card__value">{{ nombreDeclarationsDeclarees }}</strong>
-        <span class="summary-card__description">Déclarations transmises</span>
-      </div>
-    </article>
-
-    <article class="summary-card">
-      <div class="summary-card__icon summary-card__icon--orange">
-        <i class="pi pi-wallet" aria-hidden="true"></i>
-      </div>
-      <div class="summary-card__content">
-        <span class="summary-card__label">À régler</span>
-        <strong class="summary-card__value">{{ nombreDeclarationsARegler }}</strong>
-        <span class="summary-card__description">Impôts en attente de paiement</span>
-      </div>
-    </article>
-
-    <article class="summary-card">
-      <div class="summary-card__icon summary-card__icon--orange">
-        <i class="pi pi-money-bill" aria-hidden="true"></i>
-      </div>
-      <div class="summary-card__content">
-        <span class="summary-card__label">Partiellement réglées</span>
-        <strong class="summary-card__value">{{ nombreDeclarationsPartiellementReglees }}</strong>
-        <span class="summary-card__description">Paiements partiels effectués</span>
-      </div>
-    </article>
-
-    <article class="summary-card">
-      <div class="summary-card__icon summary-card__icon--green">
-        <i class="pi pi-check-circle" aria-hidden="true"></i>
-      </div>
-      <div class="summary-card__content">
-        <span class="summary-card__label">Réglées</span>
-        <strong class="summary-card__value">{{ nombreDeclarationsReglees }}</strong>
-        <span class="summary-card__description">Impôts entièrement payés</span>
+        <span class="summary-card__label">À vérifier</span>
+        <strong class="summary-card__value">{{ nombreDeclarationsAVerifier }}</strong>
+        <span class="summary-card__description">En attente de vérification</span>
       </div>
     </article>
 
     <article class="summary-card">
       <div class="summary-card__icon summary-card__icon--red">
-        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+        <i class="pi pi-exclamation-triangle"></i>
       </div>
       <div class="summary-card__content">
         <span class="summary-card__label">En retard</span>
         <strong class="summary-card__value danger-value">{{ nombreDeclarationsEnRetard }}</strong>
-        <span class="summary-card__description">Obligations fiscales en retard</span>
-      </div>
-    </article>
-
-  </section>
-
-  <!-- Résumé de la vérification -->
-  <section class="summary-grid" aria-label="Résumé des vérifications">
-
-    <article class="summary-card">
-      <div class="summary-card__icon summary-card__icon--blue">
-        <i class="pi pi-search" aria-hidden="true"></i>
-      </div>
-      <div class="summary-card__content">
-        <span class="summary-card__label">À vérifier</span>
-        <strong class="summary-card__value">{{ nombreDeclarationsAVerifier }}</strong>
-        <span class="summary-card__description">En attente de prise en charge</span>
-      </div>
-    </article>
-
-    <article class="summary-card">
-      <div class="summary-card__icon summary-card__icon--orange">
-        <i class="pi pi-spinner" aria-hidden="true"></i>
-      </div>
-      <div class="summary-card__content">
-        <span class="summary-card__label">En vérification</span>
-        <strong class="summary-card__value">{{ nombreDeclarationsEnVerification }}</strong>
-        <span class="summary-card__description">Vérifications en cours</span>
-      </div>
-    </article>
-
-    <article class="summary-card">
-      <div class="summary-card__icon summary-card__icon--orange">
-        <i class="pi pi-file-edit" aria-hidden="true"></i>
-      </div>
-      <div class="summary-card__content">
-        <span class="summary-card__label">À compléter</span>
-        <strong class="summary-card__value">{{ nombreDeclarationsACompleter }}</strong>
-        <span class="summary-card__description">Corrections attendues</span>
-      </div>
-    </article>
-
-    <article class="summary-card">
-      <div class="summary-card__icon summary-card__icon--green">
-        <i class="pi pi-verified" aria-hidden="true"></i>
-      </div>
-      <div class="summary-card__content">
-        <span class="summary-card__label">Validées</span>
-        <strong class="summary-card__value">{{ nombreDeclarationsValidees }}</strong>
-        <span class="summary-card__description">Déclarations validées</span>
+        <span class="summary-card__description">Obligations en retard</span>
       </div>
     </article>
 
@@ -166,7 +73,7 @@
     <div class="section-heading">
       <div>
         <h2>Liste des déclarations</h2>
-        <p>Consultez les informations fiscales et suivez leur vérification.</p>
+        <p>Consultez les déclarations et effectuez les opérations nécessaires.</p>
       </div>
 
       <span class="result-count">
@@ -184,11 +91,11 @@
           pInputText
           [(ngModel)]="recherche"
           (ngModelChange)="appliquerFiltres()"
-          placeholder="Bien, référence, observations, motif..." />
+          placeholder="Rechercher une déclaration..." />
       </div>
 
       <div class="filter-field">
-        <label for="filtreAnnee">Année fiscale</label>
+        <label for="filtreAnnee">Année</label>
         <p-inputnumber
           inputId="filtreAnnee"
           [(ngModel)]="filtreAnnee"
@@ -229,7 +136,7 @@
       </div>
 
       <div class="filter-field">
-        <label for="filtreStatutVerification">Statut de vérification</label>
+        <label for="filtreStatutVerification">Vérification</label>
         <p-select
           inputId="filtreStatutVerification"
           [options]="statutsVerification"
@@ -273,7 +180,7 @@
           <th>Année</th>
           <th>Bien concerné</th>
           <th>Type d'impôt</th>
-          <th>Montant de l'impôt</th>
+          <th>Montant</th>
           <th>Échéance</th>
           <th>Statut fiscal</th>
           <th>Vérification</th>
@@ -291,7 +198,7 @@
             <div class="bien-cell">
               <strong>{{ declaration.bienImmobilier?.nom || 'Patrimoine global' }}</strong>
               <small>
-                {{ declaration.bienImmobilier?.reference || 'Aucun bien spécifique' }}
+                {{ declaration.bienImmobilier?.reference || 'Tous les biens' }}
               </small>
             </div>
           </td>
@@ -326,9 +233,7 @@
                 Validée le {{ formaterDate(declaration.dateValidation) }}
               </small>
 
-              <small
-                class="field-error"
-                *ngIf="declaration.motifRejet">
+              <small class="field-error" *ngIf="declaration.motifRejet">
                 {{ declaration.motifRejet }}
               </small>
             </div>
@@ -337,7 +242,6 @@
           <td>
             <div class="table-actions">
 
-              <!-- Consulter le calcul fiscal -->
               <p-button
                 icon="pi pi-calculator"
                 severity="success"
@@ -349,31 +253,28 @@
                 (onClick)="ouvrirCalcul(declaration)">
               </p-button>
 
-              <!-- Modifier -->
               <p-button
                 icon="pi pi-pencil"
                 severity="secondary"
                 [text]="true"
                 [rounded]="true"
-                ariaLabel="Modifier la déclaration"
+                ariaLabel="Modifier"
                 pTooltip="Modifier"
                 [disabled]="!peutModifier(declaration)"
                 (onClick)="ouvrirModification(declaration)">
               </p-button>
 
-              <!-- Supprimer -->
               <p-button
                 icon="pi pi-trash"
                 severity="danger"
                 [text]="true"
                 [rounded]="true"
-                ariaLabel="Supprimer la déclaration"
+                ariaLabel="Supprimer"
                 pTooltip="Supprimer"
                 [disabled]="!peutModifier(declaration) || suppressionEnCours"
                 (onClick)="confirmerSuppression(declaration)">
               </p-button>
 
-              <!-- Soumettre -->
               <p-button
                 *ngIf="peutSoumettre(declaration)"
                 icon="pi pi-send"
@@ -386,7 +287,6 @@
                 (onClick)="soumettreVerification(declaration)">
               </p-button>
 
-              <!-- Commencer la vérification -->
               <p-button
                 *ngIf="peutCommencerVerification(declaration)"
                 icon="pi pi-search"
@@ -399,20 +299,18 @@
                 (onClick)="commencerVerification(declaration)">
               </p-button>
 
-              <!-- Valider -->
               <p-button
                 *ngIf="peutTraiterVerification(declaration)"
                 icon="pi pi-check-circle"
                 severity="success"
                 [text]="true"
                 [rounded]="true"
-                ariaLabel="Valider la déclaration"
+                ariaLabel="Valider"
                 pTooltip="Valider"
                 [disabled]="actionVerificationEnCours"
                 (onClick)="validerDeclaration(declaration)">
               </p-button>
 
-              <!-- Demander un complément -->
               <p-button
                 *ngIf="peutTraiterVerification(declaration)"
                 icon="pi pi-file-edit"
@@ -425,14 +323,13 @@
                 (onClick)="ouvrirDemandeComplement(declaration)">
               </p-button>
 
-              <!-- Rejeter -->
               <p-button
                 *ngIf="peutTraiterVerification(declaration)"
                 icon="pi pi-times-circle"
                 severity="danger"
                 [text]="true"
                 [rounded]="true"
-                ariaLabel="Rejeter la déclaration"
+                ariaLabel="Rejeter"
                 pTooltip="Rejeter"
                 [disabled]="actionVerificationEnCours"
                 (onClick)="ouvrirRejet(declaration)">
@@ -447,7 +344,7 @@
         <tr>
           <td colspan="8">
             <div class="empty-state">
-              <i class="pi pi-file" aria-hidden="true"></i>
+              <i class="pi pi-file"></i>
               <strong>Aucune déclaration fiscale</strong>
               <span>Aucune déclaration ne correspond aux critères sélectionnés.</span>
             </div>
@@ -459,325 +356,275 @@
   </section>
 </div>
 
-<!-- Dialogue de création et de modification -->
+<!-- Création / modification -->
 <p-dialog
   [(visible)]="dialogueVisible"
   [modal]="true"
   [draggable]="false"
   [resizable]="false"
-  [style]="{ width: 'min(48rem, 95vw)' }"
+  [closeOnEscape]="!sauvegardeEnCours"
+  [closable]="!sauvegardeEnCours"
+  [style]="{ width: 'min(58rem, 96vw)' }"
+  [breakpoints]="{ '960px': '95vw', '640px': '100vw' }"
+  [contentStyle]="{
+    'padding': '0',
+    'overflow': 'hidden'
+  }"
   [header]="modeEdition
     ? 'Modifier la déclaration fiscale'
     : 'Nouvelle déclaration fiscale'"
   styleClass="declaration-dialog">
 
-  <form [formGroup]="formulaire" (ngSubmit)="enregistrer()">
+  <form
+    class="declaration-form"
+    [formGroup]="formulaire"
+    (ngSubmit)="enregistrer()">
 
-    <div class="dialog-intro">
-      <p *ngIf="estDeclarationRevenusFonciers">
-        Cette déclaration concerne globalement les revenus fonciers de la société,
-        tous biens immobiliers confondus.
-      </p>
+    <!-- Zone défilante -->
+    <div class="declaration-form__body">
 
-      <p *ngIf="estDeclarationProprieteFonciere">
-        Cette déclaration concerne un bien immobilier précis.
-        La sélection du bien est obligatoire.
-      </p>
+      <div class="dialog-intro" *ngIf="
+        estDeclarationRevenusFonciers ||
+        estDeclarationProprieteFonciere ||
+        (modeEdition && declarationSelectionnee?.statutVerification === 4)
+      ">
 
-      <p *ngIf="!estDeclarationRevenusFonciers && !estDeclarationProprieteFonciere">
-        Renseignez les informations relatives à cette obligation fiscale.
-      </p>
+        <div class="field-hint" *ngIf="estDeclarationRevenusFonciers">
+          <i class="pi pi-info-circle"></i>
+          <span>
+            Déclaration globale des revenus fonciers :
+            les loyers et charges de l'ensemble du patrimoine seront pris en compte.
+          </span>
+        </div>
 
-      <p *ngIf="modeEdition && declarationSelectionnee?.statutVerification === 4">
-        Cette déclaration doit être corrigée avant de pouvoir être soumise à nouveau.
-      </p>
-    </div>
+        <div class="field-hint" *ngIf="estDeclarationProprieteFonciere">
+          <i class="pi pi-info-circle"></i>
+          <span>
+            Déclaration globale de propriété foncière :
+            tous les biens immobiliers actifs de la société seront pris en compte.
+            Aucun bien spécifique ne doit être sélectionné.
+          </span>
+        </div>
 
-    <div class="form-grid">
+        <div class="field-hint field-hint--warning"
+             *ngIf="modeEdition && declarationSelectionnee?.statutVerification === 4">
+          <i class="pi pi-exclamation-triangle"></i>
+          <span>
+            Cette déclaration doit être corrigée avant de pouvoir être soumise à nouveau.
+          </span>
+        </div>
 
-      <!-- Bien immobilier -->
-      <div
-        class="form-field full-width"
-        *ngIf="estDeclarationProprieteFonciere">
-
-        <label for="bienImmobilierId">Bien immobilier *</label>
-
-        <p-select
-          inputId="bienImmobilierId"
-          formControlName="bienImmobilierId"
-          [options]="biens"
-          optionLabel="nom"
-          optionValue="id"
-          placeholder="Sélectionner un bien immobilier"
-          [showClear]="true"
-          [filter]="true"
-          filterBy="nom,reference"
-          [loading]="chargementBiens"
-          [disabled]="chargementBiens || erreurChargementBiens"
-          appendTo="body">
-
-          <ng-template pTemplate="item" let-bien>
-            <div class="bien-option">
-              <strong>{{ bien.nom }}</strong>
-              <small>
-                {{ bien.reference }}
-                <span *ngIf="bien.ville"> · {{ bien.ville }}</span>
-              </small>
-            </div>
-          </ng-template>
-
-          <ng-template pTemplate="selectedItem" let-bien>
-            <span *ngIf="bien">
-              {{ bien.nom }} ({{ bien.reference }})
-            </span>
-          </ng-template>
-
-        </p-select>
-
-        <small
-          class="field-error"
-          *ngIf="
-            formulaire.controls['bienImmobilierId'].touched &&
-            formulaire.controls['bienImmobilierId'].invalid
-          ">
-          Sélectionne le bien immobilier concerné.
-        </small>
       </div>
 
-      <!-- Information revenus fonciers -->
-      <div
-        class="form-field full-width"
-        *ngIf="estDeclarationRevenusFonciers">
+      <div class="form-section">
+        <h3>Informations générales</h3>
 
-        <div class="field-hint">
-          <i class="pi pi-info-circle"></i>
-          Déclaration globale : aucun bien immobilier ne doit être sélectionné.
-          Les loyers et charges seront calculés sur l'ensemble du patrimoine.
+        <div class="form-grid">
+
+          <div class="form-field">
+            <label for="anneeFiscale">Année fiscale *</label>
+            <p-inputnumber
+              inputId="anneeFiscale"
+              formControlName="anneeFiscale"
+              [useGrouping]="false"
+              [min]="1900"
+              [max]="2100">
+            </p-inputnumber>
+
+            <small class="field-error"
+              *ngIf="formulaire.controls['anneeFiscale'].touched &&
+                     formulaire.controls['anneeFiscale'].invalid">
+              L'année doit être comprise entre 1900 et 2100.
+            </small>
+          </div>
+
+          <div class="form-field">
+            <label for="typeImpot">Type d'impôt *</label>
+            <p-select
+              inputId="typeImpot"
+              formControlName="typeImpot"
+              [options]="typesImpot"
+              optionLabel="label"
+              optionValue="value"
+              appendTo="body">
+            </p-select>
+          </div>
+
+          <div class="form-field full-width"
+               *ngIf="estDeclarationRevenusFonciers">
+
+            <label for="optionDeductionFiscaleId">
+              Option de déduction fiscale *
+            </label>
+
+            <p-select
+              inputId="optionDeductionFiscaleId"
+              formControlName="optionDeductionFiscaleId"
+              [options]="optionsDeductionFiscales"
+              optionLabel="modeDeduction"
+              optionValue="id"
+              placeholder="Sélectionner une option"
+              [showClear]="true"
+              [loading]="chargementOptionsDeduction"
+              [disabled]="chargementOptionsDeduction ||
+                          optionsDeductionFiscales.length === 0"
+              appendTo="body">
+
+              <ng-template pTemplate="item" let-option>
+                <div class="bien-option">
+                  <strong>{{ libelleModeDeduction(option.modeDeduction) }}</strong>
+                  <small>
+                    Année {{ option.anneeFiscale }}
+                    <span *ngIf="option.estVerrouillee"> · Option verrouillée</span>
+                  </small>
+                </div>
+              </ng-template>
+
+              <ng-template pTemplate="selectedItem" let-option>
+                <span *ngIf="option">
+                  {{ libelleModeDeduction(option.modeDeduction) }}
+                  <span *ngIf="option.estVerrouillee">(verrouillée)</span>
+                </span>
+              </ng-template>
+
+            </p-select>
+
+            <small class="field-error"
+              *ngIf="formulaire.controls['optionDeductionFiscaleId'].touched &&
+                     formulaire.controls['optionDeductionFiscaleId'].invalid">
+              Une option de déduction fiscale est obligatoire.
+            </small>
+
+            <small class="field-hint"
+              *ngIf="optionsDeductionFiscales.length === 0 &&
+                     !chargementOptionsDeduction">
+              Aucune option n'est configurée pour cette année.
+              Configure d'abord le mode de déduction fiscale.
+            </small>
+
+            <small class="field-hint"
+              *ngIf="optionsDeductionFiscales.length > 0">
+              Cette option s'applique à l'ensemble des biens de la société.
+            </small>
+          </div>
+
         </div>
       </div>
 
-      <!-- Année fiscale -->
-      <div class="form-field">
-        <label for="anneeFiscale">Année fiscale *</label>
+      <div class="form-section">
+        <h3>Informations fiscales</h3>
 
-        <p-inputnumber
-          inputId="anneeFiscale"
-          formControlName="anneeFiscale"
-          [useGrouping]="false"
-          [min]="1900"
-          [max]="2100">
-        </p-inputnumber>
+        <div class="form-grid">
 
-        @if (formulaire.controls['anneeFiscale'].touched &&
-             formulaire.controls['anneeFiscale'].invalid) {
-          <small class="field-error">
-            L'année doit être comprise entre 1900 et 2100.
-          </small>
-        }
+          <div class="form-field">
+            <label for="baseImposable">Base imposable (FCFA)</label>
+            <p-inputnumber
+              inputId="baseImposable"
+              formControlName="baseImposable"
+              [min]="0"
+              [minFractionDigits]="0"
+              [maxFractionDigits]="2"
+              suffix=" FCFA"
+              [readonly]="estChampFiscalCalcule">
+            </p-inputnumber>
+            <small class="field-hint" *ngIf="estChampFiscalCalcule">
+              Calculée automatiquement.
+            </small>
+          </div>
+
+          <div class="form-field">
+            <label for="montantImpot">Montant de l'impôt (FCFA) *</label>
+            <p-inputnumber
+              inputId="montantImpot"
+              formControlName="montantImpot"
+              [min]="0"
+              [minFractionDigits]="0"
+              [maxFractionDigits]="2"
+              suffix=" FCFA"
+              [readonly]="estChampFiscalCalcule">
+            </p-inputnumber>
+            <small class="field-hint" *ngIf="estChampFiscalCalcule">
+              Calculé automatiquement.
+            </small>
+          </div>
+
+          <div class="form-field">
+            <label for="dateEcheance">Date d'échéance</label>
+            <p-datepicker
+              inputId="dateEcheance"
+              formControlName="dateEcheance"
+              dateFormat="dd/mm/yy"
+              [showIcon]="true"
+              [showButtonBar]="true"
+              appendTo="body">
+            </p-datepicker>
+          </div>
+
+          <div class="form-field">
+            <label for="dateDeclaration">Date de déclaration</label>
+            <p-datepicker
+              inputId="dateDeclaration"
+              formControlName="dateDeclaration"
+              dateFormat="dd/mm/yy"
+              [showIcon]="true"
+              [showButtonBar]="true"
+              appendTo="body">
+            </p-datepicker>
+          </div>
+
+          <div class="form-field full-width">
+            <label for="statut">Statut de suivi fiscal *</label>
+            <p-select
+              inputId="statut"
+              formControlName="statut"
+              [options]="statuts"
+              optionLabel="label"
+              optionValue="value"
+              appendTo="body">
+            </p-select>
+          </div>
+
+        </div>
       </div>
 
-      <!-- Type d'impôt -->
-      <div class="form-field">
-        <label for="typeImpot">Type d'impôt *</label>
+      <div class="form-section">
+        <h3>Informations complémentaires</h3>
 
-        <p-select
-          inputId="typeImpot"
-          formControlName="typeImpot"
-          [options]="typesImpot"
-          optionLabel="label"
-          optionValue="value"
-          appendTo="body">
-        </p-select>
-      </div>
+        <div class="form-grid">
 
-      <!-- Option de déduction -->
-      <div
-        class="form-field full-width"
-        *ngIf="estDeclarationRevenusFonciers">
+          <div class="form-field full-width">
+            <label for="referenceDeclaration">
+              Référence de déclaration ou d'avis
+            </label>
+            <input
+              id="referenceDeclaration"
+              pInputText
+              formControlName="referenceDeclaration"
+              maxlength="150"
+              placeholder="Ex. : référence de l'avis fiscal" />
+            <small class="field-hint">150 caractères maximum.</small>
+          </div>
 
-        <label for="optionDeductionFiscaleId">
-          Option de déduction fiscale *
-        </label>
+          <div class="form-field full-width">
+            <label for="observations">Observations</label>
+            <textarea
+              id="observations"
+              pTextarea
+              formControlName="observations"
+              rows="3"
+              maxlength="2000"
+              [autoResize]="false"
+              placeholder="Informations complémentaires...">
+            </textarea>
+            <small class="field-hint">2 000 caractères maximum.</small>
+          </div>
 
-        <p-select
-          inputId="optionDeductionFiscaleId"
-          formControlName="optionDeductionFiscaleId"
-          [options]="optionsDeductionFiscales"
-          optionLabel="modeDeduction"
-          optionValue="id"
-          placeholder="Sélectionner une option de déduction"
-          [showClear]="true"
-          [loading]="chargementOptionsDeduction"
-          [disabled]="
-            chargementOptionsDeduction ||
-            optionsDeductionFiscales.length === 0
-          "
-          appendTo="body">
-
-          <ng-template pTemplate="item" let-option>
-            <div class="bien-option">
-              <strong>{{ libelleModeDeduction(option.modeDeduction) }}</strong>
-              <small>
-                Année {{ option.anneeFiscale }}
-                <span *ngIf="option.estVerrouillee">
-                  · Option verrouillée
-                </span>
-              </small>
-            </div>
-          </ng-template>
-
-          <ng-template pTemplate="selectedItem" let-option>
-            <span *ngIf="option">
-              {{ libelleModeDeduction(option.modeDeduction) }}
-              <span *ngIf="option.estVerrouillee">(verrouillée)</span>
-            </span>
-          </ng-template>
-
-        </p-select>
-
-        <small
-          class="field-error"
-          *ngIf="
-            formulaire.controls['optionDeductionFiscaleId'].touched &&
-            formulaire.controls['optionDeductionFiscaleId'].invalid
-          ">
-          Une option de déduction fiscale est obligatoire.
-        </small>
-
-        <small
-          class="field-hint"
-          *ngIf="
-            optionsDeductionFiscales.length === 0 &&
-            !chargementOptionsDeduction
-          ">
-          Aucune option n'est configurée pour cette année.
-          Configure d'abord le mode de déduction fiscale.
-        </small>
-
-        <small
-          class="field-hint"
-          *ngIf="optionsDeductionFiscales.length > 0">
-          Le mode de déduction choisi s'applique à l'ensemble des biens
-          de la société pour cette année fiscale.
-        </small>
-      </div>
-
-      <!-- Base imposable -->
-      <div class="form-field">
-        <label for="baseImposable">Base imposable (FCFA)</label>
-
-        <p-inputnumber
-          inputId="baseImposable"
-          formControlName="baseImposable"
-          [min]="0"
-          [minFractionDigits]="0"
-          [maxFractionDigits]="2"
-          suffix=" FCFA"
-          [readonly]="estChampFiscalCalcule">
-        </p-inputnumber>
-
-        <small class="field-hint" *ngIf="estChampFiscalCalcule">
-          Calculée automatiquement par le module de calcul fiscal.
-        </small>
-      </div>
-
-      <!-- Montant de l'impôt -->
-      <div class="form-field">
-        <label for="montantImpot">Montant de l'impôt (FCFA) *</label>
-
-        <p-inputnumber
-          inputId="montantImpot"
-          formControlName="montantImpot"
-          [min]="0"
-          [minFractionDigits]="0"
-          [maxFractionDigits]="2"
-          suffix=" FCFA"
-          [readonly]="estChampFiscalCalcule">
-        </p-inputnumber>
-
-        <small class="field-hint" *ngIf="estChampFiscalCalcule">
-          Calculé automatiquement par le module de calcul fiscal.
-        </small>
-      </div>
-
-      <!-- Date d'échéance -->
-      <div class="form-field">
-        <label for="dateEcheance">Date d'échéance</label>
-
-        <p-datepicker
-          inputId="dateEcheance"
-          formControlName="dateEcheance"
-          dateFormat="dd/mm/yy"
-          [showIcon]="true"
-          [showButtonBar]="true"
-          appendTo="body">
-        </p-datepicker>
-      </div>
-
-      <!-- Date de déclaration -->
-      <div class="form-field">
-        <label for="dateDeclaration">Date de déclaration</label>
-
-        <p-datepicker
-          inputId="dateDeclaration"
-          formControlName="dateDeclaration"
-          dateFormat="dd/mm/yy"
-          [showIcon]="true"
-          [showButtonBar]="true"
-          appendTo="body">
-        </p-datepicker>
-      </div>
-
-      <!-- Statut fiscal -->
-      <div class="form-field">
-        <label for="statut">Statut de suivi fiscal *</label>
-
-        <p-select
-          inputId="statut"
-          formControlName="statut"
-          [options]="statuts"
-          optionLabel="label"
-          optionValue="value"
-          appendTo="body">
-        </p-select>
-      </div>
-
-      <!-- Référence -->
-      <div class="form-field full-width">
-        <label for="referenceDeclaration">
-          Référence de déclaration ou d'avis
-        </label>
-
-        <input
-          id="referenceDeclaration"
-          pInputText
-          formControlName="referenceDeclaration"
-          maxlength="150"
-          placeholder="Ex. : référence de l'avis fiscal" />
-
-        <small class="field-hint">150 caractères maximum.</small>
-      </div>
-
-      <!-- Observations -->
-      <div class="form-field full-width">
-        <label for="observations">Observations</label>
-
-        <textarea
-          id="observations"
-          pTextarea
-          formControlName="observations"
-          rows="4"
-          maxlength="2000"
-          [autoResize]="true"
-          placeholder="Informations complémentaires...">
-        </textarea>
-
-        <small class="field-hint">2 000 caractères maximum.</small>
+        </div>
       </div>
 
     </div>
 
-    <!-- Actions du dialogue -->
+    <!-- Pied de formulaire toujours accessible -->
     <div class="dialog-actions">
       <p-button
         label="Annuler"
@@ -800,61 +647,65 @@
   </form>
 </p-dialog>
 
-<!-- Dialogue du motif de complément ou de rejet -->
+<!-- Dialogue de complément ou de rejet -->
 <p-dialog
   [(visible)]="dialogueMotifVisible"
   [modal]="true"
   [draggable]="false"
   [resizable]="false"
   [style]="{ width: 'min(36rem, 95vw)' }"
+  [breakpoints]="{ '640px': '95vw' }"
   [header]="actionMotif === 'complement'
     ? 'Demander un complément'
     : 'Rejeter la déclaration'"
   styleClass="declaration-dialog">
 
-  <div class="form-field">
-    <label for="motifVerification">
-      {{ actionMotif === 'complement'
-        ? 'Informations ou corrections attendues *'
-        : 'Motif du rejet *' }}
-    </label>
+  <div class="motif-dialog-content">
 
-    <textarea
-      id="motifVerification"
-      pTextarea
-      [(ngModel)]="motifVerification"
-      [ngModelOptions]="{ standalone: true }"
-      rows="5"
-      maxlength="2000"
-      [autoResize]="true"
-      placeholder="Précise le motif...">
-    </textarea>
+    <div class="form-field">
+      <label for="motifVerification">
+        {{ actionMotif === 'complement'
+          ? 'Informations ou corrections attendues *'
+          : 'Motif du rejet *' }}
+      </label>
 
-    <small class="field-hint">
-      Ce motif sera enregistré dans la déclaration fiscale.
-    </small>
+      <textarea
+        id="motifVerification"
+        pTextarea
+        [(ngModel)]="motifVerification"
+        [ngModelOptions]="{ standalone: true }"
+        rows="5"
+        maxlength="2000"
+        [autoResize]="false"
+        placeholder="Précise le motif...">
+      </textarea>
+
+      <small class="field-hint">
+        Ce motif sera enregistré dans la déclaration fiscale.
+      </small>
+    </div>
+
+    <div class="dialog-actions">
+      <p-button
+        label="Annuler"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="actionVerificationEnCours"
+        (onClick)="dialogueMotifVisible = false">
+      </p-button>
+
+      <p-button
+        [label]="actionMotif === 'complement'
+          ? 'Envoyer la demande'
+          : 'Confirmer le rejet'"
+        [icon]="actionMotif === 'complement'
+          ? 'pi pi-send'
+          : 'pi pi-times-circle'"
+        [severity]="actionMotif === 'complement' ? 'warn' : 'danger'"
+        [loading]="actionVerificationEnCours"
+        (onClick)="confirmerActionMotif()">
+      </p-button>
+    </div>
+
   </div>
-
-  <div class="dialog-actions">
-    <p-button
-      label="Annuler"
-      severity="secondary"
-      [outlined]="true"
-      [disabled]="actionVerificationEnCours"
-      (onClick)="dialogueMotifVisible = false">
-    </p-button>
-
-    <p-button
-      [label]="actionMotif === 'complement'
-        ? 'Envoyer la demande'
-        : 'Confirmer le rejet'"
-      [icon]="actionMotif === 'complement'
-        ? 'pi pi-send'
-        : 'pi pi-times-circle'"
-      [severity]="actionMotif === 'complement' ? 'warn' : 'danger'"
-      [loading]="actionVerificationEnCours"
-      (onClick)="confirmerActionMotif()">
-    </p-button>
-  </div>
-
 </p-dialog>

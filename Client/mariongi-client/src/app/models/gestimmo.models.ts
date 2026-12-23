@@ -1491,26 +1491,44 @@ export interface TicketIncidentFilterCriteria {
 }
 
 // DTO correspondant aux données retournées par l'API.
+
 export interface RegimeFiscalDto {
   id: string;
   code: string;
   libelle: string;
   description: string;
+
+  // Période de validité du régime.
+  dateDebutValidite: string | null;
+  dateFinValidite: string | null;
+
+  // Référence juridique.
+  referenceLegale: string | null;
+  dateDerniereVerification: string | null;
+
   estActif: boolean;
   dateCreation: string;
 }
 
 // DTO utilisé pour créer un régime fiscal.
-export interface CreerRegimeFiscalRequest  {
+export interface CreerRegimeFiscalRequest {
   code: string;
   libelle: string;
   description: string;
+
+  dateDebutValidite: string | null;
+  dateFinValidite: string | null;
+
+  referenceLegale: string | null;
+  dateDerniereVerification: string | null;
+
   estActif: boolean;
 }
 
 // DTO utilisé pour modifier un régime fiscal.
 export interface ModifierRegimeFiscalRequest
   extends CreerRegimeFiscalRequest {}
+
 
 
 // ============================================================
@@ -1527,6 +1545,11 @@ export interface ParametreFiscalDto {
   dateDebutValidite: string;
   dateFinValidite: string | null;
   dateCreation: string;
+  typeImpot: number;
+  regimeFiscalId?: string | null;
+  referenceLegale?: string | null;
+  dateDerniereVerification?: string | null;
+  conditionsApplication?: string | null;
 }
 
 // ============================================================
@@ -1541,6 +1564,11 @@ export interface CreerParametreFiscalRequest {
   typeParametre: number;
   dateDebutValidite: string;
   dateFinValidite: string | null;
+  typeImpot: number;
+  regimeFiscalId?: string | null;
+  referenceLegale?: string | null;
+  dateDerniereVerification?: string | null;
+  conditionsApplication?: string | null;
 }
 
 // ============================================================
@@ -1609,17 +1637,49 @@ export interface ModifierTrancheIRPPRequest
 export enum TypeCharge {
   TaxeFonciere = 1,
   Entretien = 2,
-  Assurance = 3,
-  InteretEmprunt = 4
+  Reparation = 3,
+  Assurance = 4,
+  InteretEmprunt = 5,
+  FraisGestion = 6,
+  HonorairesProfessionnels = 7,
+  Eau = 8,
+  Electricite = 9,
+  Assainissement = 10,
+  Gardiennage = 11,
+  Nettoyage = 12,
+  ChargesCopropriete = 13,
+  FraisBancaires = 14,
+  TravauxAmelioration = 15,
+  FraisNotaire = 16,
+  FraisEnregistrement = 17,
+  FraisPublicite = 18,
+  TransportMateriaux = 19,
+  Dechets = 20,
+  Autre = 99
 }
-
-
 
 export const TYPES_CHARGES_OPTIONS = [
   { label: 'Taxe foncière', value: TypeCharge.TaxeFonciere },
-  { label: 'Entretien et réparations', value: TypeCharge.Entretien },
+  { label: 'Entretien', value: TypeCharge.Entretien },
+  { label: 'Réparation', value: TypeCharge.Reparation },
   { label: 'Assurance', value: TypeCharge.Assurance },
-  { label: 'Intérêts d’emprunt', value: TypeCharge.InteretEmprunt }
+  { label: 'Intérêts d’emprunt', value: TypeCharge.InteretEmprunt },
+  { label: 'Frais de gestion', value: TypeCharge.FraisGestion },
+  { label: 'Honoraires professionnels', value: TypeCharge.HonorairesProfessionnels },
+  { label: 'Eau', value: TypeCharge.Eau },
+  { label: 'Électricité', value: TypeCharge.Electricite },
+  { label: 'Assainissement', value: TypeCharge.Assainissement },
+  { label: 'Gardiennage', value: TypeCharge.Gardiennage },
+  { label: 'Nettoyage', value: TypeCharge.Nettoyage },
+  { label: 'Charges de copropriété', value: TypeCharge.ChargesCopropriete },
+  { label: 'Frais bancaires', value: TypeCharge.FraisBancaires },
+  { label: 'Travaux d’amélioration', value: TypeCharge.TravauxAmelioration },
+  { label: 'Frais de notaire', value: TypeCharge.FraisNotaire },
+  { label: 'Frais d’enregistrement', value: TypeCharge.FraisEnregistrement },
+  { label: 'Frais de publicité', value: TypeCharge.FraisPublicite },
+  { label: 'Transport de matériaux', value: TypeCharge.TransportMateriaux },
+  { label: 'Gestion des déchets', value: TypeCharge.Dechets },
+  { label: 'Autre', value: TypeCharge.Autre }
 ];
 
 export const STATUTS_DEDUCTIBILITE_OPTIONS = [
@@ -1707,6 +1767,7 @@ export interface CreerOptionDeductionFiscaleRequest {
   anneeFiscale: number;
   modeDeduction: ModeDeductionCharges;
   observations: string | null;
+  dateConfirmation: string | null;
 }
 
 /**
@@ -2157,5 +2218,18 @@ export enum StatutVerificationDeclarationFiscale {
   ACompleter = 4,
   Validee = 5,
   Rejetee = 6
+}
+
+
+export interface AvertissementCalculFiscalResponse {
+  code: 'OPTION_DEDUCTION_NON_CONFIRMEE';
+  confirmationRequise: boolean;
+  modeDeduction: number;
+  anneeFiscale: number;
+  message: string;
+}
+
+export interface CalculerDeclarationFiscaleRequest {
+  confirmerPoursuite: boolean;
 }
 

@@ -256,57 +256,62 @@ export class DeclarationsFiscales implements OnInit {
   // RÈGLES MÉTIER SELON LE TYPE D'IMPÔT
   // ============================================================
 
-  private appliquerReglesTypeImpot(typeImpot: number): void {
-    const bienControl = this.formulaire.get('bienImmobilierId');
-    const optionControl = this.formulaire.get('optionDeductionFiscaleId');
-    const baseControl = this.formulaire.get('baseImposable');
-    const impotControl = this.formulaire.get('montantImpot');
+ private appliquerReglesTypeImpot(typeImpot: number): void {
+  const bienControl = this.formulaire.get('bienImmobilierId');
+  const optionControl = this.formulaire.get('optionDeductionFiscaleId');
+  const baseControl = this.formulaire.get('baseImposable');
+  const impotControl = this.formulaire.get('montantImpot');
 
-    if (!bienControl || !optionControl) {
-      return;
-    }
-
-    if (typeImpot === TypeImpotFiscal.RevenusFonciers) {
-      baseControl?.disable({ emitEvent: false });
-      impotControl?.disable({ emitEvent: false });
-
-      bienControl.setValue(null, { emitEvent: false });
-      bienControl.clearValidators();
-      optionControl.setValidators([Validators.required]);
-
-      const annee = Number(this.formulaire.get('anneeFiscale')?.value);
-
-      if (this.optionsDeductionFiscales.length === 1) {
-        optionControl.setValue(
-          this.optionsDeductionFiscales[0].id,
-          { emitEvent: false }
-        );
-      } else if (
-        this.optionsDeductionFiscales.length === 0 &&
-        !this.chargementOptionsDeduction
-      ) {
-        this.chargerOptionsDeductionFiscales(annee);
-      }
-    } else {
-      baseControl?.enable({ emitEvent: false });
-      impotControl?.enable({ emitEvent: false });
-
-      optionControl.setValue(null, { emitEvent: false });
-      optionControl.clearValidators();
-
-      if (typeImpot === TypeImpotFiscal.ProprieteFonciere) {
-        bienControl.setValidators([Validators.required]);
-      } else {
-        bienControl.clearValidators();
-      }
-    }
-
-    bienControl.updateValueAndValidity({ emitEvent: false });
-    optionControl.updateValueAndValidity({ emitEvent: false });
-    baseControl?.updateValueAndValidity({ emitEvent: false });
-    impotControl?.updateValueAndValidity({ emitEvent: false });
+  if (!bienControl || !optionControl) {
+    return;
   }
 
+  if (typeImpot === TypeImpotFiscal.RevenusFonciers) {
+    baseControl?.disable({ emitEvent: false });
+    impotControl?.disable({ emitEvent: false });
+
+    // Les revenus fonciers sont calculés globalement.
+    bienControl.setValue(null, { emitEvent: false });
+    bienControl.clearValidators();
+
+    // L'option de déduction reste obligatoire.
+    optionControl.setValidators([Validators.required]);
+
+    const annee = Number(this.formulaire.get('anneeFiscale')?.value);
+
+    if (this.optionsDeductionFiscales.length === 1) {
+      optionControl.setValue(
+        this.optionsDeductionFiscales[0].id,
+        { emitEvent: false }
+      );
+    } else if (
+      this.optionsDeductionFiscales.length === 0 &&
+      !this.chargementOptionsDeduction
+    ) {
+      this.chargerOptionsDeductionFiscales(annee);
+    }
+  } else {
+    baseControl?.enable({ emitEvent: false });
+    impotControl?.enable({ emitEvent: false });
+
+    optionControl.setValue(null, { emitEvent: false });
+    optionControl.clearValidators();
+
+    // La propriété foncière est également globale.
+    // Aucun bien individuel ne doit être sélectionné.
+    if (typeImpot === TypeImpotFiscal.ProprieteFonciere) {
+      bienControl.setValue(null, { emitEvent: false });
+    }
+
+    // Aucun bien obligatoire pour la propriété foncière.
+    bienControl.clearValidators();
+  }
+
+  bienControl.updateValueAndValidity({ emitEvent: false });
+  optionControl.updateValueAndValidity({ emitEvent: false });
+  baseControl?.updateValueAndValidity({ emitEvent: false });
+  impotControl?.updateValueAndValidity({ emitEvent: false });
+}
   // ============================================================
   // RÉINITIALISATION DU FORMULAIRE
   // ============================================================
@@ -734,18 +739,10 @@ export class DeclarationsFiscales implements OnInit {
     const estProprieteFonciere =
       typeImpot === TypeImpotFiscal.ProprieteFonciere;
 
-    if (estProprieteFonciere && !valeur.bienImmobilierId) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Bien immobilier obligatoire',
-        detail: 'Sélectionne le bien immobilier concerné par cette déclaration.'
-      });
-      return;
-    }
-
-    const bienImmobilierId = estRevenusFonciers
-      ? null
-      : valeur.bienImmobilierId || null;
+  const bienImmobilierId =
+  estRevenusFonciers || estProprieteFonciere
+    ? null
+    : valeur.bienImmobilierId || null;
 
     const optionDeductionFiscaleId = estRevenusFonciers
       ? valeur.optionDeductionFiscaleId || null

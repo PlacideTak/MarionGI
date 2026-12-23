@@ -57,6 +57,9 @@ public class MarionDbContext : DbContext
     public DbSet<DeclarationFiscale> DeclarationsFiscales =>
         Set<DeclarationFiscale>();
 
+    public DbSet<DeclarationBienFiscal> DeclarationsBiensFiscaux =>
+    Set<DeclarationBienFiscal>();
+
     public DbSet<NotificationEmail> NotificationsEmails =>
         Set<NotificationEmail>();
 
@@ -550,15 +553,14 @@ public class MarionDbContext : DbContext
 
         modelBuilder.Entity<ChargeBien>(entity =>
         {
-            entity.ToTable("ChargesBiens");
-
             entity.HasQueryFilter(c => !c.EstSupprime);
 
-            entity.Property(c => c.DateDepense).IsRequired();
-            entity.Property(c => c.TypeCharge).IsRequired();
+            entity.Property(c => c.TypeCharge)
+                .HasConversion<int>()
+                .IsRequired();
 
             entity.Property(c => c.Description)
-                .HasMaxLength(2000)
+                .HasMaxLength(500)
                 .IsRequired();
 
             entity.Property(c => c.NomFournisseur)
@@ -575,21 +577,20 @@ public class MarionDbContext : DbContext
                 .HasPrecision(18, 2);
 
             entity.Property(c => c.MontantTVA)
-                .HasPrecision(18, 2);
+                .HasPrecision(18, 4);
 
             entity.Property(c => c.ReferenceFacture)
-                .HasMaxLength(100);
+                .HasMaxLength(150);
 
             entity.Property(c => c.CheminJustificatif)
-                .HasMaxLength(1000);
+                .HasMaxLength(500);
 
             entity.Property(c => c.StatutDeductibilite)
                 .HasConversion<int>()
-                .IsRequired()
-                .HasDefaultValue(StatutDeductibilite.AQualifier);
+                .IsRequired();
 
             entity.Property(c => c.MontantDeductibleFiscalement)
-                .HasPrecision(18, 2);
+                .HasPrecision(18, 4);
 
             entity.Property(c => c.JustificationNonDeductibilite)
                 .HasMaxLength(1000);
@@ -597,35 +598,64 @@ public class MarionDbContext : DbContext
             entity.Property(c => c.Observations)
                 .HasMaxLength(2000);
 
-            entity.HasIndex(c => new
-            {
-                c.BienImmobilierId,
-                c.DateDepense
-            })
-                .HasDatabaseName(
-                    "IX_ChargesBiens_BienImmobilierId_DateDepense");
-
-            entity.HasIndex(c => c.UniteLocativeId)
-                .HasDatabaseName("IX_ChargesBiens_UniteLocativeId");
-
+            // Relation avec BienImmobilier
             entity.HasOne(c => c.BienImmobilier)
                 .WithMany(b => b.Charges)
                 .HasForeignKey(c => c.BienImmobilierId)
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // Relation facultative avec UniteLocative
             entity.HasOne(c => c.UniteLocative)
                 .WithMany(u => u.Charges)
                 .HasForeignKey(c => c.UniteLocativeId)
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Une charge peut avoir plusieurs paiements.
+            // Relation avec les paiements
             entity.HasMany(c => c.Paiements)
                 .WithOne(p => p.ChargeBien)
                 .HasForeignKey(p => p.ChargeBienId)
-                .IsRequired()
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Index Bien immobilier
+            entity.HasIndex(c => new
+            {
+                c.BienImmobilierId,
+                c.DateDepense
+            })
+            .HasDatabaseName("IX_ChargesBiens_Bien_Date")
+            .HasFilter("[EstSupprime] = 0");
+
+            // Index Unité locative
+            entity.HasIndex(c => new
+            {
+                c.UniteLocativeId,
+                c.DateDepense
+            })
+            .HasDatabaseName("IX_ChargesBiens_Unite_Date")
+            .HasFilter("[EstSupprime] = 0");
+
+            entity.ToTable("ChargesBiens", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_ChargesBiens_MontantTTC",
+                    "[MontantTTC] > 0");
+
+                table.HasCheckConstraint(
+                    "CK_ChargesBiens_MontantHT",
+                    "[MontantHT] IS NULL OR [MontantHT] >= 0");
+
+                table.HasCheckConstraint(
+                    "CK_ChargesBiens_MontantTVA",
+                    "[MontantTVA] IS NULL OR [MontantTVA] >= 0");
+
+                table.HasCheckConstraint(
+                    "CK_ChargesBiens_MontantDeductible",
+                    "[MontantDeductibleFiscalement] IS NULL OR " +
+                    "([MontantDeductibleFiscalement] >= 0 AND " +
+                    "[MontantDeductibleFiscalement] <= [MontantTTC])");
+            });
         });
 
         modelBuilder.Entity<PaiementChargeBien>(entity =>
@@ -1138,51 +1168,56 @@ public class MarionDbContext : DbContext
                 .HasConversion<int>()
                 .IsRequired();
 
-            entity.Property(d => d.BaseImposable).HasPrecision(18, 2);
+            entity.Property(d => d.BaseImposable)
+                .HasPrecision(18, 2);
 
             entity.Property(d => d.MontantImpot)
                 .HasPrecision(18, 2)
                 .IsRequired();
 
-            entity.Property(d => d.ReferenceDeclaration).HasMaxLength(200);
-            entity.Property(d => d.Observations).HasMaxLength(2000);
+            entity.Property(d => d.ReferenceDeclaration)
+                .HasMaxLength(200);
 
+            entity.Property(d => d.Observations)
+                .HasMaxLength(2000);
+
+            // Index non unique : recherche des déclarations par société,
+            // année fiscale et type d'impôt.
             entity.HasIndex(d => new
             {
                 d.SocieteId,
                 d.AnneeFiscale,
                 d.TypeImpot
             })
-                .HasDatabaseName("IX_DeclarationsFiscales_Societe_Annee_Type");
+            .HasDatabaseName("IX_DeclarationsFiscales_Societe_Annee_Type");
 
-            entity.HasIndex(d => new
-            {
-                d.SocieteId,
-                d.AnneeFiscale
-            })
+            // Index unique : une seule déclaration globale de revenus
+            // fonciers par société et par année fiscale.
+            entity.HasIndex(
+                d => new { d.SocieteId, d.AnneeFiscale },
+                "IX_DeclarationsFiscales_RevenusFonciers_Societe_Annee")
                 .IsUnique()
-                .HasDatabaseName("IX_DeclarationsFiscales_RevenusFonciers_Societe_Annee")
                 .HasFilter(
                     $"[EstSupprime] = 0 AND " +
                     $"[TypeImpot] = {(int)TypeImpotFiscal.RevenusFonciers} AND " +
                     "[BienImmobilierId] IS NULL");
 
-            entity.HasIndex(d => new
-            {
-                d.BienImmobilierId,
-                d.AnneeFiscale
-            })
+            // Index unique : une seule déclaration globale de propriété
+            // foncière par société et par année fiscale.
+            entity.HasIndex(
+                d => new { d.SocieteId, d.AnneeFiscale },
+                "IX_DeclarationsFiscales_ProprieteFonciere_Societe_Annee")
                 .IsUnique()
-                .HasDatabaseName("IX_DeclarationsFiscales_ProprieteFonciere_Bien_Annee")
                 .HasFilter(
                     $"[EstSupprime] = 0 AND " +
                     $"[TypeImpot] = {(int)TypeImpotFiscal.ProprieteFonciere} AND " +
-                    "[BienImmobilierId] IS NOT NULL");
+                    "[BienImmobilierId] IS NULL");
 
             entity.Property(d => d.StatutVerification)
-            .HasConversion<int>()
-            .IsRequired()
-            .HasDefaultValue(StatutVerificationDeclarationFiscale.NonSoumise);
+                .HasConversion<int>()
+                .IsRequired()
+                .HasDefaultValue(
+                    StatutVerificationDeclarationFiscale.NonSoumise);
 
             entity.Property(d => d.MotifRejet)
                 .HasMaxLength(2000);
@@ -1202,18 +1237,103 @@ public class MarionDbContext : DbContext
             entity.Property(d => d.ModeDeduction)
                 .HasConversion<int>();
 
-            entity.Property(d => d.TotalLoyersBruts).HasPrecision(18, 2);
-            entity.Property(d => d.ChargesForfaitaires).HasPrecision(18, 2);
-            entity.Property(d => d.ChargesReellesDeclarees).HasPrecision(18, 2);
-            entity.Property(d => d.ChargesReellesAdmissibles).HasPrecision(18, 2);
-            entity.Property(d => d.RevenuNetFoncier).HasPrecision(18, 2);
-            entity.Property(d => d.AcomptesVerses).HasPrecision(18, 2);
-            entity.Property(d => d.SoldeImpot).HasPrecision(18, 2);
+            entity.Property(d => d.TotalLoyersBruts)
+                .HasPrecision(18, 2);
+
+            entity.Property(d => d.ChargesForfaitaires)
+                .HasPrecision(18, 2);
+
+            entity.Property(d => d.ChargesReellesDeclarees)
+                .HasPrecision(18, 2);
+
+            entity.Property(d => d.ChargesReellesAdmissibles)
+                .HasPrecision(18, 2);
+
+            entity.Property(d => d.RevenuNetFoncier)
+                .HasPrecision(18, 2);
+
+            entity.Property(d => d.AcomptesVerses)
+                .HasPrecision(18, 2);
+
+            entity.Property(d => d.SoldeImpot)
+                .HasPrecision(18, 2);
+
+            // Traçabilité des paramètres fiscaux appliqués.
+
+            entity.Property(d => d.TauxImpotApplique)
+                .HasPrecision(18, 4);
+
+            entity.Property(d => d.TauxCac)
+                .HasPrecision(18, 4);
+
+            entity.Property(d => d.CodeRegleTauxImpot)
+                .HasMaxLength(100);
+
+            entity.Property(d => d.ReferenceLegaleTauxImpot)
+                .HasMaxLength(500);
+
+            entity.Property(d => d.CodeRegleTauxCac)
+                .HasMaxLength(100);
+
+            entity.Property(d => d.ReferenceLegaleTauxCac)
+                .HasMaxLength(500);
 
             entity.HasOne(d => d.OptionDeductionFiscale)
                 .WithMany()
                 .HasForeignKey(d => d.OptionDeductionFiscaleId)
                 .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
+
+
+        modelBuilder.Entity<DeclarationBienFiscal>(entity =>
+        {
+            entity.ToTable("DeclarationsBiensFiscaux", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_DeclarationsBiensFiscaux_MontantValeurRetenue",
+                    "[MontantValeurRetenue] > 0");
+            });
+
+            entity.HasQueryFilter(d => !d.EstSupprime);
+
+            entity.Property(d => d.MontantValeurRetenue)
+                .HasPrecision(18, 2)
+                .IsRequired();
+
+            entity.Property(d => d.TypeValeurRetenue)
+                .HasConversion<int>()
+                .IsRequired();
+
+            // Un même bien ne peut être comptabilisé deux fois
+            // dans une même déclaration.
+            entity.HasIndex(d => new
+            {
+                d.DeclarationFiscaleId,
+                d.BienImmobilierId
+            })
+            .IsUnique()
+            .HasDatabaseName("IX_DeclarationsBiensFiscaux_Declaration_Bien")
+            .HasFilter("[EstSupprime] = 0");
+
+            entity.HasOne(d => d.DeclarationFiscale)
+                .WithMany(d => d.BiensRetenus)
+                .HasForeignKey(d => d.DeclarationFiscaleId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(d => d.BienImmobilier)
+                .WithMany()
+                .HasForeignKey(d => d.BienImmobilierId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(d => d.ValeurFiscaleBien)
+                .WithMany()
+                .HasForeignKey(d => d.ValeurFiscaleBienId)
+                .IsRequired()
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

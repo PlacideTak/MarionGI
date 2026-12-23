@@ -37,13 +37,17 @@ export class CalculFiscalService {
   // CALCULER LA DÉCLARATION FISCALE
   // POST : api/DeclarationsFiscales/{id}/calculer
   // ============================================================
+calculer(
+  declarationId: string,
+  confirmerPoursuite: boolean = false
+): Observable<CalculFiscalResponse> {
 
-  calculer(
-    declarationId: string
-  ): Observable<CalculFiscalResponse> {
+  return this.declarationsService.calculer(
+    declarationId,
+    confirmerPoursuite
+  );
+}
 
-    return this.declarationsService.calculer(declarationId);
-  }
 
   // ============================================================
   // CONSULTER LES CHARGES RETENUES

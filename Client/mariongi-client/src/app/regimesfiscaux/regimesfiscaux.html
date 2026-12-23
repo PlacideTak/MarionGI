@@ -375,160 +375,249 @@
       </p>
     </div>
 
-    <div class="form-grid">
+ 
+<div class="form-grid">
 
-      <!-- Code -->
-      <div class="form-field">
-        <label for="code">
-          Code <span class="required">*</span>
-        </label>
+  <!-- Code -->
+  <div class="form-field">
+    <label for="code">
+      Code <span class="required">*</span>
+    </label>
 
-        <input
-          id="code"
-          pInputText
-          type="text"
-          formControlName="code"
-          maxlength="50"
-          placeholder="Ex. : REEL"
-          autocomplete="off"
-          [class.ng-invalid]="
-            regimeFiscalForm.get('code')?.invalid &&
-            regimeFiscalForm.get('code')?.touched
-          "
-          [class.ng-dirty]="regimeFiscalForm.get('code')?.touched">
+    <input
+      id="code"
+      pInputText
+      type="text"
+      formControlName="code"
+      maxlength="50"
+      placeholder="Ex. : IRPP_FONCIER"
+      autocomplete="off"
+      [class.ng-invalid]="
+        regimeFiscalForm.get('code')?.invalid &&
+        regimeFiscalForm.get('code')?.touched
+      "
+      [class.ng-dirty]="regimeFiscalForm.get('code')?.touched">
 
-        @if (
-          regimeFiscalForm.get('code')?.hasError('required') &&
-          regimeFiscalForm.get('code')?.touched
-        ) {
-          <small class="field-error">
-            Le code est obligatoire.
-          </small>
-        }
+    @if (
+      regimeFiscalForm.get('code')?.hasError('required') &&
+      regimeFiscalForm.get('code')?.touched
+    ) {
+      <small class="field-error">
+        Le code est obligatoire.
+      </small>
+    }
 
-        @if (
-          regimeFiscalForm.get('code')?.hasError('maxlength') &&
-          regimeFiscalForm.get('code')?.touched
-        ) {
-          <small class="field-error">
-            Le code ne doit pas dépasser 50 caractères.
-          </small>
-        }
+    @if (
+      regimeFiscalForm.get('code')?.hasError('maxlength') &&
+      regimeFiscalForm.get('code')?.touched
+    ) {
+      <small class="field-error">
+        Le code ne doit pas dépasser 50 caractères.
+      </small>
+    }
 
-        <small class="field-hint">
-          Maximum 50 caractères.
-        </small>
-      </div>
+    <small class="field-hint">
+      Maximum 50 caractères.
+    </small>
+  </div>
 
-      <!-- Libellé -->
-      <div class="form-field">
-        <label for="libelle">
-          Libellé <span class="required">*</span>
-        </label>
+  <!-- Libellé -->
+  <div class="form-field">
+    <label for="libelle">
+      Libellé <span class="required">*</span>
+    </label>
 
-        <input
-          id="libelle"
-          pInputText
-          type="text"
-          formControlName="libelle"
-          maxlength="150"
-          placeholder="Ex. : Régime réel"
-          autocomplete="off"
-          [class.ng-invalid]="
-            regimeFiscalForm.get('libelle')?.invalid &&
-            regimeFiscalForm.get('libelle')?.touched
-          "
-          [class.ng-dirty]="regimeFiscalForm.get('libelle')?.touched">
+    <input
+      id="libelle"
+      pInputText
+      type="text"
+      formControlName="libelle"
+      maxlength="150"
+      placeholder="Ex. : IRPP – Revenus fonciers"
+      autocomplete="off"
+      [class.ng-invalid]="
+        regimeFiscalForm.get('libelle')?.invalid &&
+        regimeFiscalForm.get('libelle')?.touched
+      "
+      [class.ng-dirty]="regimeFiscalForm.get('libelle')?.touched">
 
-        @if (
-          regimeFiscalForm.get('libelle')?.hasError('required') &&
-          regimeFiscalForm.get('libelle')?.touched
-        ) {
-          <small class="field-error">
-            Le libellé est obligatoire.
-          </small>
-        }
+    @if (
+      regimeFiscalForm.get('libelle')?.hasError('required') &&
+      regimeFiscalForm.get('libelle')?.touched
+    ) {
+      <small class="field-error">
+        Le libellé est obligatoire.
+      </small>
+    }
 
-        @if (
-          regimeFiscalForm.get('libelle')?.hasError('maxlength') &&
-          regimeFiscalForm.get('libelle')?.touched
-        ) {
-          <small class="field-error">
-            Le libellé ne doit pas dépasser 150 caractères.
-          </small>
-        }
+    @if (
+      regimeFiscalForm.get('libelle')?.hasError('maxlength') &&
+      regimeFiscalForm.get('libelle')?.touched
+    ) {
+      <small class="field-error">
+        Le libellé ne doit pas dépasser 150 caractères.
+      </small>
+    }
 
-        <small class="field-hint">
-          Maximum 150 caractères.
-        </small>
-      </div>
+    <small class="field-hint">
+      Maximum 150 caractères.
+    </small>
+  </div>
 
-      <!-- Description -->
-      <div class="form-field form-field--full">
-        <label for="description">Description</label>
+  <!-- Les trois dates sur une seule ligne -->
+  <div class="date-fields-row">
 
-        <textarea
-          id="description"
-          pTextarea
-          formControlName="description"
-          rows="4"
-          maxlength="1000"
-          [autoResize]="true"
-          placeholder="Décrivez le régime fiscal et ses particularités..."
-          [class.ng-invalid]="
-            regimeFiscalForm.get('description')?.invalid &&
-            regimeFiscalForm.get('description')?.touched
-          "
-          [class.ng-dirty]="regimeFiscalForm.get('description')?.touched">
-        </textarea>
+    <!-- Date de début de validité -->
+    <div class="form-field">
+      <label for="dateDebutValidite">
+        Date de début de validité
+      </label>
 
-        @if (
-          regimeFiscalForm.get('description')?.hasError('maxlength') &&
-          regimeFiscalForm.get('description')?.touched
-        ) {
-          <small class="field-error">
-            La description ne doit pas dépasser 1 000 caractères.
-          </small>
-        }
+      <input
+        id="dateDebutValidite"
+        pInputText
+        type="date"
+        formControlName="dateDebutValidite">
 
-        <small class="field-hint">
-          Maximum 1 000 caractères.
-        </small>
-      </div>
-
-      <!-- Statut -->
-      <div class="form-field form-field--full">
-        <label for="estActif">
-          Statut <span class="required">*</span>
-        </label>
-
-        <p-select
-          inputId="estActif"
-          formControlName="estActif"
-          [options]="statutOptions"
-          optionLabel="label"
-          optionValue="value"
-          placeholder="Sélectionner un statut"
-          styleClass="w-full"
-          appendTo="body">
-        </p-select>
-
-        @if (
-          regimeFiscalForm.get('estActif')?.hasError('required') &&
-          regimeFiscalForm.get('estActif')?.touched
-        ) {
-          <small class="field-error">
-            Le statut est obligatoire.
-          </small>
-        }
-
-        <small class="field-hint">
-          Un régime inactif reste enregistré, mais ne devrait plus être proposé
-          pour les nouvelles opérations.
-        </small>
-      </div>
-
+      <small class="field-hint">
+        Début d'application du régime.
+      </small>
     </div>
+
+    <!-- Date de fin de validité -->
+    <div class="form-field">
+      <label for="dateFinValidite">
+        Date de fin de validité
+      </label>
+
+      <input
+        id="dateFinValidite"
+        pInputText
+        type="date"
+        formControlName="dateFinValidite">
+
+      <small class="field-hint">
+        Laisser vide si toujours en vigueur.
+      </small>
+    </div>
+
+    <!-- Date de dernière vérification -->
+    <div class="form-field">
+      <label for="dateDerniereVerification">
+        Date de dernière vérification
+      </label>
+
+      <input
+        id="dateDerniereVerification"
+        pInputText
+        type="date"
+        formControlName="dateDerniereVerification">
+
+      <small class="field-hint">
+        Dernière vérification juridique.
+      </small>
+    </div>
+
+  </div>
+
+  <!-- Référence légale -->
+  <div class="form-field form-field--full">
+    <label for="referenceLegale">
+      Référence légale
+    </label>
+
+    <textarea
+      id="referenceLegale"
+      pTextarea
+      formControlName="referenceLegale"
+      rows="2"
+      maxlength="500"
+      [autoResize]="true"
+      placeholder="Ex. : Code général des impôts du Cameroun, articles 46 à 48">
+    </textarea>
+
+    @if (
+      regimeFiscalForm.get('referenceLegale')?.hasError('maxlength') &&
+      regimeFiscalForm.get('referenceLegale')?.touched
+    ) {
+      <small class="field-error">
+        La référence légale ne doit pas dépasser 500 caractères.
+      </small>
+    }
+
+    <small class="field-hint">
+      Indiquez le texte juridique et les articles applicables.
+    </small>
+  </div>
+
+  <!-- Description -->
+  <div class="form-field form-field--full">
+    <label for="description">Description</label>
+
+    <textarea
+      id="description"
+      pTextarea
+      formControlName="description"
+      rows="3"
+      maxlength="1000"
+      [autoResize]="true"
+      placeholder="Décrivez le régime fiscal et ses particularités..."
+      [class.ng-invalid]="
+        regimeFiscalForm.get('description')?.invalid &&
+        regimeFiscalForm.get('description')?.touched
+      "
+      [class.ng-dirty]="regimeFiscalForm.get('description')?.touched">
+    </textarea>
+
+    @if (
+      regimeFiscalForm.get('description')?.hasError('maxlength') &&
+      regimeFiscalForm.get('description')?.touched
+    ) {
+      <small class="field-error">
+        La description ne doit pas dépasser 1 000 caractères.
+      </small>
+    }
+
+    <small class="field-hint">
+      Maximum 1 000 caractères.
+    </small>
+  </div>
+
+  <!-- Statut -->
+  <div class="form-field form-field--full">
+    <label for="estActif">
+      Statut <span class="required">*</span>
+    </label>
+
+    <p-select
+      inputId="estActif"
+      formControlName="estActif"
+      [options]="statutOptions"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Sélectionner un statut"
+      styleClass="w-full"
+      appendTo="body">
+    </p-select>
+
+    @if (
+      regimeFiscalForm.get('estActif')?.hasError('required') &&
+      regimeFiscalForm.get('estActif')?.touched
+    ) {
+      <small class="field-error">
+        Le statut est obligatoire.
+      </small>
+    }
+
+    <small class="field-hint">
+      Un régime inactif reste enregistré, mais ne devrait plus être proposé
+      pour les nouvelles opérations.
+    </small>
+  </div>
+
+</div>
+
+
 
     <div class="dialog-footer">
       <button

@@ -822,3 +822,22 @@ $danger: #dc2626;
     animation-iteration-count: 1 !important;
   }
 }
+
+
+.date-fields-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  min-width: 0;
+}
+
+.date-fields-row .form-field {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .date-fields-row {
+    grid-template-columns: 1fr;
+  }
+}

@@ -37,19 +37,28 @@ public class DeclarationsFiscalesController : ControllerBase
     // CALCUL FISCAL
     // ============================================================
 
+
     [HttpPost("{id:guid}/calculer")]
     [Authorize(Policy = "DeclarationsFiscales.Update")]
     public async Task<IActionResult> CalculerDeclarationFiscale(
         Guid id,
+        [FromBody] CalculerDeclarationFiscaleRequest request,
         CancellationToken cancellationToken)
     {
         if (id == Guid.Empty)
-            return BadRequest(new { Message = "L'identifiant de la déclaration est invalide." });
+            return BadRequest(new
+            {
+                Message = "L'identifiant de la déclaration est invalide."
+            });
 
-        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
+        if (request == null)
+            return BadRequest(new
+            {
+                Message = "La demande de calcul est obligatoire."
+            });
 
-        if (societeId == null)
-            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(
+            cancellationToken);
 
         var declaration = await _context.DeclarationsFiscales
             .AsNoTracking()
@@ -60,7 +69,10 @@ public class DeclarationsFiscalesController : ControllerBase
                 cancellationToken);
 
         if (declaration == null)
-            return NotFound(new { Message = "Déclaration fiscale introuvable." });
+            return NotFound(new
+            {
+                Message = "Déclaration fiscale introuvable."
+            });
 
         if (!EstModifiable(declaration.StatutVerification))
         {
@@ -68,6 +80,50 @@ public class DeclarationsFiscalesController : ControllerBase
             {
                 Message = "Le calcul ne peut pas être effectué sur une déclaration soumise, en cours de vérification ou déjà validée."
             });
+        }
+
+        // Vérification de l'option de déduction des revenus fonciers.
+        if (declaration.TypeImpot == TypeImpotFiscal.RevenusFonciers)
+        {
+            if (!declaration.OptionDeductionFiscaleId.HasValue)
+            {
+                return BadRequest(new
+                {
+                    Message = "Aucune option de déduction fiscale n'est associée à cette déclaration."
+                });
+            }
+
+            var option = await _context.OptionsDeductionFiscales
+                .AsNoTracking()
+                .FirstOrDefaultAsync(o =>
+                    o.Id == declaration.OptionDeductionFiscaleId.Value &&
+                    o.SocieteId == societeId &&
+                    o.AnneeFiscale == declaration.AnneeFiscale &&
+                    !o.EstSupprime,
+                    cancellationToken);
+
+            if (option == null)
+            {
+                return BadRequest(new
+                {
+                    Message = "L'option de déduction fiscale est introuvable."
+                });
+            }
+
+            // L'option n'est pas confirmée :
+            // demander une confirmation explicite avant le calcul.
+            if (!option.DateConfirmation.HasValue &&
+                !request.ConfirmerPoursuite)
+            {
+                return Conflict(new
+                {
+                    Code = "OPTION_DEDUCTION_NON_CONFIRMEE",
+                    ConfirmationRequise = true,
+                    ModeDeduction = option.ModeDeduction,
+                    AnneeFiscale = option.AnneeFiscale,
+                    Message = $"L'option de déduction fiscale {option.AnneeFiscale} ({option.ModeDeduction}) n'est pas confirmée. Voulez-vous poursuivre le calcul avec cette option ?"
+                });
+            }
         }
 
         try
@@ -81,9 +137,13 @@ public class DeclarationsFiscalesController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new { Message = ex.Message });
+            return BadRequest(new
+            {
+                Message = ex.Message
+            });
         }
     }
+
 
     private async Task<Guid> GetSocieteIdUtilisateurConnecteAsync(
       CancellationToken cancellationToken)
@@ -583,6 +643,7 @@ public class DeclarationsFiscalesController : ControllerBase
     // PUT : MODIFICATION D'UNE DÉCLARATION
     // ============================================================
 
+
     [HttpPut("{id:guid}")]
     [Authorize(Policy = "DeclarationsFiscales.Update")]
     public async Task<IActionResult> UpdateDeclarationFiscale(
@@ -591,13 +652,22 @@ public class DeclarationsFiscalesController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id == Guid.Empty)
-            return BadRequest(new { Message = "L'identifiant de la déclaration est invalide." });
+            return BadRequest(new
+            {
+                Message = "L'identifiant de la déclaration est invalide."
+            });
 
         if (dto == null)
-            return BadRequest(new { Message = "Les données de la déclaration sont obligatoires." });
+            return BadRequest(new
+            {
+                Message = "Les données de la déclaration sont obligatoires."
+            });
 
         if (dto.Id != id)
-            return BadRequest(new { Message = "L'ID fourni ne correspond pas à la déclaration." });
+            return BadRequest(new
+            {
+                Message = "L'ID fourni ne correspond pas à la déclaration."
+            });
 
         var erreur = ValiderDeclaration(dto);
 
@@ -609,10 +679,8 @@ public class DeclarationsFiscalesController : ControllerBase
         if (erreur != null)
             return BadRequest(new { Message = erreur });
 
-        var societeId = await GetSocieteIdUtilisateurConnecteAsync(cancellationToken);
-
-        if (societeId == null)
-            return Unauthorized(new { Message = "Impossible de déterminer le propriétaire connecté." });
+        var societeId = await GetSocieteIdUtilisateurConnecteAsync(
+            cancellationToken);
 
         var declaration = await _context.DeclarationsFiscales
             .FirstOrDefaultAsync(d =>
@@ -622,7 +690,10 @@ public class DeclarationsFiscalesController : ControllerBase
                 cancellationToken);
 
         if (declaration == null)
-            return NotFound(new { Message = $"La déclaration fiscale {id} n'a pas été trouvée." });
+            return NotFound(new
+            {
+                Message = $"La déclaration fiscale {id} n'a pas été trouvée."
+            });
 
         if (!EstModifiable(declaration.StatutVerification))
         {
@@ -632,13 +703,21 @@ public class DeclarationsFiscalesController : ControllerBase
             });
         }
 
+        // Vérifier si la déclaration a déjà fait l'objet d'un calcul.
+        // Cela couvre les revenus fonciers et la propriété foncière.
         var declarationDejaCalculee =
             declaration.DateCalcul.HasValue ||
             await _context.DeclarationsChargesBiens.AnyAsync(c =>
                 c.DeclarationFiscaleId == declaration.Id &&
                 !c.EstSupprime,
+                cancellationToken) ||
+            await _context.DeclarationsBiensFiscaux.AnyAsync(b =>
+                b.DeclarationFiscaleId == declaration.Id &&
+                !b.EstSupprime,
                 cancellationToken);
 
+        // Empêcher la modification des paramètres structurants
+        // d'une déclaration ayant déjà été calculée.
         if (declarationDejaCalculee &&
             (declaration.AnneeFiscale != dto.AnneeFiscale ||
              declaration.OptionDeductionFiscaleId != dto.OptionDeductionFiscaleId ||
@@ -647,10 +726,11 @@ public class DeclarationsFiscalesController : ControllerBase
         {
             return BadRequest(new
             {
-                Message = "Cette déclaration possède déjà un calcul fiscal ou des charges retenues. Son année, son bien, son type d'impôt et son option de déduction ne peuvent plus être modifiés directement. Un processus de recalcul est nécessaire."
+                Message = "Cette déclaration possède déjà un calcul fiscal ou des éléments fiscaux retenus. Son année, son bien, son type d'impôt et son option de déduction ne peuvent plus être modifiés directement. Un processus de recalcul est nécessaire."
             });
         }
 
+        // Vérifier les éventuels doublons.
         var declarationExiste = await DeclarationExisteDejaAsync(
             societeId,
             dto.AnneeFiscale,
@@ -660,8 +740,14 @@ public class DeclarationsFiscalesController : ControllerBase
             cancellationToken);
 
         if (declarationExiste)
-            return Conflict(new { Message = ObtenirMessageDoublon(dto.TypeImpot) });
+        {
+            return Conflict(new
+            {
+                Message = ObtenirMessageDoublon(dto.TypeImpot)
+            });
+        }
 
+        // Vérifier que le bien appartient à la société.
         if (dto.BienImmobilierId.HasValue)
         {
             var bienExiste = await _context.BiensImmobiliers
@@ -673,9 +759,15 @@ public class DeclarationsFiscalesController : ControllerBase
                     cancellationToken);
 
             if (!bienExiste)
-                return BadRequest(new { Message = "Le bien immobilier est introuvable ou n'appartient pas au propriétaire connecté." });
+            {
+                return BadRequest(new
+                {
+                    Message = "Le bien immobilier est introuvable ou n'appartient pas au propriétaire connecté."
+                });
+            }
         }
 
+        // Vérifier l'option de déduction, si elle est renseignée.
         OptionDeductionFiscale? option = null;
 
         if (dto.OptionDeductionFiscaleId.HasValue)
@@ -690,9 +782,15 @@ public class DeclarationsFiscalesController : ControllerBase
                     cancellationToken);
 
             if (option == null)
-                return BadRequest(new { Message = "L'option de déduction fiscale est introuvable, ne correspond pas à l'année fiscale ou n'appartient pas au propriétaire connecté." });
+            {
+                return BadRequest(new
+                {
+                    Message = "L'option de déduction fiscale est introuvable, ne correspond pas à l'année fiscale ou n'appartient pas au propriétaire connecté."
+                });
+            }
         }
 
+        // Mettre à jour la déclaration.
         declaration.BienImmobilierId = dto.BienImmobilierId;
         declaration.AnneeFiscale = dto.AnneeFiscale;
         declaration.TypeImpot = dto.TypeImpot;
@@ -700,9 +798,15 @@ public class DeclarationsFiscalesController : ControllerBase
         declaration.MontantImpot = dto.MontantImpot;
         declaration.DateEcheance = dto.DateEcheance;
         declaration.DateDeclaration = dto.DateDeclaration;
-        declaration.ReferenceDeclaration = NormaliserTexteOptionnel(dto.ReferenceDeclaration);
-        declaration.Observations = NormaliserTexteOptionnel(dto.Observations);
+
+        declaration.ReferenceDeclaration =
+            NormaliserTexteOptionnel(dto.ReferenceDeclaration);
+
+        declaration.Observations =
+            NormaliserTexteOptionnel(dto.Observations);
+
         declaration.Statut = dto.Statut;
+
         declaration.OptionDeductionFiscaleId = option?.Id;
         declaration.ModeDeduction = option?.ModeDeduction;
 
@@ -712,11 +816,15 @@ public class DeclarationsFiscalesController : ControllerBase
         }
         catch (DbUpdateException ex) when (EstViolationUnicite(ex))
         {
-            return Conflict(new { Message = ObtenirMessageDoublon(dto.TypeImpot) });
+            return Conflict(new
+            {
+                Message = ObtenirMessageDoublon(dto.TypeImpot)
+            });
         }
 
         return NoContent();
     }
+
 
     // ============================================================
     // DELETE : SUPPRESSION LOGIQUE
@@ -800,7 +908,7 @@ public class DeclarationsFiscalesController : ControllerBase
     // ============================================================
 
     private static string? ValiderPerimetreDeclaration(
-        DeclarationFiscaleRequest dto)
+     DeclarationFiscaleRequest dto)
     {
         switch (dto.TypeImpot)
         {
@@ -813,8 +921,8 @@ public class DeclarationsFiscalesController : ControllerBase
                 break;
 
             case TypeImpotFiscal.ProprieteFonciere:
-                if (!dto.BienImmobilierId.HasValue)
-                    return "Une déclaration de propriété foncière doit obligatoirement être associée à un bien immobilier.";
+                if (dto.BienImmobilierId.HasValue)
+                    return "Une déclaration de propriété foncière doit être globale à la société. Aucun bien immobilier ne doit être sélectionné.";
 
                 if (dto.OptionDeductionFiscaleId.HasValue)
                     return "L'option de déduction des revenus fonciers ne s'applique pas à une déclaration de propriété foncière.";

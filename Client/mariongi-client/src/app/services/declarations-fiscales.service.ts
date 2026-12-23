@@ -13,7 +13,8 @@ import {
   DossierFiscalDto,
   DossierFiscalDetailDto,
   ModifierStatutDossierFiscalRequest,
-  StatutDossierFiscal
+  StatutDossierFiscal,
+  CalculerDeclarationFiscaleRequest
 } from '../models/gestimmo.models';
 
 export interface MotifVerificationRequest {
@@ -90,12 +91,22 @@ export class DeclarationsFiscalesService {
   // CALCUL FISCAL
   // ============================================================
 
-  calculer(id: string): Observable<CalculFiscalResponse> {
-    return this.http.post<CalculFiscalResponse>(
-      `${this.apiUrl}/${id}/calculer`,
-      {}
-    );
-  }
+
+calculer(
+  id: string,
+  confirmerPoursuite: boolean = false
+): Observable<CalculFiscalResponse> {
+
+  const request: CalculerDeclarationFiscaleRequest = {
+    confirmerPoursuite
+  };
+
+  return this.http.post<CalculFiscalResponse>(
+    `${this.apiUrl}/${id}/calculer`,
+    request
+  );
+}
+
 
   // ============================================================
   // VÉRIFICATION FISCALE

@@ -773,3 +773,51 @@ $success: #15803d;
     animation-iteration-count: 1 !important;
   }
 }
+
+
+/* Ligne des trois dates */
+.form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Les trois dates occupent chacune une colonne */
+.form-field:has(#dateDebutValidite),
+.form-field:has(#dateFinValidite),
+.form-field:has(#dateDerniereVerification) {
+  grid-column: span 1;
+}
+
+/* Adaptation aux écrans plus petits */
+@media (max-width: 640px) {
+  .form-field:has(#dateDebutValidite),
+  .form-field:has(#dateFinValidite),
+  .form-field:has(#dateDerniereVerification) {
+    grid-column: 1 / -1;
+  }
+}
+
+
+/* ============================================================
+   GROUPE DES TROIS DATES
+============================================================ */
+
+.date-fields-row {
+  grid-column: 1 / -1;
+
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+
+  min-width: 0;
+}
+
+.date-fields-row .form-field {
+  min-width: 0;
+}
+
+/* Adaptation aux petits écrans */
+@media (max-width: 640px) {
+  .date-fields-row {
+    grid-template-columns: 1fr;
+  }
+}

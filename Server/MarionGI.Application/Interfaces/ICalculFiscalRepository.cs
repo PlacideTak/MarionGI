@@ -53,4 +53,19 @@ public interface ICalculFiscalRepository
     Guid societeId,
     int anneeFiscale,
     CancellationToken cancellationToken);
+
+    Task<List<ValeurFiscaleBien>> ObtenirValeursDeclarativesAsync(
+    Guid societeId,
+    int anneeFiscale,
+    TypeValeurFiscale typeValeur,
+    CancellationToken cancellationToken);
+
+    Task<List<BienImmobilier>> ObtenirBiensActifsAsync(
+    Guid societeId,
+    CancellationToken cancellationToken);
+
+    Task RemplacerBiensRetenusAsync(
+    Guid declarationId,
+    IReadOnlyCollection<DeclarationBienFiscal> biensRetenus,
+    CancellationToken cancellationToken);
 }
